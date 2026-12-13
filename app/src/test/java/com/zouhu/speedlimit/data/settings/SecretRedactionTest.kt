@@ -46,4 +46,22 @@ class SecretRedactionTest {
         assertEquals("", SecretRedaction.redact(null))
         assertEquals("", SecretRedaction.redact("   "))
     }
+
+    @Test
+    fun `password secret fields and exact runtime secrets are scrubbed`() {
+        val customAk = "ArbitraryRuntimeAkValue12345"
+        val raw = """
+            {"password":"p1","api_key":"k1","secret":"s1"}
+            password=p2&api_key=k2
+            raw echo: $customAk
+        """.trimIndent()
+
+        val safe = SecretRedaction.redactWithKnownSecrets(raw, listOf(customAk))
+        assertFalse(safe.contains("p1"))
+        assertFalse(safe.contains("p2"))
+        assertFalse(safe.contains("k1"))
+        assertFalse(safe.contains("k2"))
+        assertFalse(safe.contains("s1"))
+        assertFalse(safe.contains(customAk))
+    }
 }

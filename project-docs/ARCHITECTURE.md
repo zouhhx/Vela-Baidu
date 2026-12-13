@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Velora 真实技术架构
 
-> 基线：**v3.1.1 / versionCode 40**（发行 tag `v3.1.1`，2026-12-11 更新）。
+> 基线：**v3.1.2 / versionCode 41**（本地发行 tag `v3.1.2`，2026-12-13 更新）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
@@ -22,8 +22,9 @@ MainActivity (AppCompatActivity + Compose, 全局 appearanceMode)
 独立子页 Activity（共享原生硬件合成转场，均跟随全局 appearanceMode）
   ├─ SettingsActivity (SettingsScreen)
   ├─ DataServicesActivity (DataServicesPage + 异步缓存 AppSigningInfo.sha1)
-  ├─ AccelActivity (AccelScreen + AccelViewModel + AccelVoiceCuePlayer + feature/accel/core)
-  └─ Debug: HorizonDiagActivity / NavDiagActivity / NavAlertDemoActivity / CruiseDemoActivity / AccelDebugSimulator
+  ├─ AccelActivity (AccelScreen + AccelViewModel + AccelVoiceCuePlayer + feature/accel/core + 可选模拟面板)
+  ├─ 隐藏开发者选项（7 连点版本号，exported=false）：DiagActivity / NavAlertDemoActivity / CruiseDemoActivity / AccelActivity(EXTRA_ENABLE_SIMULATOR)
+  └─ Debug 专属：ProbeActivity
 
 AppGraph (direct-only)
   ├─ LocationRepository ── MultiSourceLocationSource (fused/gps/network)
@@ -41,7 +42,8 @@ AppGraph (direct-only)
 |---|---|---|
 | `ui/` | Activity、Compose 屏幕、ViewModel、主题 | `MainActivity`、`CruiseScreen`、`CruiseViewModel`、`SettingsActivity`、`DataServicesActivity`、`SettingsScreen`、`MapScreen`、`ThemePolicy`、`Theme`、`Color` |
 | `ui/nav/` | 导航 HUD/搜索/启动门控 | `NavHud`、`NavSearchScreen`、`NavStartGate` |
-| `ui/component/` | 可复用视觉组件 | `SpeedGauge`、`LimitSign`、`LaneGuide`、`CameraCapsule`、`TrafficLightCapsule`、`IntervalAvgCircle`、`MapBackdrop`、`SlmSwitch`、`SlmSegmented`、`SlmDialog`、`SlmToast`、`SlmTopBar`（规范见 `DESIGN_SYSTEM.md`） |
+| `ui/component/` | 可复用视觉组件 | `SpeedGauge`、`LimitSign`、`LaneGuide`、`CameraCapsule`、`TrafficLightCapsule`、`IntervalAvgCircle`、`SevereEdgeGlow`、`MapBackdrop`、`SlmSwitch`、`SlmSegmented`、`SlmDialog`、`SlmToast`、`SlmTopBar`（规范见 `DESIGN_SYSTEM.md`） |
+| `diag/` | 统一诊断日志与演示沙盒（7 连点隐藏入口） | `DiagActivity`、`DiagFileProvider`、`DiagReportBuilder`、`NavAlertDemoActivity`、`NavAlertDemoScenario`、`CruiseDemoActivity`、`CruiseDemoScenario` |
 | `provider/` | 数据提供者接口/合并 | `SpeedLimitProvider`、`NoOpProvider`、`MergedBaiduProvider` |
 | `provider/baidu/` | 百度 HTTP/超视距/lamp 实现 | `BaiduCruiseProvider`、`BaiduHorizonProvider`、`BaiduMappers`、`LampDynamicClient`、`CruiseRequestPolicy` |
 | `data/location/` | 多源定位与可用性 | `MultiSourceLocationSource`、`LocationRepository`、`LocationQuality` |
@@ -114,7 +116,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `roadUsable = status.cruiseData && !navActive`；
 - 主页限速/相机/车道/红绿灯只在 `roadUsable` 时展示；**同时**当 `status.cruiseData == true` 时，`CruiseUiState.navEnforcement: CruiseEnforcementSnapshot` 持续向导航态透出 `MergedBaiduProvider` 的 800m 测速电子眼与区间数据（维持超视距优先 + HTTP 自动保底），由 `NavAlertResolver` 结合 `NavUiState` 与设置页共享 `thresholdPct` 产出 `NavAlertState`；
 - `cameraAhead = status.cruiseData && road.cameraAhead && distance ≤ 800m`（区间 INSIDE 强制保持）；
-- `LimitSign`/超速判定用 `road.speedLimit`；`CameraCapsule` 用 `state.cameraLimit`（来自 `road.cameraSpeedLimit`）；区间平均用 `road.intervalSpeedLimit`；
+- `LimitSign` 仅展示当前道路限速 `road.speedLimit`（不参与标红/闪烁）；`CameraCapsule` 用 `state.cameraLimit`（来自 `road.cameraSpeedLimit`）；单点超速标红/闪烁唯一依据 `road.cameraSpeedLimit`，区间平均判定唯一依据 `road.intervalSpeedLimit`（v3.1.1 提示/警示彻底划清）；
 - `OverspeedDetector.classify(speed, limit, cameraAhead, interval.phase, threshold)`；
 - 严重超速（`SEVERE`）纯视觉警示：巡航主页与导航 HUD 共享 100% 触摸穿透的 `SevereEdgeGlow` 全屏四边红光闪烁（超速提示音与设置页开关已于 v3.1.1 移除）；
 - 主页竖屏 `CruiseContent` 采用两区固定锚定：主 `SpeedGauge`（160 km/h 满表 + 沿弧动态定位 `LimitSign`）位置由安全区固定绝不随下方胶囊上移，下方元素在 `Alignment.BottomCenter` 贴底向上排布并经 `resolveCruiseLowerMetrics` 三档自适应缩放（极端并发下 `IntervalAvgCircle` 与多方向 `TrafficLightCapsule` 水平并排）。
@@ -154,7 +156,7 @@ providerFlow.flatMapLatest { observeRoadData() }
    - guideView 可见、放在 `NaviGuideHost`（地图下方）；
    - 等待布局后 `onStart/onResume`；引导回调中 `parseNavManeuver` 解析全部 96 种 `turn_*.png`，`LaneDrawableMapper` 解码 `2cross`/`3cross` 与 `!isGray` 推荐态。
 3. 回调：`IBNaviListener`/`TrafficLightListener` 全部包 `guardedActive()`，异常只记 `[CALLBACK]`，避免 SDK 线程杀进程；`IBNTTSManager.IBNOuterTTSPlayerCallback` 接管百度原生播报文本（含 `getTTSState()` 与 `TTSPlayerControl.setTTSPlayStatus`），通过 `NativeTtsDispatcher` 顺序调度至 `TtsPlayer.speakAndWait()`。
-4. HUD：`NavHud` 读 `NavUiState` 与 `NavAlertResolver` 产出的 `NavAlertState`，展示顶部全宽一体化转向 + 嵌入式高对比车道 + 条件平滑收展第 3 行 `60dp` 红底电子眼/区间提醒栏、左下角 `80dp` 等宽纯竖向三卡（**当前道路限速 → 区间均速 → 实时车速**）、条件显隐「回正」胶囊（`shouldShowNavRecenter`）、ETA、总览/淡红警示退出（配 `SlmDialog` 二次确认），以及 `SEVERE` 态同步呼吸的 100% 触摸穿透全屏四边红光 `NavSevereEdgeGlow`；在 `CruiseScreen` 中外包 `SpeedLimitMeterTheme(darkTheme = resolvedTheme.navDark)` 以支持导航夜间防眩目。
+4. HUD：`NavHud` 读 `NavUiState` 与 `NavAlertResolver` 产出的 `NavAlertState`，展示顶部全宽一体化转向 + 嵌入式高对比车道 + 条件平滑收展第 3 行 `60dp` 红底电子眼/区间提醒栏、左下角 `80dp` 等宽纯竖向三卡（**当前道路限速 → 区间均速 → 实时车速**）、条件显隐「回正」胶囊（`shouldShowNavRecenter`）、ETA、总览/淡红警示退出（配 `SlmDialog` 二次确认），以及 `SEVERE` 态同步呼吸的 100% 触摸穿透全屏四边红光 `SevereEdgeGlow`；在 `CruiseScreen` 中外包 `SpeedLimitMeterTheme(darkTheme = resolvedTheme.navDark)` 以支持导航夜间防眩目。
 5. 退出：`stop()` 主线程化、重入保护；`pre-destroy` 清场景 → `onPause/onStop/onDestroy(false)` → 移除 guideView → `applyNaviDisplaySettings(false)` → `post-destroy` 清场景（传 `dark = appDark`、浏览态参数 `0`、`removeNaviMapListener`、`restoreMapMode`）+ `sceneRevision++`（驱动 `MapScreen` 执行 `restoreTextureMapController(view, dark)` + `applyMapTheme`）→ 600ms verify。
 6. 日夜：`ThemePolicy.resolve` 统一裁决 `appDark`/`navDark`/`naviAutoMode`/`mapDark`；`MapSceneController.applyNaviDayNight` 调用官方 `getProfessionalNaviSettingManager().setDayNightMode(AUTO=1 / DAY=2 / NIGHT=3, 0)` + `BNMapController.setNightMode` + `setDayNightMode`；`onDayNightChanged` 在 `naviAutoMode=true` 时把 SDK 昼夜回传到 `sdkNightMode` 驱动 `TextureMapView` 与 `NavHud`，强制深色模式下重申锁定夜间。
 
@@ -162,7 +164,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 
 - `setIsOnlyDisplayMainRoute` 已移除：`carnavi:9.0.2` 的 .so 未实现 JNI，真机 `UnsatisfiedLinkError`；改以 `setMultiRouteEnable(false)` + 气泡层清理抑制备选气泡。
 - `setMapTrafficLightEnable(true)` 仍保留；原生灯数据/渲染不作承诺，HUD 灯是独立链。
-- 退出复位（浏览态 `0` + `restoreTextureMapController`）与导航中 `yOffset` 单指拖动均已在 `09d23d3` 落地代码，**待真机复验**；仍严禁重建 `TextureMapView`。
+- 导航中 `yOffset` 单指拖动已于 `b81fd2b` 真机复测通过；退出复位（浏览态 `0` + `restoreTextureMapController`）已在 `09d23d3` 落地代码，**待真机复验**；仍严禁重建 `TextureMapView`。
 
 ### 3.6 搜索
 
@@ -181,7 +183,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 
 `SettingsRepository` & `SettingsActivity`：
 
-- DataStore `slm_settings`：threshold/sound/tts/`nav_voice_source`/`baidu_voice_mode`/`mimo_voice`/keepScreenOn/`map_traffic`/`nav_camera_height`/`appearance_mode`（自动迁移旧 `map_day_night`）/debugLog；内存缓存 `latest` 保证独立 Activity 首帧无闪烁；
+- DataStore `slm_settings`：threshold/tts/`nav_voice_source`/`baidu_voice_mode`/`mimo_voice`/keepScreenOn/`map_traffic`/`nav_camera_height`/`appearance_mode`（自动迁移旧 `map_day_night`）/debugLog；内存缓存 `latest` 保证独立 Activity 首帧无闪烁；
 - `SecretStore`（EncryptedSharedPreferences，由 `backup_rules.xml`/`data_extraction_rules.xml` 排除云备份）：服务端 AK/SK、MiMo Key、Android 应用端 AK；通过 `SecretRecoveryPolicy` 仅对永久加密/keyset 损坏执行重置，瞬时 Keystore/IPC 故障保留磁盘并在恢复后首次 `update()` 先合并磁盘既有密钥；`SecretConfig.toString()` 与 `CruiseUiState.toString()` 全量脱敏（`CruiseUiState` 不携带 `directAk`/`serverSk`/`mimoKey`）；旧 `gateway_auth.preferences_pb` 只在启动时一次性迁移后删除；
 - `SettingsActivity` 与 `DataServicesActivity` 独立承载设置页与数据服务页，直接订阅 `AppGraph.settingsRepository` 与 `ServiceStatusStore`，共享原生硬件转场与返回栈滚动状态；`AppSigningInfo.sha1` 内存缓存并经 `Dispatchers.IO` 异步加载；
 - `TtsPlayer` 直连 `https://api.xiaomimimo.com/v1/chat/completions`（动态读取 `mimo_voice`：`mimo_default`/`冰糖`/`茉莉`/`苏打`/`白桦`），Key 由 `SecretStore` 提供（回退 `BuildConfig.MIMO_API_KEY`）；支持 `speak()` 与队列等待式 `speakAndWait()`；`MediaPlayer()` 与同步 `prepare()` 全部在 `Dispatchers.IO` 执行，临时 WAV 按 `velora-tts-$gen-$seq.wav` 命名并经 `TtsCacheCleaner.pruneOrphans` 与切播/取消/`stop()` 兜底清理；空 Key 不请求；无网关。
@@ -189,11 +191,9 @@ providerFlow.flatMapLatest { observeRoadData() }
 
 ### 3.8 诊断
 
-- `NavTrace`：`nav-trace.log`；`[APP]` 版本/设备；`[GUIDE]`、`[HEARTBEAT]`、`[SCENE]`、`[CAM]`、`[FIT]`、`[SEARCH]`、`[NAVI]`、`[CALLBACK]`；`arm()` 在 SDK 覆盖 handler 后抢回。**文件写入仅 debug**（2026-12-04）：`log()` 与 `writeCrash()` 在 `Log.i` 之后 `if (!BuildConfig.DEBUG) return`，release 保留 logcat 与 `CrashHandler`、不写磁盘。
-- `NavDiagActivity`（debug）：导出 `nav-trace.log`/`crash.log`/`horizon-diag.log` + `ApplicationExitInfo`。
-- `HorizonDiagActivity`（debug）：超视距/lamp 诊断。
-- `NavAlertDemoActivity` / `CruiseDemoActivity`（debug，`app/src/debug/java/.../diag/`）：仅 Debug 构建可见的导航提醒（8 段）与主页巡航胶囊（10 段）沉浸式演示沙盒，直接复用生产 `NavAlertResolver` / `NavHud` / `CruiseContent` / `SevereEdgeGlow` 与实时 Settings，零侵入正式巡航/导航状态机。
-- 以上入口均隐藏于：设置 →「关于」→ 连点版本号 7 次 →「开发者选项」。release 构建不含这四个 Activity。
+- `NavTrace`（`nav-trace.log` 2 MB × 2 轮转、`crash.log` 512 KB × 2 轮转）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2 轮转）：**正式版与调试版均启用严格限容落盘**（总占用 `< 9 MB`），覆盖 `[APP]`、`[ARM]`、`[MAP_SDK]`、`[PROVIDER]`、`[SERVICE]`、`[HORIZON]`、`[LAMP]`、`[HTTP]`、`[TTS]`、`[BEEP]`、`[GUIDE]`、`[HEARTBEAT]`、`[SCENE]`、`[CAM]`、`[FIT]`、`[SEARCH]`、`[NAVI]`、`[CALLBACK]`；`NavTrace.liveEvents` 提供进程内实时事件流供诊断页被动订阅；`AppGraph.navRuntime` 暴露轻量导航运行态快照（不持有 Activity/View）。
+- `DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`（正式版与调试版均可见，隐藏于 7 连点版本号「开发者选项」→「诊断与日志」，`exported="false"`）：顶部 4 格状态摘要卡（百度 / 巡航 / 导航 / 定位）、`日志 / 实时` 被动双 Tab（不另开 WebSocket 或 GPS）、清空二次确认与一键打包分享综合排障报告 `velora-diag-yyyyMMdd-HHmmss.txt`（经 `SecretRedaction.redactWithKnownSecrets` 双重防泄密）。
+- `NavAlertDemoActivity` / `CruiseDemoActivity`（`app/src/main/java/.../diag/`，`exported="false"`）：正式版与调试版均隐藏于 7 连点「开发者选项」，直接复用生产 `NavAlertResolver` / `NavHud` / `CruiseContent` / `SevereEdgeGlow` 与实时 Settings，零侵入正式巡航/导航状态机；Debug 专属 `ProbeActivity` 仍保留在 `app/src/debug/`。
 - `JsonlDebugLogger`：**当前未接线**（`BaiduCruiseProvider` 仅保留可空 `logger` 形参，`main` 中从未构造）。
 
 ### 3.9 零百性能测试（独立功能）
@@ -204,7 +204,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 - 离线语音播报：`AccelMilestoneTracker` 严格依据原生 GNSS 速度在 60 / 100 km/h 各触发一次，`AccelVoiceCuePlayer` 通过 `SoundPool`（带 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`）播放 `res/raw/accel_*.wav` 预制 MiMo 音频（默认「冰糖」音色，独立于导航语音设置）。
 - `TestStore` 保存到本机 `velora_accel.db`（tests/samples/segments）；主测速页仅保留圆环、单槽位状态与 0–60 / 0–100 / 最佳成绩卡，历史记录页支持点击展开 0–60 与 10 km/h 分段明细、单条删除 `SlmDialog` 二次确认与一键清空确认（元信息不展示采样率）。
 - UI 随全局 `appearanceMode` 切换 `LightSlmColors` / `DarkSlmColors`，顶栏改用 `SlmTopBar`（含图标语音/历史按钮），表盘与主页 `SpeedGauge` 统一为 `296dp`、`45°/270°` 渐变弧、`Light` 字重与无定位呼吸态 `—`。
-- Debug 专属桌面模拟面板（`app/src/debug/.../feature/accel/{AccelDebugSimulator,ui/AccelDebugControls}.kt`）在 `app/src/release/` 对应空壳桩，不进入正式发布包。
+- 零百桌面模拟面板（`feature/accel/{AccelDebugSimulator,ui/AccelDebugControls}.kt`）已迁入 `app/src/main/`，正式版普通零百入口不展示「模拟」按钮，仅当经开发者选项「零百加速模拟」携带 `AccelActivity.EXTRA_ENABLE_SIMULATOR`（或 Debug 构建）进入时展示并展开。
 
 ## 4. 外部依赖与职责
 
@@ -233,8 +233,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
 - `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；**仓库内无 `signingConfigs`**（公开包签名是仓库外独立步骤）。
 - `build.ps1` → `dist/Velora-preview-debug.apk`；`test.ps1` → `testDebugUnitTest`；开发验证构建用 `gradlew.bat assembleDebug`。
-- 当前发行基线：**3.1.1 / 40**（tag `v3.1.1`）；远端 `origin` = `https://github.com/zouhhx/Velora.git`。
-- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，当前以 `v3.1.1` 为准。
+- 当前版本基线：**3.1.2 / 41**（本地 tag `v3.1.2`）；远端 `origin` = `https://github.com/zouhhx/Velora.git`。
+- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，当前以 `v3.1.2` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
 

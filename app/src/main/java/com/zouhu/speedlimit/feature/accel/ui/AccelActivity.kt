@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.zouhu.speedlimit.BuildConfig
 import com.zouhu.speedlimit.di.AppGraph
 import com.zouhu.speedlimit.feature.accel.AccelViewModel
 import com.zouhu.speedlimit.ui.theme.SpeedLimitMeterTheme
@@ -75,12 +76,16 @@ class AccelActivity : AppCompatActivity() {
                     isAppearanceLightNavigationBars = !appDark
                 }
             }
+            val launchSimulator = intent.getBooleanExtra(EXTRA_ENABLE_SIMULATOR, false)
+            val simulatorEnabled = BuildConfig.DEBUG || launchSimulator
             SpeedLimitMeterTheme(darkTheme = appDark) {
                 val granted by locationGranted.collectAsStateWithLifecycle()
                 AccelScreen(
                     viewModel = viewModel,
                     onBack = { finish() },
                     locationGranted = granted,
+                    simulatorEnabled = simulatorEnabled,
+                    initialSimulatorOpen = launchSimulator,
                 )
             }
         }
@@ -109,5 +114,9 @@ class AccelActivity : AppCompatActivity() {
             com.zouhu.speedlimit.data.location.LocationRepository.OWNER_ACCEL,
         )
         super.onStop()
+    }
+
+    companion object {
+        const val EXTRA_ENABLE_SIMULATOR = "com.zouhu.speedlimit.EXTRA_ENABLE_SIMULATOR"
     }
 }

@@ -106,12 +106,14 @@ fun AccelScreen(
     viewModel: AccelViewModel,
     onBack: () -> Unit,
     locationGranted: Boolean = true,
+    simulatorEnabled: Boolean = false,
+    initialSimulatorOpen: Boolean = false,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val colors = LocalSlmColors.current
     val reducedMotion = rememberReducedMotion()
     var showHistory by rememberSaveable { mutableStateOf(false) }
-    var showDebugPanel by rememberSaveable { mutableStateOf(false) }
+    var showDebugPanel by rememberSaveable { mutableStateOf(simulatorEnabled && initialSimulatorOpen) }
 
     BackHandler {
         if (showHistory) {
@@ -144,8 +146,9 @@ fun AccelScreen(
                     viewModel = viewModel,
                     state = state,
                     locationGranted = locationGranted,
-                    debugPanelOpen = showDebugPanel,
-                    onToggleDebugPanel = { showDebugPanel = !showDebugPanel },
+                    simulatorEnabled = simulatorEnabled,
+                    debugPanelOpen = simulatorEnabled && showDebugPanel,
+                    onToggleDebugPanel = { if (simulatorEnabled) showDebugPanel = !showDebugPanel },
                     onBack = onBack,
                     onToggleVoice = { viewModel.setVoiceEnabled(!state.voiceEnabled) },
                     onOpenHistory = { showHistory = true },
@@ -169,6 +172,7 @@ private fun AccelMeasureView(
     viewModel: AccelViewModel,
     state: AccelUiState,
     locationGranted: Boolean,
+    simulatorEnabled: Boolean,
     debugPanelOpen: Boolean,
     onToggleDebugPanel: () -> Unit,
     onBack: () -> Unit,
@@ -187,10 +191,12 @@ private fun AccelMeasureView(
                 title = "零百加速",
                 onBack = onBack,
                 trailing = {
-                    AccelDebugTrigger(
-                        active = debugPanelOpen,
-                        onClick = onToggleDebugPanel,
-                    )
+                    if (simulatorEnabled) {
+                        AccelDebugTrigger(
+                            active = debugPanelOpen,
+                            onClick = onToggleDebugPanel,
+                        )
+                    }
                     VoiceIconButton(
                         enabled = state.voiceEnabled,
                         onClick = onToggleVoice,
@@ -229,10 +235,12 @@ private fun AccelMeasureView(
                 )
                 Spacer(Modifier.height(SlmSpace.md))
             }
-            AccelDebugPanel(
-                visible = debugPanelOpen,
-                viewModel = viewModel,
-            )
+            if (simulatorEnabled) {
+                AccelDebugPanel(
+                    visible = debugPanelOpen,
+                    viewModel = viewModel,
+                )
+            }
         }
     }
 }

@@ -1,10 +1,10 @@
 package com.zouhu.speedlimit.di
 
 import android.content.Context
-import com.zouhu.speedlimit.BuildConfig
 import com.zouhu.speedlimit.data.location.LocationRepository
 import com.zouhu.speedlimit.data.log.CameraTrace
 import com.zouhu.speedlimit.data.map.baidu.BaiduCruiseApi
+import com.zouhu.speedlimit.data.nav.NavTrace
 import com.zouhu.speedlimit.data.service.ServiceStatusStore
 import com.zouhu.speedlimit.data.settings.SettingsRepository
 import com.zouhu.speedlimit.provider.NoOpProvider
@@ -16,13 +16,30 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+/** Lightweight process-wide navigation runtime snapshot for diagnostics (holds no Activity/View). */
+data class NavRuntimeSnapshot(
+    val naviInited: Boolean = false,
+    val planning: Boolean = false,
+    val guideActive: Boolean = false,
+    val status: String = "导航未初始化",
+)
 
 object AppGraph {
     val providerFlow = MutableStateFlow<SpeedLimitProvider>(NoOpProvider())
     val provider: SpeedLimitProvider get() = providerFlow.value
+    private val _navRuntime = MutableStateFlow(NavRuntimeSnapshot())
+    val navRuntime: StateFlow<NavRuntimeSnapshot> = _navRuntime.asStateFlow()
+
+    fun updateNavRuntime(transform: (NavRuntimeSnapshot) -> NavRuntimeSnapshot) {
+        _navRuntime.update(transform)
+    }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     @Volatile
     private var locationRepo: LocationRepository? = null
@@ -48,8 +65,8 @@ object AppGraph {
     private fun initialize(context: Context) {
         if (initialized) return
         initialized = true
-        // Debug-only; no-op in release. Kept here so the trace file exists before the
-        // first cruise request and survives provider switches.
+        // Size-bounded trace (2 MB x 2) enabled across builds for troubleshooting.
+        // Kept here so the trace file exists before the first cruise request and survives provider switches.
         CameraTrace.init(context.applicationContext)
         scope.launch {
             // Migrate the old plaintext no-backup AK before the settings flow starts.
@@ -124,14 +141,13 @@ object AppGraph {
     fun useDirect(ak: String) {
         if (ak.isBlank()) {
             android.util.Log.w("VeloraProvider", "cruise AK is empty; limits/lanes/lights disabled")
+            NavTrace.log("PROVIDER", "mode=noop reason=serverAkEmpty")
             switchProvider(NoOpProvider())
             return
         }
         android.util.Log.i("VeloraProvider", "direct cruise AK configured")
-        // Debug builds only: release never initialises the trace, so passing null here
-        // keeps the production data path byte-for-byte identical.
-        val trace = CameraTrace.takeIf { BuildConfig.DEBUG }
-        val http = BaiduCruiseProvider(BaiduCruiseApi(ak, trace = trace), trace = trace)
+        NavTrace.log("PROVIDER", "mode=direct akLen=${ak.trim().length}")
+        val http = BaiduCruiseProvider(BaiduCruiseApi(ak, trace = CameraTrace), trace = CameraTrace)
         val horizon = BaiduHorizonProvider(ak)
         switchProvider(MergedBaiduProvider(http, horizon))
     }

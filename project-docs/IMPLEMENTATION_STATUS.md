@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.1.1 / versionCode 40**（发行 tag `v3.1.1`，2026-12-11）。
+> 基线：**v3.1.2 / versionCode 41**（本地发行 tag `v3.1.2`，2026-12-13）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.1.1 / 40）
+## 2. 当前发版基线事实（v3.1.2 / 41）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.1.1"` / `versionCode 40`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.1.1`；历史 tag `v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
-| 远端 | `origin` = `https://github.com/zouhhx/Velora.git`（GitHub Release 已上线） |
-| 自动化基线 | JVM **332 / 330 passed / 0 failures / 2 live skipped**（`app/src/test` 324 + `app/src/testDebug` 8）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `Velora-v3.1.1-public.apk`（已上传 GitHub Release `v3.1.1` 存档，本地已清理，`124,403,427` bytes / 118.64 MiB，SHA-256 `5DA1AE65E72E4F2A872B0BE7C6E94D95C5523A37C1F995575EBCC43526F8F4C8`，`debuggable=false`，已按发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用，**不含** `HORIZON_SK` 与任何 Debug 诊断/演示/模拟页，签名 SHA-1 不变；不纳入 Git，Git 源码保持零密钥） |
+| 版本 | `versionName "3.1.2"` / `versionCode 41`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.1.2`（本地已打，说明：`优化日志页逻辑，正式版添加模拟选项`，待推送）；历史 tag `v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 远端 | `origin` = `https://github.com/zouhhx/Velora.git` |
+| 自动化基线 | JVM **336 / 334 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git，待上传 GitHub Release `v3.1.2`；`124,501,788` bytes / 118.73 MiB，SHA-256 `6676D2612890E7F0CBC70716219CCC3D4B378CBBBFAF9A77992785E4988CBAF3`，`debuggable=false`，16 KB 对齐，已按发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用，**不含** `HORIZON_SK` 与 `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 本地构建（含 `local.properties` 凭据，**不外发**）；`dist/Velora-preview-debug.apk` 仍为 `b81fd2b` 产物未覆盖 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 
@@ -100,6 +100,29 @@
   - **【真机演示确认（2026-12-10）】**：用户在真机经 Debug 演示页验收通过电子眼自身限速标红逻辑与巡航态全屏四边红光闪烁效果。
   - **【未验证（等待真实道路 / 有车后实测）】**：超视距过期纯 HTTP 巡航降级、基于电子眼/区间自身限速的巡航与导航实车标红/红光警示表现仍为【未验证】，登记于 `BUG_TRACKER.md` §3.1 与 `HANDOFF.md` §3。
 
-### 4.3 待办（截至 2026-12-11）
+### 4.3 v3.1.2（versionCode 41）统一「诊断与日志」页、正式版轮转日志与演示/模拟入口开放（2026-12-13，tag `v3.1.2`）
 
-- `v3.1.1` 已发版；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **背景**：此前正式版（release）屏蔽了 7 连点版本号入口且 `NavTrace`/`CameraTrace` 不写盘，导致实车使用正式版遇到问题时无法导出排障日志；旧诊断入口拆分为「超视距路测诊断」与「导航诊断与日志」两项且后者含两个分享按钮，操作冗余；同时用户希望在正式版的隐藏开发者选项中保留导航提醒演示、主页巡航演示与零百加速模拟。
+- **实际改动**：
+  1. **正式版开放 7 连点开发者选项与演示/模拟页迁入 `main`**（`SettingsScreen.kt`、`AndroidManifest.xml`、`app/src/debug/AndroidManifest.xml`、`AccelActivity.kt`、`AccelScreen.kt`、`AccelDebugControls.kt`、`AccelDebugSimulator.kt`、`CruiseDemoActivity.kt`、`NavAlertDemoActivity.kt`、`.gitignore`）：
+     - 移除 `SettingsScreen` 中 7 连点版本号与「开发者选项」的 `BuildConfig.DEBUG` 门控；开发者选项收敛为 4 项：**诊断与日志** / **导航提醒效果演示** / **主页巡航胶囊效果演示** / **零百加速模拟**；
+     - 演示与零百模拟迁入 `app/src/main/` 并删除 `app/src/release/` 空壳桩与旧 `NavDiagActivity`/`HorizonDiagActivity`（`ProbeActivity` 保留在 `app/src/debug/`）；所有新增 Activity 声明 `exported="false"`；
+     - 正式版从「设置 → 工具与服务 → 零百加速」正常进入仍保持极简无「模拟」按钮，仅从开发者选项带 `EXTRA_ENABLE_SIMULATOR`（或 Debug 包）进入时启用并展开模拟面板；
+     - 修正 `.gitignore` 放行 `app/src/*/java/com/zouhu/speedlimit/diag/` 源码目录。
+  2. **统一「诊断与日志」页与综合排障报告**（`diag/DiagActivity.kt`、`diag/DiagReportBuilder.kt`、`res/xml/diag_file_paths.xml`）：
+     - 遵循 `DESIGN_SYSTEM.md` 实现 `DiagActivity`（含独立 `DiagFileProvider`，支持深浅色与屏幕常亮）：顶部 `SlmTopBar` + 4 格状态摘要卡（百度 / 巡航 / 导航 / 定位）+ `SlmSegmented`（日志 / 实时）+ 可选字等宽日志区 + 底部「清空」（配 `SlmDialog` 二次确认）与蓝色「分享日志」主按钮；
+     - 「实时」Tab 纯被动订阅现有进程流（不另开 WebSocket、不注册额外 GPS、不耗额外配额）；「分享日志」在 IO 线程打包 7 段完整排障报告 `velora-diag-yyyyMMdd-HHmmss.txt`（设备权限、运行态/配置快照、`ApplicationExitInfo`、`crash.log`、`nav-trace.log` 尾部、`camera-trace.jsonl` 尾部、实时缓冲）。
+  3. **正式版带轮转落盘、故障日志补齐与双重防泄密**（`NavTrace.kt`、`CameraTrace.kt`、`SecretRedaction.kt`、`AppGraph.kt`、`BaiduMapSdk.kt`、`BaiduHorizonProvider.kt`、`BaiduCruiseProvider.kt`、`BaiduNavSource.kt`、`TtsPlayer.kt`、`CruiseService.kt`）：
+     - `NavTrace`（`nav-trace.log` 2 MB × 2、`crash.log` 512 KB × 2）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2）全构建启用严格大小轮转，总磁盘上限 `< 9 MB`；新增进程内 `NavTrace.liveEvents` 供实时页订阅；
+     - 补齐地图 SDK 初始化、Provider 切换、超视距认证/断连/过期、红绿灯失败、HTTP 巡航错误详情、MiMo TTS 上游失败、前台服务生命周期及轻量 `AppGraph.navRuntime` 状态快照；
+     - `SecretRedaction` 扩展 `password`/`secret`/`api_key` 等正则并新增 `redactWithKnownSecrets`，导出报告仅记录密钥是否配置与长度并在落盘前精确擦除运行时已知真实密钥。
+  4. **发版配置与文档**：`app/build.gradle` 升至 `3.1.2 / 41`，同步根 `README.md` 与 `project-docs/`，构建并签发 `Velora-v3.1.2-public.apk`（未签名 Release 包较 v3.1.1 净增 `+98,853` bytes / `+96.54 KiB`）。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **336 / 334 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过；新增 `DiagReportBuilderTest` 3、`SecretRedactionTest` +1，原 `testDebug` 8 条迁入 `app/src/test`）。
+  - **【构建与安全核验确认】**：`assembleDebug`、`assembleRelease`（含 `lintVitalRelease`）、`lintDebug`（本次新增/改动文件 0 errors / 0 warnings）、`zipalign -c -P 16`、`apksigner verify`（原签名 SHA-1 不变）、`debuggable=false`、`ProbeActivity` 零残留、源码零密钥核验均通过。
+  - **【真机实测确认（2026-12-13）】**：用户在真机安装正式版签名包实测 7 连点版本号唤出开发者选项、统一「诊断与日志」页（状态卡/日志与实时双 Tab/清空/脱敏分享）及正式版演示与零百模拟隔离，反馈满意通过。
+  - **【未验证（等待真实道路 / 有车后实测）】**：其余真实道路巡航/导航/零百实车项状态未变，仍登记于 `BUG_TRACKER.md` §3 与 `HANDOFF.md` §3。
+
+### 4.4 待办（截至 2026-12-13）
+
+- `v3.1.2` 已本地提交、打 tag 并产出签名公开包 `Velora-v3.1.2-public.apk`（待确认推送远端与上传 GitHub Release）；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

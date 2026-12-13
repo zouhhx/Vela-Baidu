@@ -44,6 +44,7 @@ import com.zouhu.speedlimit.data.tts.NavSpeaker
 import com.zouhu.speedlimit.data.tts.VoiceConfig
 import com.zouhu.speedlimit.data.tts.navVoiceCue
 import com.zouhu.speedlimit.data.settings.SecretRedaction
+import com.zouhu.speedlimit.di.AppGraph
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -562,6 +563,7 @@ class BaiduNavSource : NavSource {
                     Log.i(TAG, "navi initSuccess")
                     NavTrace.log("INIT", "success")
                     _status.value = "导航就绪"
+                    AppGraph.updateNavRuntime { it.copy(naviInited = true, status = "导航就绪") }
                     val queued = pendingPlan
                     pendingPlan = null
                     pendingPlanResult = null
@@ -603,6 +605,7 @@ class BaiduNavSource : NavSource {
         pendingPlanResult = null
         Log.w(TAG, "navi $reason")
         NavTrace.log("INIT", "failed $reason; retry allowed")
+        AppGraph.updateNavRuntime { it.copy(naviInited = false, planning = false, status = "初始化失败") }
     }
 
     fun plan(
@@ -613,6 +616,7 @@ class BaiduNavSource : NavSource {
         onResult: (Boolean) -> Unit,
     ) {
         NavTrace.log("ROUTE", "plan request naviInited=$naviInited uid=${!endUid.isNullOrBlank()}")
+        AppGraph.updateNavRuntime { it.copy(planning = true, status = "算路中") }
         // Cancel any pending post-stop scene verify so it cannot clear our newly planned route.
         cancelRestoreVerify()
         // A new destination supersedes the old request: drop its handler and its queued
@@ -650,6 +654,7 @@ class BaiduNavSource : NavSource {
                                     scheduleCapture(generation)
                                 }
                                 routeReady = true
+                                AppGraph.updateNavRuntime { it.copy(planning = false, status = "算路完成") }
                                 resultDelivered = true
                                 onResult(true)
                             }
@@ -667,6 +672,7 @@ class BaiduNavSource : NavSource {
                                 NavTrace.log("ROUTE", "FAILED/CANCELED what=${msg.what}")
                                 _status.value = "算路失败 msg=${msg.what}"
                                 routeReady = false
+                                AppGraph.updateNavRuntime { it.copy(planning = false, status = "算路失败") }
                                 planHandler = null
                                 cancelCaptureRetry()
                                 resultDelivered = true
@@ -753,6 +759,9 @@ class BaiduNavSource : NavSource {
         pendingPlan = null
         pendingPlanResult = null
         NavTrace.log("ROUTE", "plan cancelled: $reason")
+        if (reason != "new-request") {
+            AppGraph.updateNavRuntime { it.copy(planning = false) }
+        }
     }
 
     private fun scheduleCapture(generation: Int) {
@@ -993,6 +1002,7 @@ class BaiduNavSource : NavSource {
             _guideView.value = view
             _active.value = true
             _status.value = "导航启动中…"
+            AppGraph.updateNavRuntime { it.copy(planning = false, guideActive = true, status = "引导中") }
             startHeartbeat()
             // Keep the guide view VISIBLE and laid out for the native engine. It is
             // hosted behind the persistent TextureMapView, so its own HUD is covered
@@ -1280,6 +1290,13 @@ class BaiduNavSource : NavSource {
             restoreVerifyTask = verifyTask
             mainHandler.postDelayed(verifyTask, 600L)
             _active.value = false
+            AppGraph.updateNavRuntime {
+                it.copy(
+                    planning = false,
+                    guideActive = false,
+                    status = if (naviInited) "空闲" else "未初始化",
+                )
+            }
             routeReady = false
             pendingPlan = null
             pendingPlanResult = null

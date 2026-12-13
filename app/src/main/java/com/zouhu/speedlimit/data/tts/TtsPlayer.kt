@@ -6,6 +6,7 @@ import android.os.PowerManager
 import android.util.Base64
 import android.util.Log
 import com.zouhu.speedlimit.BuildConfig
+import com.zouhu.speedlimit.data.nav.NavTrace
 import kotlinx.coroutines.CancellableContinuation
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -124,7 +125,10 @@ class TtsPlayer(
             }
             if (gen != generation) return@withContext null
             runCatching { directWav(text, gen) }
-                .onFailure { Log.w(TAG, "tts failed: ${it.javaClass.simpleName}") }
+                .onFailure {
+                    Log.w(TAG, "tts failed: ${it.javaClass.simpleName}")
+                    NavTrace.log("TTS", "request failed=${it.javaClass.simpleName}: ${it.message}")
+                }
                 .getOrNull()
         } ?: return false
         // A navigation may have ended while the request was blocked in execute().
@@ -363,6 +367,7 @@ class TtsPlayer(
             return call.execute().use { response ->
                 if (!response.isSuccessful) {
                     Log.w(TAG, "tts upstream status=${response.code}")
+                    NavTrace.log("TTS", "upstream status=${response.code}")
                     return null
                 }
                 val json = JSONObject(response.body?.string() ?: return null)

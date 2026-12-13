@@ -257,7 +257,7 @@ class BaiduCruiseProvider(
         lastFailureLogKey = key
         val safe = SecretRedaction.redact(message)
         Log.w(TAG, "cruise service $kind status=$status msg=$safe")
-        NavTrace.log("HTTP", "service $kind status=$status")
+        NavTrace.log("HTTP", "service=$kind status=$status msg=$safe")
     }
 
     override fun updateLocation(sample: GpsSample) {

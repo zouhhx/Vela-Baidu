@@ -6,11 +6,11 @@ package com.zouhu.speedlimit.data.settings
  */
 object SecretRedaction {
     private val jsonField = Regex(
-        "(\"(?:ak|sk|token|uid|key|authorization)\"\\s*:\\s*\")[^\"]*(\")",
+        "(\"(?:ak|sk|token|uid|key|api_?key|secret|password|passwd|authorization|mimo_?api_?key|horizon_?ak|horizon_?sk|baidu_?map_?ak)\"\\s*:\\s*\")[^\"]*(\")",
         RegexOption.IGNORE_CASE,
     )
     private val queryParam = Regex(
-        "(?i)(\\b(?:ak|sk|key|token|authorization)=)[^&\\s]+",
+        "(?i)(\\b(?:ak|sk|key|api_?key|token|secret|password|passwd|authorization)=)[^&\\s,;\"']+",
     )
     private val bearer = Regex(
         "(?i)(\\bBearer\\s+)[A-Za-z0-9._~+/=-]+",
@@ -25,6 +25,22 @@ object SecretRedaction {
         safe = bearer.replace(safe, "$1***")
         safe = prefixedKey.replace(safe, "***")
         safe = mimoKey.replace(safe, "***")
+        return safe
+    }
+
+    /**
+     * Applies pattern redaction and also scrubs any exact runtime secret values (AK/SK/MiMo key)
+     * so an unexpected upstream error body echoing a raw key can never leak into exported logs.
+     */
+    fun redactWithKnownSecrets(text: String?, knownSecrets: Collection<String>): String {
+        var safe = redact(text)
+        if (safe.isEmpty()) return safe
+        for (secret in knownSecrets) {
+            val trimmed = secret.trim()
+            if (trimmed.length >= 6 && safe.contains(trimmed)) {
+                safe = safe.replace(trimmed, "***")
+            }
+        }
         return safe
     }
 

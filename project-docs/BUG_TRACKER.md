@@ -1,6 +1,6 @@
 # BUG_TRACKER.md — 现行已知限制、SDK 硬边界与待验证项
 
-> 基线：**v3.1.1 / versionCode 40**（发行 tag `v3.1.1`，2026-12-11 更新）。
+> 基线：**v3.1.2 / versionCode 41**（本地发行 tag `v3.1.2`，2026-12-13 更新）。
 > 本文**只保留当前仍生效的已知限制、SDK/商务硬边界、以及待真机/真实道路验证项**。
 > 已修复并已验证的历史条目、2.9.2 时代正文与冻结期结论已冷归档至 **`archive/BUG_TRACKER_2.9.2_TO_2.9.5.md`**（完整保留，含编号历史）。
 > 状态：✅ 真机/单测确认（必注明验证方式）；🟡 代码已改/已实现、待真机或**真实道路路测**；⛔ 外部阻塞；❌ 未修/已知缺口；ℹ️ 非 Bug/架构边界；❓ 待确认；⏸ 暂缓。
@@ -30,7 +30,7 @@
 | **CRUISE-02 巡航车道不显示** | ⛔ 关闭/不采购 | 巡航车道依赖百度车信 `lane_arrow`；百度明确为商业收费/授权能力，用户已决定不再讨论、不采购。**不是解析漏读，也不要写成“等待技术修复”。** 导航态 drawable 车道不受影响。 |
 | **导航地图原生红绿灯** | ℹ️ 用户接受现状 | `setMapTrafficLightEnable(true)` 仍保留，但真机确认地图无原生红绿灯灯态/倒计时；HUD 灯是独立链路。不作为承诺，也不要再写成待修 Bug。 |
 | **16 KB 页大小** | ℹ️ 兼容模式，非真正修复 | 6 个 arm64 原生库中 5 个已 16 KB 对齐，唯一不达标是百度导航库 `libapp_BaiduNaviApplib.so`（`0x1000`）。现用 `compileSdk 36` + `android:pageSizeCompat="enabled"` 让 Android 16 以兼容模式运行并抑制启动对话框；`targetSdk` 仍 34。真正修复需百度提供 16 KB 对齐版本。校验工具 `tools/check_16kb_alignment.py <apk>`，升级百度 SDK 后必须重跑。 |
-| **ENG-02 APK 含密钥** | ℹ️ 已知安全事实 | 调试包 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`，**不能外发**；v3.0.0 公开发布包（`debuggable=false`）按作者发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用（不含 `HORIZON_SK` 与 Debug 页，见 `IMPLEMENTATION_STATUS.md` §2），Git 源码仓库仍严格保持零密钥。 |
+| **ENG-02 APK 含密钥** | ℹ️ 已知安全事实 | 调试包 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`，**不能外发**；v3.1.2 公开发布包（`debuggable=false`）按作者发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用（不含 `HORIZON_SK` 与 `ProbeActivity`，见 `IMPLEMENTATION_STATUS.md` §2），Git 源码仓库仍严格保持零密钥。 |
 | **个性化地图** | ⏸ 未排期 | 用户认可当前地图样式；`.sty` 不影响主页静态图，公开使用需审核/不能沿用标准审图号。不要自行开始重绘实验。 |
 
 ---
@@ -103,7 +103,7 @@
 | **`AppGraph.useRemote()` 已不存在** | ℹ️ 文档已更正 | 网关实现已按 Q-26 决策 A 删除，`DECISIONS_AND_BOUNDARIES.md` 现行版已不再声称其存在。 |
 | **无 Baseline Profile / `profileinstaller`** | ℹ️ 可选优化（未做） | v3.0.0 复核：任何 gradle 文件中均无 `profileinstaller` / `baselineProfile`，也无 macrobenchmark 模块。首次执行的 Compose 组合/布局/绘制代码仍走解释器→JIT。B19（`00f59f7`）已通过延后导航初始化 + `MapChrome` 预热消除可观测的首次展开掉帧，此项属进一步优化空间。 |
 | **release 签名不在仓库内** | ℹ️ 工程事实 | `app/build.gradle` 无 `signingConfigs`（全仓无 `signingConfig` 字符串），`assembleRelease` 产出未签名 APK；公开包签名是仓库外独立步骤。改动构建配置时不要假定 `gradlew assembleRelease` 可直接产出可分发包。 |
-| **单测基线 332 与源码一致** | ✅ 已核实 | 按源码统计 `@Test` 方法：`app/src/test` **324** + `app/src/testDebug` **8** = **332**，2026-12-11 v3.1.1 实跑 330 passed / 0 failures / 2 live skipped。 |
+| **单测基线 336 与源码一致** | ✅ 已核实 | 按源码统计 `@Test` 方法：`app/src/test` **336**（原 `app/src/testDebug` 8 条已迁入 `app/src/test`），2026-12-13 v3.1.2 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 334 passed / 0 failures / 2 live skipped。 |
 
 ---
 

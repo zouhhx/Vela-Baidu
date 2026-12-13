@@ -10,26 +10,21 @@ import java.io.File
 import java.util.concurrent.Executors
 
 /**
- * Debug-only capture for VA-C01 (`camera_list` forward/behind semantics).
+ * Bounded capture for VA-C01 (`camera_list` forward/behind semantics) and cruise
+ * troubleshooting in both debug and release builds.
  *
- * Why this exists: the audit could prove that the app treats the nearest camera as
- * "ahead" using only an unsigned haversine distance, but it could not prove how often a
- * passed camera stays selected, nor what the server already filtered. Deciding a forward
- * filter without that evidence would risk silently dropping a real speed camera.
- *
- * The recorder therefore writes two line kinds to `diag/camera-trace.jsonl`:
+ * Writes two line kinds to `diag/camera-trace.jsonl`:
  * - one line per HTTP response (request context + parsed list + raw body);
  * - one line per second of GPS, so the local per-frame recomputation can be replayed.
  *
  * Safety rules:
- * - release builds never initialise it;
  * - the request URL (which carries the AK) is never passed in;
  * - writes are best-effort and can never affect the cruise request path;
- * - the file rotates at 8 MB, keeping the previous file as `.1`.
+ * - the file rotates at 2 MB, keeping the previous file as `.1` (<= 4 MB total).
  */
 internal object CameraTrace : CruiseTraceSink {
     private const val FILE_NAME = "camera-trace.jsonl"
-    private const val MAX_BYTES = 8L * 1024 * 1024
+    private const val MAX_BYTES = 2L * 1024 * 1024
     private const val GPS_MIN_INTERVAL_MS = 1_000L
 
     private val lock = Any()
@@ -45,7 +40,6 @@ internal object CameraTrace : CruiseTraceSink {
     private var lastGpsWriteMs = 0L
 
     fun init(context: Context) {
-        if (!BuildConfig.DEBUG) return
         synchronized(lock) {
             if (file != null) return
             val dir = context.getExternalFilesDir("diag") ?: File(context.filesDir, "diag")
@@ -72,8 +66,13 @@ internal object CameraTrace : CruiseTraceSink {
     fun isEnabled(): Boolean = enabled
 
     fun clear() {
+        runCatching { ioExecutor.submit {}.get() }
         synchronized(lock) {
-            runCatching { file?.delete() }
+            val current = file
+            runCatching { current?.delete() }
+            if (current != null) {
+                runCatching { File(current.parentFile, "$FILE_NAME.1").delete() }
+            }
             lastGpsWriteMs = 0L
         }
     }

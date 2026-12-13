@@ -15,6 +15,7 @@ import com.zouhu.speedlimit.data.map.baidu.HorizonProtocol
 import com.zouhu.speedlimit.data.map.baidu.HorizonTrafficLight
 import com.zouhu.speedlimit.data.map.baidu.HorizonTrafficLightStatus
 import com.zouhu.speedlimit.data.map.baidu.LampDynamicClient
+import com.zouhu.speedlimit.data.nav.NavTrace
 import com.zouhu.speedlimit.data.service.ServiceFailureKind
 import com.zouhu.speedlimit.data.service.ServiceFailurePolicy
 import com.zouhu.speedlimit.data.service.ServiceHealth
@@ -241,6 +242,7 @@ class BaiduHorizonProvider(
                         lampFailureLogged = true
                         val safe = SecretRedaction.redact(lampClient.lastMessage)
                         Log.w(TAG, "lamp service $failure static=$staticStatus dynamic=$dynamicStatus msg=$safe")
+                        NavTrace.log("LAMP", "service=$failure static=$staticStatus dynamic=$dynamicStatus msg=$safe")
                     }
                     statusSink.update {
                         it.copy(
@@ -267,6 +269,7 @@ class BaiduHorizonProvider(
                         lampFailureLogged = true
                         val safe = SecretRedaction.redact(lampClient.lastMessage ?: transportError)
                         Log.w(TAG, "lamp service $failure static=$staticStatus dynamic=$dynamicStatus msg=$safe")
+                        NavTrace.log("LAMP", "service=$failure static=$staticStatus dynamic=$dynamicStatus msg=$safe")
                     }
                     statusSink.update { it.copy(lamp = ServiceHealth.UNAVAILABLE) }
                 }
@@ -375,6 +378,7 @@ class BaiduHorizonProvider(
                 statusSink.update { it.copy(horizon = ServiceHealth.CONNECTING) }
                 resetSnapshotLocked()
                 Log.i(TAG, "horizon authenticated")
+                NavTrace.log("HORIZON", "authenticated")
             }
         }
 
@@ -440,6 +444,7 @@ class BaiduHorizonProvider(
                     authFailureLogged = true
                     val detail = SecretRedaction.redact(error?.message ?: reason)
                     Log.w(TAG, "horizon service $kind code=$code msg=$detail")
+                    NavTrace.log("HORIZON", "service=$kind code=$code msg=$detail")
                 }
                 scheduleReconnectLocked(pause)
             }
@@ -447,6 +452,7 @@ class BaiduHorizonProvider(
                 statusSink.update { it.copy(horizon = ServiceHealth.UNAVAILABLE) }
                 val detail = SecretRedaction.redact(error?.message ?: reason)
                 Log.w(TAG, "horizon closed code=$code reason=$detail")
+                NavTrace.log("HORIZON", "closed code=$code reason=$detail")
                 scheduleReconnectLocked()
             }
         }

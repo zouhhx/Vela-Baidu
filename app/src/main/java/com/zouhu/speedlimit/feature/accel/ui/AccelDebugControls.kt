@@ -186,7 +186,7 @@ internal fun AccelDebugPanel(
                             .background(if (runningScenario != null) colors.green else colors.accent),
                     )
                     Text(
-                        text = runningScenario?.let { "运行中 · ${it.label}" } ?: "桌面模拟（仅 Debug）",
+                        text = runningScenario?.let { "运行中 · ${it.label}" } ?: "桌面模拟",
                         color = colors.text,
                         style = SlmTypography.labelLarge,
                     )

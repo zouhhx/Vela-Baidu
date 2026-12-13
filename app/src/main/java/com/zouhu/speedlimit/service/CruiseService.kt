@@ -14,6 +14,7 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.zouhu.speedlimit.R
+import com.zouhu.speedlimit.data.nav.NavTrace
 import com.zouhu.speedlimit.di.AppGraph
 import com.zouhu.speedlimit.domain.engine.SpeedFilter
 import com.zouhu.speedlimit.ui.MainActivity
@@ -46,6 +47,7 @@ class CruiseService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!hasLocationPermission()) {
+            NavTrace.log("SERVICE", "stopSelf: missing location permission")
             stopSelf()
             return START_NOT_STICKY
         }
@@ -57,10 +59,12 @@ class CruiseService : Service() {
             }
         } catch (e: Exception) {
             // Notification/FGS restrictions must never crash the app; degrade to stopped.
+            NavTrace.log("SERVICE", "startForeground failed ${e.javaClass.simpleName}: ${e.message}")
             stopSelf()
             return START_NOT_STICKY
         }
         if (locationJob?.isActive != true) {
+            NavTrace.log("SERVICE", "cruise service started")
             val locationRepo = AppGraph.locationRepository(this)
             AppGraph.attachService(this)
             attached = true
@@ -111,6 +115,7 @@ class CruiseService : Service() {
         scope.cancel()
         if (attached) {
             attached = false
+            NavTrace.log("SERVICE", "cruise service stopped")
             AppGraph.locationRepository(this).release(
                 com.zouhu.speedlimit.data.location.LocationRepository.OWNER_SERVICE,
             )

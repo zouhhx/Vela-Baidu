@@ -1,6 +1,6 @@
-# DESIGN_SYSTEM.md — Velora 设计系统（v3.1.1 生效版）
+# DESIGN_SYSTEM.md — Velora 设计系统（v3.1.2 生效版）
 
-> 基线：**v3.1.1 / versionCode 40**（2026-12-11 更新）。
+> 基线：**v3.1.2 / versionCode 41**（2026-12-13 更新）。
 > 本文是**改动 UI / 动效前必读**的现行规范；UI 重构阶段 0–4 的完整施工总纲与逐阶段交接日志已冷归档至 `archive/UI_REFACTOR_PLAN.md`。
 > **唯一真源是源码**，本文只做索引与约束摘要，冲突时以 `ui/theme/*`、`ui/component/Slm*.kt` 为准。
 
@@ -85,7 +85,7 @@
 
 ---
 
-## 5. 页面级硬约束（v3.1.1 生效）
+## 5. 页面级硬约束（v3.1.2 生效）
 
 - **主页竖屏主表锚定**：主 `SpeedGauge` 采用 **160 km/h 满表**（`80 km/h` = 正左 `180°`），尺寸与纵坐标仅由安全区决定，**禁止被下方胶囊上推侵占右上角小地图**；`LimitSign` 按当前道路限速沿弧动态定位（40 左下 / 80 正左 / 120 左上）并预留对称安全余量防 `animateContentSize` 裁切。
 - **底部胶囊贴底三档自适应**：`Alignment.BottomCenter` 贴底向上排布，按 `resolveCruiseLowerMetrics` 三档缩放（带可读性下限；极端并发时区间均速圆盘与多方向红绿灯水平并排）。
@@ -105,7 +105,7 @@
 5. **Kotlin 初始化顺序**：`init {}` 引用的属性必须声明在 `init {}` 之前（曾在 `AccelViewModel` 触发打开即 NPE）。
 6. **`configChanges` 顺序约束**：`NavHud` 的 `SimpleDateFormat` locale key 必须**先于**给 `AndroidManifest` 补 `locale` 完成，否则补上后 formatter 会永久持有旧 locale 的 pattern。
 7. **展开首帧原生 JNI 去重**：`MapScreen` 对 `setTrafficEnabled`、`marker.position`、`lastAppliedDarkMap` 维持变更守卫，避免冷启动/展开首帧向百度 GL 引擎下发重复 JNI。
-8. **调试/演示页不做设计系统适配**：`HorizonDiagActivity` / `NavDiagActivity` 刻意保留原始 Views 风格（永不进 release 的开发者仪器）；`NavAlertDemoActivity` / `CruiseDemoActivity` 复用正式 Compose 组件但严格留在 `app/src/debug/`。
+8. **诊断页与开发者工具风格**：统一的「诊断与日志」页（`DiagActivity`）已于 v3.1.2 正式接入本设计系统（`SlmTopBar` / `slmFloatingCard` / `SlmSegmented` / `SlmDialog` / `SlmToast` / 深浅色联动）；`NavAlertDemoActivity` / `CruiseDemoActivity` 复用正式 Compose 组件并隐藏于 7 连点版本号入口；Debug 专属早期探针 `ProbeActivity` 保留在 `app/src/debug/` 不做设计系统适配。
 
 ---
 

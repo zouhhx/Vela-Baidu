@@ -1,10 +1,11 @@
-# VA-C01 原始 camera_list 采集格式（v1，v3.0.0 / 38 现行）
+# VA-C01 原始 camera_list 采集格式（v1，v3.1.2 / 41 现行）
 
 > 目的：为“HTTP 附近摄像头被解释成前方摄像头”提供可复核的原始证据，再决定是否实现前向过滤。
 > 本文只定义**采集与分析口径**，不代表已经实现过滤，也不代表任何阈值已获批准。
 > 代码入口：`data/log/CameraTrace.kt`、`data/log/CameraTraceJson.kt`、`data/map/baidu/BaiduCruiseApi.kt`。
 > 分析脚本：`tools/camera_trace_analyze.py`。
-> 当前基线：**v3.1.0 / 39**；C01 的「前向过滤 / 航向夹角判断」仍处于“采集器可用、暂缓实现”。
+> 当前基线：**v3.1.2 / 41**；C01 的「前向过滤 / 航向夹角判断」仍处于“采集器可用、暂缓实现”。
+> **2026-12-13 更新（v3.1.2）**：`CameraTrace` 已在正式版与调试版统一启用，单文件轮转上限收紧为 **2 MB**（保留 `.1`，总占用 `≤ 4 MB`），可通过统一「诊断与日志 → 分享日志」随综合排障报告导出尾部，或通过 `adb pull` 拉取完整 `camera-trace.jsonl`。
 > **2026-12-06 更新（`a19f41f`）**：已落地**保守本地过点淘汰** `domain/engine/PassedCameraTracker`（30s 刷新窗口内双通道淘汰；**禁止淘汰区间起终点 `rawType == 5/9`**；静止/蠕行 `<1.5 m/s` 永不淘汰）。因此 §1 第 3 条与 §6 的“只做已驶过点淘汰”选项已**部分实现**，但该实现为**代码与单测通过、待真实道路路测验证**；§6 其余选项（航向夹角/道路方向判断、`cameraAhead` 选择逻辑重构）仍未实现。
 
 ## 1. 为什么需要单独采集
@@ -22,9 +23,9 @@
 - 两次响应之间，最近相机被驶过后还会被选中多少帧、距离是否回升；
 - 弯道、平行路、对向路时 `linkid/offset/position` 是否足以区分。
 
-## 2. 采集实现（debug-only）
+## 2. 采集实现（全构建限容轮转）
 
-- 仅 `BuildConfig.DEBUG` 构建启用；release 不初始化、不写文件。
+- v3.1.2 起在 debug 与 release 构建均启用（总占用受严格轮转封顶）。
 - 文件：`getExternalFilesDir("diag")/camera-trace.jsonl`（无外部存储时回退 `filesDir/diag`）。
 - 写入点：
   - `BaiduCruiseApi.call()` 成功后写一行 `camera_list`（原始 body + 解析后的字段）；
@@ -32,8 +33,8 @@
 - 安全性：
   - **不记录请求 URL/AK**（AK 只在 URL query 中，trace 只接收 origin/direction/speed/point_list）；
   - 写入全部 `runCatching`，磁盘满/序列化异常不会影响巡航请求；
-  - 单文件超过 8 MB 轮转为 `camera-trace.jsonl.1`（只保留一份旧文件）。
-- 导出：设置 →「关于」→ 连点版本号 7 次 →「开发者选项」→ 导航诊断与日志 → **分享 camera trace**；或 `adb pull /sdcard/Android/data/com.zouhu.speedlimit/files/diag/camera-trace.jsonl`。
+  - 单文件超过 2 MB 轮转为 `camera-trace.jsonl.1`（只保留一份旧文件）。
+- 导出：设置 →「关于」→ 连点版本号 7 次 →「开发者选项」→「诊断与日志」→ **分享日志**（含尾部摘录）；如需全量原文件可执行 `adb pull /sdcard/Android/data/com.zouhu.speedlimit/files/diag/camera-trace.jsonl`。
 
 ## 3. 行格式（JSONL，一行一个 JSON 对象）
 
@@ -99,15 +100,15 @@
 
 ## 4. 采集流程（一次路测）
 
-1. 安装**当前 debug 构建**（`app/build/outputs/apk/debug/app-debug.apk`，v3.1.0 / 39）；`dist/Velora-preview-debug.apk` 是封版包，debug 采集仍用 app-debug。
-2. 打开 App，确认巡航启动、限速/相机有数据；确认 `diag/camera-trace.jsonl` 已生成（可在诊断页看到 tail；诊断页入口：设置 →「关于」→ 连点版本号 7 次 →「开发者选项」）。
+1. 安装**当前构建**（`Velora-v3.1.2-public.apk` 或 `app/build/outputs/apk/debug/app-debug.apk`，v3.1.2 / 41）；`dist/Velora-preview-debug.apk` 是历史封版包。
+2. 打开 App，确认巡航启动、限速/相机有数据；确认日志可正常记录（设置 →「关于」→ 连点版本号 7 次 →「开发者选项」→「诊断与日志」）。
 3. 按以下场景驾驶，保持 App 在前台巡航：
    - **S1 直线单相机**：接近一台测速相机，驶过它，继续直行 ≥ 20s；
    - **S2 弯道**：经过一个带测速点的弯道（最好能看出相机在弯前/弯后）；
    - **S3 平行/对向路**：主辅路或对向车道有相机，车辆不驶入该路；
    - **S4 连续相机**：两台测速相机相距 200–800m，依次驶过。
 4. 每个场景至少覆盖 **一次 `detection` 和一次 `refresh`**（移动中约 30s 一次；场景持续 ≥ 60s 即可）。
-5. 结束后：设置 →「关于」→ 连点版本号 7 次 →「开发者选项」→ 导航诊断与日志 → **分享 camera trace**；把 `camera-trace.jsonl` 原文件发回（不要截图、不要只发 tail）。
+5. 结束后：设置 →「关于」→ 连点版本号 7 次 →「开发者选项」→「诊断与日志」→ **分享日志**（或 `adb pull` 拉取完整 `camera-trace.jsonl` 原文件发回）。
 
 ## 5. 分析口径
 

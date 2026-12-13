@@ -1,7 +1,7 @@
-# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.1 现行版）
+# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.2 现行版）
 
-> 基线：**v3.1.1 / versionCode 40**（发行 tag `v3.1.1`，2026-12-11 更新）。
-> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.0.0 源码逐条对齐。
+> 基线：**v3.1.2 / versionCode 41**（本地发行 tag `v3.1.2`，2026-12-13 更新）。
+> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.2 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
 
@@ -138,12 +138,12 @@
 - 子 POI 芯片（最多 4 个）、无坐标子点按需 `searchPoiDetail(uid)`（1.8s 超时回退父坐标）、算路优先 `naviLocation` 与真实终点名、路线预览终点红色 `destinationDot`。
 - ⚠️ **已知偏差（2026-12-07 复核）**：`AUXILIARY_INTENT_TOKENS` 含裸字符 `"门"`，导致任何含「门」的查询（如「厦门」）都被判定为“用户要门意图”而**完全关闭附属设施降权**，与本条意图不符。详见 `BUG_TRACKER.md` §4。
 
-### 2.15 版本与发布节奏（2026-12-11 更新）
+### 2.15 版本与发布节奏（2026-12-13 更新）
 
-- 当前发行基线：**3.1.1（versionCode 40）**，发行 tag `v3.1.1`，GitHub Release 已上线；历史 tag `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.1.2（versionCode 41）**，本地 tag `v3.1.2`（`优化日志页逻辑，正式版添加模拟选项`，待推送/上传 GitHub Release）；历史 tag `v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Velora.git`。
-- 公开发行包 `Velora-v3.1.1-public.apk`（已上传 GitHub Release 存档，本地不保留，不纳入 Git）：`debuggable=false`，按发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用（不含 `HORIZON_SK` 与任何 Debug 诊断/演示/模拟页，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git）：`debuggable=false`，按发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用（不含 `HORIZON_SK` 与 `ProbeActivity`，包含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据与高级服务降级
@@ -164,7 +164,7 @@
 - 随全局外观模式切换 `LightSlmColors` / `DarkSlmColors` 并同步状态栏图标对比度；表盘视觉与主页 `SpeedGauge` 统一。
 - 历史记录面板（`velora_accel.db`）：最佳与历次成绩、时间、信号质量（不展示多余采样率）、点击单条平滑展开 0–60 与 10 km/h 分段明细、单条删除带极简 `SlmDialog` 二次确认及一键清空二次确认。
 - 测速样本判定 `isUsableAccelSample` 必须与 `LocationQuality.canShowSpeed` 保持一致（要求卫星数 ≥4 或可靠 GPS/GNSS 来源）（B18）。
-- Debug 专属桌面模拟面板（`AccelDebugSimulator` / `AccelDebugControls`）严格留在 `app/src/debug/`，release 侧为 `app/src/release/` 空壳桩，绝不进入发布包。
+- 零百桌面模拟面板（`AccelDebugSimulator` / `AccelDebugControls`）已于 v3.1.2 迁入 `app/src/main/` 供正式版隐藏开发者选项使用，但普通入口（设置 → 工具与服务 → 零百加速）在 release 下**绝不展示**「模拟」按钮，仅当从「开发者选项 → 零百加速模拟」携带 `AccelActivity.EXTRA_ENABLE_SIMULATOR`（或 Debug 构建）进入时才展示并展开。
 
 ---
 
@@ -199,7 +199,7 @@
 ## 7. 密钥与分发
 
 - `local.properties` / `backend/.env` 均 gitignored；用户授权预填，但**严禁进 git/分发包**。
-- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`；**调试包不能外发**。公开发布包（`Velora-v3.0.0-public.apk`）为 `debuggable=false` 的独立签名 Release 包，已按作者发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key（不含 `HORIZON_SK` 与 Debug 页），Git 源码严禁出现任何真实密钥。
+- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`；**调试包不能外发**。公开发布包（`Velora-v3.1.2-public.apk`）为 `debuggable=false` 的独立签名 Release 包，已按作者发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key（不含 `HORIZON_SK` 与 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
 - 地图 AK 绑定包名 + SHA1；不要改包名/签名。debug/release 签名变化需回百度控制台更新 SHA1。
 - **仓库内没有 `signingConfigs`**（v3.0.0 复核）：`assembleRelease` 产出未签名 APK，公开包签名是仓库外的独立步骤；改动构建配置时不要假定 `gradlew assembleRelease` 能直接产出可分发包。
 
@@ -208,7 +208,7 @@
 - 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Velora.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
 - 改代码前先确认工作区；2.9.2 开发日志不是实现证明，遇日志/代码冲突以代码为准。
 - 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧文档在 `docs/legacy/`）。
-- 文档冷热分离：主目录为 v3.0.0 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
+- 文档冷热分离：主目录为 v3.1.2 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
 - **只读原件**：`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` 禁止修改。
 
 ## 9. 2.9.2 冻结期产品决策 → 已归档
@@ -281,11 +281,12 @@
 - 二轮跟手度优化（已真机验证）：两页基类改轻量 `ComponentActivity`（`Theme.SpeedLimitMeter.Page` 继承 `android:Theme.Material(.Light).NoActionBar`）；`LiveBaiduMap` 将 `view.onPause()/onResume()` 从 `ON_PAUSE/ON_RESUME` 移至 `ON_STOP/ON_START`（百度 `GLTextureView.onPause()` 在主线程持 `GLThreadShareLock.LOCK.wait()`）；`SlmSegmented` 移除 `BoxWithConstraints` 子组合；`slmPressable` 合并为单 `pressProgress` 动画。
 - **转场教训**：阶段 4 曾用 `res/anim/slm_page_*.xml` + `overrideActivityTransition` 自绘转场，真机复测**退化**（enter/exit 两侧都带 `<alpha>` → 两页同时半透明、退出叠影）。**已整体删除**，恢复平台默认转场。**本项目的 Activity 转场不要自绘**。
 
-### 12.4b 诊断入口隐藏化与 `NavTrace` 文件写入门控
+### 12.4b 正式版隐藏开发者选项、统一「诊断与日志」页与限容轮转日志（v3.1.2 更新，已真机实测）
 
-- 诊断入口：设置 →「关于」→ **连点版本号 7 次**（`DEV_TAP_THRESHOLD = 7`，`DEV_TAP_WINDOW_MS = 3000` 超时重置，最后 2 次给"再点 N 次"提示）→「开发者选项」。
-- 两个诊断 Activity（`HorizonDiagActivity` / `NavDiagActivity`）**刻意不做设计系统适配**（永不进 release 的开发者仪器）；两个演示 Activity（`NavAlertDemoActivity` / `CruiseDemoActivity`）复用正式 Compose 组件但严格留在 `app/src/debug/`。
-- `NavTrace.log()` / `writeCrash()` 在 `Log.i` 之后 `if (!BuildConfig.DEBUG) return`：**保留** logcat 与 `CrashHandler`（记录百度 SDK 吞掉的 Java 栈的唯一手段），仅关闭磁盘写入。
+- **开发者选项入口（正式版与调试版统一）**：设置 →「关于」→ **连点版本号 7 次**（`DEV_TAP_THRESHOLD = 7`，`DEV_TAP_WINDOW_MS = 3000` 超时重置，最后 2 次给"再点 N 次"提示）→「开发者选项」（收敛为 4 项：**诊断与日志** / **导航提醒效果演示** / **主页巡航胶囊效果演示** / **零百加速模拟**；全部 `exported="false"`）。
+- **统一「诊断与日志」页（`DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`）**：取代原「超视距路测诊断」与「导航诊断与日志」两项，采用 Velora 设计系统（支持深浅色与屏幕常亮）；「实时」Tab 纯被动订阅现有进程流，**禁止**再像旧 `HorizonDiagActivity` 那样私自另开第二条 WebSocket 或注册独立 GPS 监听。
+- **全构建限容轮转与双重防泄密**：`NavTrace`（`nav-trace.log` 2 MB × 2、`crash.log` 512 KB × 2）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2）在正式版与调试版均启用严格轮转（总占用 `< 9 MB`）；导出综合报告仅输出密钥配置状态与长度，并在落盘前经 `SecretRedaction.redactWithKnownSecrets` 精确擦除运行时已知真实密钥，**绝不允许任何真实 Key 或密码出现在日志与导出文件中**。
+- Debug 专属早期探针 `ProbeActivity` 仍留在 `app/src/debug/`，不进入 release。
 
 ### 12.5 Compose 触摸防护与 Kotlin 初始化顺序边界（`0b18a2c`）
 
@@ -313,7 +314,7 @@
 
 - **主速度计位置硬约束**：竖屏主 `SpeedGauge`（160 km/h 满表，`80 km/h = 180°` 正左）尺寸与纵坐标仅由安全区决定，**禁止被下方胶囊上推侵占右上角微缩地图**；`LimitSign` 沿弧动态定位并预留对称安全余量；底部胶囊贴底向上排布并按 `resolveCruiseLowerMetrics` 三档自适应缩放。
 - **组合车道图标一致性**：`LaneGuide` 所有方向与组合车道（含 `UTURN_COMBO`）共享单垂直主干分叉与统一线宽 `w * 0.105f`。
-- **Debug 演示页隔离**：`NavAlertDemoActivity` / `CruiseDemoActivity` 严格留在 `app/src/debug/` 与 `app/src/testDebug/`，隐藏于 7 连点「开发者选项」，release 零包含、零侵入。
+- **演示沙盒隔离**：`NavAlertDemoActivity` 与 `CruiseDemoActivity` 已于 v3.1.2 迁入 `app/src/main/`（测试迁入 `app/src/test/`），但始终隐藏于 7 连点版本号开启的「开发者选项」内（`exported="false"`），零侵入正式巡航/导航状态机。
 
 ### 12.10 B18 底层高危项加固边界（`6ccbf0c`）
 

@@ -71,6 +71,9 @@ import com.zouhu.speedlimit.data.service.ServiceStatus
 import com.zouhu.speedlimit.data.service.label
 import com.zouhu.speedlimit.data.settings.AppSigningInfo
 import com.zouhu.speedlimit.data.tts.VoiceConfig
+import com.zouhu.speedlimit.diag.CruiseDemoActivity
+import com.zouhu.speedlimit.diag.DiagActivity
+import com.zouhu.speedlimit.diag.NavAlertDemoActivity
 import com.zouhu.speedlimit.feature.accel.ui.AccelActivity
 import com.zouhu.speedlimit.ui.component.SlmDialog
 import com.zouhu.speedlimit.ui.component.SlmSegmented
@@ -164,7 +167,6 @@ fun SettingsScreen(
     var lastVersionTapAt by remember { mutableLongStateOf(0L) }
 
     fun onVersionTap() {
-        if (!BuildConfig.DEBUG) return
         val now = System.currentTimeMillis()
         // A pause longer than the window restarts the gesture.
         versionTapCount = if (now - lastVersionTapAt > DEV_TAP_WINDOW_MS) 1 else versionTapCount + 1
@@ -293,36 +295,15 @@ fun SettingsScreen(
                     )
                 }
 
-                // Developer tools are hidden behind a version-tap gesture and only exist in
-                // debug builds. They used to sit in the main list as a normal-looking
-                // "诊断" section, which advertised non-product tooling to anyone running a
-                // debug APK. The two activities themselves are deliberately untouched.
-                if (BuildConfig.DEBUG && devOptionsVisible) {
+                // Developer tools stay hidden behind a 7-tap version gesture in both debug
+                // and release builds so road issues can always be diagnosed and shared.
+                if (devOptionsVisible) {
                     SettingsSection(title = "开发者选项") {
                         NavigationRow(
-                            title = "超视距路测诊断",
+                            title = "诊断与日志",
                             onClick = {
                                 runCatching {
-                                    context.startActivity(
-                                        Intent().setClassName(
-                                            context.packageName,
-                                            "com.zouhu.speedlimit.diag.HorizonDiagActivity",
-                                        ),
-                                    )
-                                }
-                            },
-                        )
-                        SettingsDivider()
-                        NavigationRow(
-                            title = "导航诊断与日志",
-                            onClick = {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent().setClassName(
-                                            context.packageName,
-                                            "com.zouhu.speedlimit.diag.NavDiagActivity",
-                                        ),
-                                    )
+                                    context.startActivity(Intent(context, DiagActivity::class.java))
                                 }
                             },
                         )
@@ -331,12 +312,7 @@ fun SettingsScreen(
                             title = "导航提醒效果演示",
                             onClick = {
                                 runCatching {
-                                    context.startActivity(
-                                        Intent().setClassName(
-                                            context.packageName,
-                                            "com.zouhu.speedlimit.diag.NavAlertDemoActivity",
-                                        ),
-                                    )
+                                    context.startActivity(Intent(context, NavAlertDemoActivity::class.java))
                                 }
                             },
                         )
@@ -345,11 +321,19 @@ fun SettingsScreen(
                             title = "主页巡航胶囊效果演示",
                             onClick = {
                                 runCatching {
+                                    context.startActivity(Intent(context, CruiseDemoActivity::class.java))
+                                }
+                            },
+                        )
+                        SettingsDivider()
+                        NavigationRow(
+                            title = "零百加速模拟",
+                            onClick = {
+                                runCatching {
                                     context.startActivity(
-                                        Intent().setClassName(
-                                            context.packageName,
-                                            "com.zouhu.speedlimit.diag.CruiseDemoActivity",
-                                        ),
+                                        Intent(context, AccelActivity::class.java).apply {
+                                            putExtra(AccelActivity.EXTRA_ENABLE_SIMULATOR, true)
+                                        },
                                     )
                                 }
                             },
