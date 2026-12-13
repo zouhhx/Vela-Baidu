@@ -1,7 +1,7 @@
 # Velora 项目文档
 
 > 本目录是 **Velora 项目的长期知识库（当前发行版本 v3.1.2 / versionCode 41，tag `v3.1.2`）**，面向后续开发者、模型和 Harness。
-> 最后核对时间：**2026-12-13**（同步 v3.1.2 统一「诊断与日志」页与全端轮转落盘脱敏、正式版 7 连点版本号开放开发者选项及演示/零百模拟入口；2026-12-07 已完成文档大瘦身与冷热归档，主目录仅保留现行内容）。
+> 最后核对时间：**2026-12-13**（同步 v3.1.2 统一「诊断与日志」页与全端轮转落盘脱敏、正式版 7 连点版本号开放开发者选项及演示/零百模拟入口，以及 Q-30/Q-17/Q-31/Q-03/Q-29 收口与公开包密钥口径对齐；2026-12-07 已完成文档大瘦身与冷热归档，主目录仅保留现行内容）。
 > 依据：当前工作区代码 + `git log/status` + 冷归档历史文档。
 > 原则：**代码是实现的最终依据；开发日志和旧文档只作线索。改过代码 ≠ 已验证；工作区有代码 ≠ 已进入主线。**
 
@@ -29,14 +29,14 @@ Velora（包名 `com.zouhu.speedlimit`）是一个独立 Android GPS 限速巡�
 
 | 项 | 值 |
 |---|---|
-| 当前版本 | **3.1.2 / versionCode 41**（`2.10.0` 已跳过）；本地发行 tag `v3.1.2`（待推送/发 GitHub Release） |
+| 当前版本 | **3.1.2 / versionCode 41**（`2.10.0` 已跳过）；发行 tag `v3.1.2` 已推送 `origin`（APK 待上传 GitHub Release） |
 | 历史发行 tag | `v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留；2.9.2 代码基线 commit `bbdc2a6` |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora.git` |
 | 平台配置 | `compileSdk 36`、`minSdk 26`、`targetSdk 34`、`arm64-v8a` 单 ABI；`pageSizeCompat="enabled"` 兼容百度 4 KB 导航库 |
 | 自动化基线 | JVM **338 / 336 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
 | 公开发行包 | `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名；`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，不含 `ProbeActivity`，包含 7 连点隐藏开发者选项「诊断与日志」与演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1`（输出至 `dist/Velora-preview-debug.apk`）本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `b81fd2b` 冻结包已清理 |
-| 工作区 | `main` 本地已提交并打 `v3.1.2` tag（`docs/` 下有本地未跟踪短片草稿，不推送）；本机保留备份分支 `backup/full-audit-20261203`、`exp/nav-activity`（已结项归档）；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
+| 工作区 | `main` 与 `v3.1.2` tag 已推送 `origin`（`docs/` 下保留本地未跟踪短片草稿，不推送）；本机保留备份分支 `backup/full-audit-20261203`、`exp/nav-activity`（已结项归档）；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 | 近期真机验收 | v3.1.2 正式版 7 连点版本号唤出开发者选项、统一「诊断与日志」页（4 格状态卡/日志与实时双 Tab/清空二次确认/一键脱敏分享）及正式版演示与零百模拟隔离（2026-12-13 真机实测满意通过）；v3.1.1 巡航/导航电子眼限速独立标红与巡航全屏四边红光闪烁（2026-12-10 真机经演示页验收通过，已移除超速提示音及开关）；v3.1.0 零百极简界面、自动待命流程、本地 MiMo 离线 60/100 语音试听（默认冰糖）与历史单删二次确认（2026-12-10 真机经模拟面板验收通过）；B19 冷启动首次展开小地图流畅度（`00f59f7`，真机冷启动实测通过）；B18 加固（`6ccbf0c`，室内冒烟通过）；导航态与主页 UI/动效/交互（`a19f41f`，演示页真机复测通过）；零百历史/一键回正/路况开关/导航 HUD/总览相机/视角高度（`b81fd2b`）；搜索排序与终点圆点（`e2106a9`）；设置页跟手度（`a4f4f9f`） |
 | **待真实道路路测** | 巡航/导航基于电子眼/区间自身限速的实车标红与纯 HTTP 降级；零百实车 0–100 精度、100 km/h 听语音松油门/电车动能回收与 `12 km/h` 终点容差匹配、实车振动下加速度计误触率与车载蓝牙闲置唤醒播报；导航态 HTTP 巡航电子眼 / 区间测速 / `PassedCameraTracker` 过点淘汰、码值 `53` 过滤、丢星恢复重查；其余见 `BUG_TRACKER.md` §3 |
 
@@ -144,7 +144,7 @@ mimo.api.key=...      # 小米 MiMo TTS
 
 ## 9. 重要提醒
 
-1. **不要把 2.9.2 开发日志当成“全部已实现”**：`docs/VELORA_MAP_SPEC_2.9.2.md` 至少有两处与当前代码不一致（导航地图红绿灯开关、备选路线开关、AK 读取位置），见 `OPEN_QUESTIONS.md` Q-03。
+1. **不要把 2.9.2 开发日志当成“全部已实现”**：`docs/VELORA_MAP_SPEC_2.9.2.md`（顶部已标注【历史快照】）至少有两处与当前代码不一致（导航地图红绿灯开关、备选路线开关、AK 读取位置），见 `OPEN_QUESTIONS.md` Q-03。
 2. **不要把“代码能编译 / 单测绿”当成“功能已验证”**；未验证项见 `BUG_TRACKER.md` §3 与 `HANDOFF.md` §3。
 3. **不要改包名/签名**：百度 AK 绑定 `com.zouhu.speedlimit` + SHA1。
 4. **不要把调试 APK 外发**：`BuildConfig` 内含 `HORIZON_AK` / `MIMO_API_KEY`。
