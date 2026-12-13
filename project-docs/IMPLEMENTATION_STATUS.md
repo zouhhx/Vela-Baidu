@@ -23,9 +23,9 @@
 | 版本 | `versionName "3.1.2"` / `versionCode 41`（`2.10.0` 按既定规则跳过） |
 | 发行 tag | `v3.1.2`（本地已打，说明：`优化日志页逻辑，正式版添加模拟选项`，待推送）；历史 tag `v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora.git` |
-| 自动化基线 | JVM **336 / 334 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git，待上传 GitHub Release `v3.1.2`；`124,501,788` bytes / 118.73 MiB，SHA-256 `6676D2612890E7F0CBC70716219CCC3D4B378CBBBFAF9A77992785E4988CBAF3`，`debuggable=false`，16 KB 对齐，已按发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用，**不含** `HORIZON_SK` 与 `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
-| 本机调试包 | 按需经 `gradlew.bat assembleDebug` 本地构建（含 `local.properties` 凭据，**不外发**）；`dist/Velora-preview-debug.apk` 仍为 `b81fd2b` 产物未覆盖 |
+| 自动化基线 | JVM **338 / 336 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，待上传 GitHub Release `v3.1.2`；`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 
 ### 2.1 v3.0.0 由哪些批次组成（摘要，明细见归档）
@@ -116,9 +116,14 @@
      - `NavTrace`（`nav-trace.log` 2 MB × 2、`crash.log` 512 KB × 2）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2）全构建启用严格大小轮转，总磁盘上限 `< 9 MB`；新增进程内 `NavTrace.liveEvents` 供实时页订阅；
      - 补齐地图 SDK 初始化、Provider 切换、超视距认证/断连/过期、红绿灯失败、HTTP 巡航错误详情、MiMo TTS 上游失败、前台服务生命周期及轻量 `AppGraph.navRuntime` 状态快照；
      - `SecretRedaction` 扩展 `password`/`secret`/`api_key` 等正则并新增 `redactWithKnownSecrets`，导出报告仅记录密钥是否配置与长度并在落盘前精确擦除运行时已知真实密钥。
-  4. **发版配置与文档**：`app/build.gradle` 升至 `3.1.2 / 41`，同步根 `README.md` 与 `project-docs/`，构建并签发 `Velora-v3.1.2-public.apk`（未签名 Release 包较 v3.1.1 净增 `+98,853` bytes / `+96.54 KiB`）。
+  4. **历史技术债与文档矛盾集中收口**（`SearchRanking.kt`、`MapSceneController.kt`、`BaiduCruiseProvider.kt`、`tools/release-apk.ps1`、`docs/VELORA_MAP_SPEC_2.9.2.md`）：
+     - 修复 `Q-30`：`SearchRanking.AUXILIARY_INTENT_TOKENS` 移除裸字符 `"门"`，改为具体方位/类型门词 + `NUMBERED_GATE_INTENT` 正则（+2 单测），避免「厦门北站」「澳门」等含“门”地名关闭附属设施降权；
+     - 关闭 `Q-17`：删除全仓零调用死代码 `MapSceneController.applyNaviZoom()`、`LimitTransitionDetector.kt` 与 `JsonlDebugLogger.kt`（含 `BaiduCruiseProvider` 冗余参数）；
+     - 关闭 `Q-31`：新增零密钥脚本 `tools/release-apk.ps1` 统一执行 Release 单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与 `debuggable=false` / 无 `ProbeActivity` 校验，并清理过期的 `dist/Velora-preview-debug.apk` 冻结包；
+     - 关闭 `Q-03` 与 `Q-29`：给 `docs/VELORA_MAP_SPEC_2.9.2.md` 补【历史快照】头声明；在 `DECISIONS_AND_BOUNDARIES.md` 明确 `RoadData.confidence` 暂不做展示门控、校准公开 Release 包统一内置全部体验密钥的口径；在 `ARCHITECTURE.md` 显式补全搜索路线预览独立短生命周期 `TextureMapView` 说明。
+  5. **发版配置与文档**：`app/build.gradle` 升至 `3.1.2 / 41`，同步根 `README.md` 与 `project-docs/`，经 `tools/release-apk.ps1` 构建并签发 `Velora-v3.1.2-public.apk`。
 - **验证状态（严格区分证据等级）**：
-  - **【单测确认】**：JVM **336 / 334 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过；新增 `DiagReportBuilderTest` 3、`SecretRedactionTest` +1，原 `testDebug` 8 条迁入 `app/src/test`）。
+  - **【单测确认】**：JVM **338 / 336 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过；新增 `DiagReportBuilderTest` 3、`SecretRedactionTest` +1、`SearchRankingTest` +2，原 `testDebug` 8 条迁入 `app/src/test`）。
   - **【构建与安全核验确认】**：`assembleDebug`、`assembleRelease`（含 `lintVitalRelease`）、`lintDebug`（本次新增/改动文件 0 errors / 0 warnings）、`zipalign -c -P 16`、`apksigner verify`（原签名 SHA-1 不变）、`debuggable=false`、`ProbeActivity` 零残留、源码零密钥核验均通过。
   - **【真机实测确认（2026-12-13）】**：用户在真机安装正式版签名包实测 7 连点版本号唤出开发者选项、统一「诊断与日志」页（状态卡/日志与实时双 Tab/清空/脱敏分享）及正式版演示与零百模拟隔离，反馈满意通过。
   - **【未验证（等待真实道路 / 有车后实测）】**：其余真实道路巡航/导航/零百实车项状态未变，仍登记于 `BUG_TRACKER.md` §3 与 `HANDOFF.md` §3。

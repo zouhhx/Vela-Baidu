@@ -100,7 +100,7 @@
 
 ## 4. 采集流程（一次路测）
 
-1. 安装**当前构建**（`Velora-v3.1.2-public.apk` 或 `app/build/outputs/apk/debug/app-debug.apk`，v3.1.2 / 41）；`dist/Velora-preview-debug.apk` 是历史封版包。
+1. 安装**当前构建**（`Velora-v3.1.2-public.apk` 或 `app/build/outputs/apk/debug/app-debug.apk`，v3.1.2 / 41）。
 2. 打开 App，确认巡航启动、限速/相机有数据；确认日志可正常记录（设置 →「关于」→ 连点版本号 7 次 →「开发者选项」→「诊断与日志」）。
 3. 按以下场景驾驶，保持 App 在前台巡航：
    - **S1 直线单相机**：接近一台测速相机，驶过它，继续直行 ≥ 20s；

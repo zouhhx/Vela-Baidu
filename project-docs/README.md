@@ -33,9 +33,9 @@ Velora（包名 `com.zouhu.speedlimit`）是一个独立 Android GPS 限速巡�
 | 历史发行 tag | `v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留；2.9.2 代码基线 commit `bbdc2a6` |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora.git` |
 | 平台配置 | `compileSdk 36`、`minSdk 26`、`targetSdk 34`、`arm64-v8a` 单 ABI；`pageSizeCompat="enabled"` 兼容百度 4 KB 导航库 |
-| 自动化基线 | JVM **336 / 334 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
-| 公开发行包 | `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git；`124,501,788` bytes / 118.73 MiB，SHA-256 `6676D2612890E7F0CBC70716219CCC3D4B378CBBBFAF9A77992785E4988CBAF3`，`debuggable=false`，16 KB 对齐，已按发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用，不含 `HORIZON_SK` 与 `ProbeActivity`，包含 7 连点隐藏开发者选项「诊断与日志」与演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
-| 调试包 | 按需经 `gradlew.bat assembleDebug` 本地构建（含 `local.properties` 凭据，**不外发**）；`dist/Velora-preview-debug.apk` 仍为 `b81fd2b` 产物未覆盖 |
+| 自动化基线 | JVM **338 / 336 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
+| 公开发行包 | `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名；`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，不含 `ProbeActivity`，包含 7 连点隐藏开发者选项「诊断与日志」与演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1`（输出至 `dist/Velora-preview-debug.apk`）本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `b81fd2b` 冻结包已清理 |
 | 工作区 | `main` 本地已提交并打 `v3.1.2` tag（`docs/` 下有本地未跟踪短片草稿，不推送）；本机保留备份分支 `backup/full-audit-20261203`、`exp/nav-activity`（已结项归档）；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 | 近期真机验收 | v3.1.2 正式版 7 连点版本号唤出开发者选项、统一「诊断与日志」页（4 格状态卡/日志与实时双 Tab/清空二次确认/一键脱敏分享）及正式版演示与零百模拟隔离（2026-12-13 真机实测满意通过）；v3.1.1 巡航/导航电子眼限速独立标红与巡航全屏四边红光闪烁（2026-12-10 真机经演示页验收通过，已移除超速提示音及开关）；v3.1.0 零百极简界面、自动待命流程、本地 MiMo 离线 60/100 语音试听（默认冰糖）与历史单删二次确认（2026-12-10 真机经模拟面板验收通过）；B19 冷启动首次展开小地图流畅度（`00f59f7`，真机冷启动实测通过）；B18 加固（`6ccbf0c`，室内冒烟通过）；导航态与主页 UI/动效/交互（`a19f41f`，演示页真机复测通过）；零百历史/一键回正/路况开关/导航 HUD/总览相机/视角高度（`b81fd2b`）；搜索排序与终点圆点（`e2106a9`）；设置页跟手度（`a4f4f9f`） |
 | **待真实道路路测** | 巡航/导航基于电子眼/区间自身限速的实车标红与纯 HTTP 降级；零百实车 0–100 精度、100 km/h 听语音松油门/电车动能回收与 `12 km/h` 终点容差匹配、实车振动下加速度计误触率与车载蓝牙闲置唤醒播报；导航态 HTTP 巡航电子眼 / 区间测速 / `PassedCameraTracker` 过点淘汰、码值 `53` 过滤、丢星恢复重查；其余见 `BUG_TRACKER.md` §3 |
@@ -82,14 +82,14 @@ mimo.api.key=...      # 小米 MiMo TTS
 ## 5. 构建与运行
 
 ```powershell
-.\test.ps1     # 单测（testDebugUnitTest）
-.\build.ps1    # 构建 debug APK 并复制到 dist/Velora-preview-debug.apk
+.\test.ps1                  # 单测（testDebugUnitTest）
+.\build.ps1                 # 构建本地调试预览包至 dist/Velora-preview-debug.apk
+.\tools\release-apk.ps1     # 一键跑 release 单测 + assembleRelease + 16 KB 对齐 + 签名 + 安全校验 → Velora-v<version>-public.apk
 ```
 
-- **开发验证构建请用 `gradlew.bat assembleDebug`**，避免 `build.ps1` 覆盖封版 `dist/Velora-preview-debug.apk`。
 - 安装：`adb install -r <apk>`（本机有 adb 时）；路测可不连电脑。
 - **包名固定 `com.zouhu.speedlimit`；不要改 `applicationId` 或签名**，否则百度 AK 失效。
-- `app/build.gradle` **无 `signingConfigs`**：`assembleRelease` 产出未签名 APK，公开包签名是仓库外独立步骤（见 `OPEN_QUESTIONS.md` Q-31）。
+- `tools/release-apk.ps1` 优先读取 gitignored 的 `keystore.properties`，否则回退绑定百度 SHA-1 的本机 Android Debug 证书（仓库零密钥）。
 
 ## 6. 项目入口与目录
 
@@ -136,7 +136,7 @@ mimo.api.key=...      # 小米 MiMo TTS
 ## 8. 证据等级（全文统一）
 
 - **【代码确认】**：当前工作区源码直接可见，未依赖运行。
-- **【单测确认】**：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端覆盖；当前 **336 tests / 334 passed / 0 failures / 2 live skipped**（3.1.1 为 332，3.1.0 为 320，3.0.0 为 308，2.9.5 为 193，2.9.4 封版时为 166）。**单测绿 ≠ 功能验收。**
+- **【单测确认】**：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端覆盖；当前 **338 tests / 336 passed / 0 failures / 2 live skipped**（3.1.1 为 332，3.1.0 为 320，3.0.0 为 308，2.9.5 为 193，2.9.4 封版时为 166）。**单测绿 ≠ 功能验收。**
 - **【真机确认】**：有用户/真机反馈或日志；文档会注明版本/日期，并区分「真机演示/室内冒烟」与「真实道路路测」。
 - **【未验证】**：代码存在，但没有真机/独立运行证据。
 - **【阻塞】**：依赖百度授权/工单/外部条件。
@@ -150,4 +150,4 @@ mimo.api.key=...      # 小米 MiMo TTS
 4. **不要把调试 APK 外发**：`BuildConfig` 内含 `HORIZON_AK` / `MIMO_API_KEY`。
 5. **不要修改只读原件** `archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md`。
 6. **不要在文档中写入真实密钥、签名密码或个人绝对路径**；产物路径统一用 `<工作区>/…` 或仅写文件名。
-7. **开源历史已清理（2026-12-01）**：Git 历史已用 `git filter-repo` 重写（全部 refs/tags），密钥与身份信息已从历史移除；密钥轮换按用户决定暂缓。
+7. **开源历史已清理（2026-12-01）**：Git 历史已用 `git filter-repo` 重写（全部 refs/tags），密钥与身份信息已从历史移除；当前策略为 Git 源码严格零密钥、公开发行 Release 包统一内置全部体验密钥（见 `DECISIONS_AND_BOUNDARIES.md` §2.16）。

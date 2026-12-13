@@ -30,7 +30,7 @@
 | **CRUISE-02 巡航车道不显示** | ⛔ 关闭/不采购 | 巡航车道依赖百度车信 `lane_arrow`；百度明确为商业收费/授权能力，用户已决定不再讨论、不采购。**不是解析漏读，也不要写成“等待技术修复”。** 导航态 drawable 车道不受影响。 |
 | **导航地图原生红绿灯** | ℹ️ 用户接受现状 | `setMapTrafficLightEnable(true)` 仍保留，但真机确认地图无原生红绿灯灯态/倒计时；HUD 灯是独立链路。不作为承诺，也不要再写成待修 Bug。 |
 | **16 KB 页大小** | ℹ️ 兼容模式，非真正修复 | 6 个 arm64 原生库中 5 个已 16 KB 对齐，唯一不达标是百度导航库 `libapp_BaiduNaviApplib.so`（`0x1000`）。现用 `compileSdk 36` + `android:pageSizeCompat="enabled"` 让 Android 16 以兼容模式运行并抑制启动对话框；`targetSdk` 仍 34。真正修复需百度提供 16 KB 对齐版本。校验工具 `tools/check_16kb_alignment.py <apk>`，升级百度 SDK 后必须重跑。 |
-| **ENG-02 APK 含密钥** | ℹ️ 已知安全事实 | 调试包 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`，**不能外发**；v3.1.2 公开发布包（`debuggable=false`）按作者发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用（不含 `HORIZON_SK` 与 `ProbeActivity`，见 `IMPLEMENTATION_STATUS.md` §2），Git 源码仓库仍严格保持零密钥。 |
+| **ENG-02 APK 含密钥** | ℹ️ 已知安全事实 | 调试包 `debuggable=true`（含 `ProbeActivity`），**不外发**；公开发布包（`debuggable=false`）按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key）以支持开箱即用，Git 源码仓库仍严格保持零密钥。 |
 | **个性化地图** | ⏸ 未排期 | 用户认可当前地图样式；`.sty` 不影响主页静态图，公开使用需审核/不能沿用标准审图号。不要自行开始重绘实验。 |
 
 ---
@@ -39,8 +39,7 @@
 
 | 项 | 状态 | 说明 |
 |---|---|---|
-| **O02 同进程长时连续导航卡顿** | ❌ 未定位、未修 | 现象：退出导航但不退 App，再次搜索新目的地进入导航会极卡，杀进程后恢复。短时二次导航冒烟正常（2.9.4）。可能方向（**未验证，不要当结论**）：百度 guide/native 引擎 `onDestroy` 后仍保留 GL/路线层/会话资源；`MapSceneController` 清理不彻底；监听器/guideView/TTS 生命周期未彻底释放。需真机 profiler/内存/GPU/`[SCENE]` 日志才能定位。 |
-| **ENG-05 2.9.2 开发日志与代码冲突** | ❌ 文档一致性问题 | `docs/VELORA_MAP_SPEC_2.9.2.md`（**不在本次整理范围**）仍写“导航地图红绿灯/只显主路线未启用”“`gradle.properties` 读 AK”，与代码事实不符；代码事实优先，该 spec 未改。见 `OPEN_QUESTIONS.md` Q-03。 |
+| **O02 同进程长时连续导航卡顿** | ❌ 未定位、未修 | 现象：退出导航但不退 App，再次搜索新目的地进入导航会极卡，杀进程后恢复。短时二次导航冒烟正常（2.9.4）。可能方向（**未验证，不要当结论**）：百度 guide/native 引擎 `onDestroy` 后仍保留 GL/路线层/会话资源；`MapSceneController` 清理不彻底；监听器/guideView/TTS 生命周期未彻底释放。待有车复现时直接经正式版「诊断与日志 → 分享日志」结合内存/GPU/`[SCENE]` 日志定位。 |
 
 ---
 
@@ -89,21 +88,17 @@
 
 ---
 
-## 4. 文档与代码一致性复核（2026-12-07，只读复核，未改代码）
-
-> 以下为本次文档整理时对照 v3.0.0 源码逐条核验发现的**技术债 / 文档偏差**，均**未修改代码**，仅登记以免下次误判。
+## 4. 文档与代码一致性复核（2026-12-13，已收口）
 
 | 项 | 状态 | 事实 |
 |---|---|---|
-| **搜索附属设施降权的「门」意图判定** | ❌ 与 `DECISIONS_AND_BOUNDARIES.md` §2.14 描述的意图不符 | `data/search/SearchRanking.kt:43` 的 `AUXILIARY_INTENT_TOKENS` 含**裸字符 `"门"`**，而 `:85` 用 `q.contains(it)` 判定 → **任何含「门」的查询**（如「厦门」「澳门」「厦门北站」）都会被当作“用户明确要门/出入口”，从而**完全关闭附属设施降权**，外围停车场可重新压过主实体。现有单测以「中山门」「天安门」作为**名称**覆盖，未覆盖含「门」的**查询**。 |
-| **`RoadData.confidence` 无消费点** | ❓ 待决策 | `BaiduHorizonProvider.kt:602` 由 `pos.probability` 产出、`MergedBaiduProvider.kt:50-55` 合并，但全仓**无任何读取处** → 低概率绑路仍以 `isValid = true` 照常显示限速/相机。需决策：加概率门控，或明确记录「不做置信度门控」是刻意取舍。 |
-| **ENG-04 `MapSceneController.applyNaviZoom()` 死代码** | ❓ 技术债 | `MapSceneController.kt:332` 仍存在但无生产调用点；**不要在没有真机证据时重新接入**。 |
-| **`LimitTransitionDetector` 未实例化** | ℹ️ 死代码 | `domain/engine/LimitTransitionDetector.kt` 全仓仅有自身声明，无调用方。 |
-| **`JsonlDebugLogger` 未接线** | ℹ️ 未接线 | `BaiduCruiseProvider` 仅保留可空 `logger` 形参（`:41`），`main` 中从未构造；`ARCHITECTURE.md` 已标注为“可选”。 |
-| **`AppGraph.useRemote()` 已不存在** | ℹ️ 文档已更正 | 网关实现已按 Q-26 决策 A 删除，`DECISIONS_AND_BOUNDARIES.md` 现行版已不再声称其存在。 |
-| **无 Baseline Profile / `profileinstaller`** | ℹ️ 可选优化（未做） | v3.0.0 复核：任何 gradle 文件中均无 `profileinstaller` / `baselineProfile`，也无 macrobenchmark 模块。首次执行的 Compose 组合/布局/绘制代码仍走解释器→JIT。B19（`00f59f7`）已通过延后导航初始化 + `MapChrome` 预热消除可观测的首次展开掉帧，此项属进一步优化空间。 |
-| **release 签名不在仓库内** | ℹ️ 工程事实 | `app/build.gradle` 无 `signingConfigs`（全仓无 `signingConfig` 字符串），`assembleRelease` 产出未签名 APK；公开包签名是仓库外独立步骤。改动构建配置时不要假定 `gradlew assembleRelease` 可直接产出可分发包。 |
-| **单测基线 336 与源码一致** | ✅ 已核实 | 按源码统计 `@Test` 方法：`app/src/test` **336**（原 `app/src/testDebug` 8 条已迁入 `app/src/test`），2026-12-13 v3.1.2 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 334 passed / 0 failures / 2 live skipped。 |
+| **Q-30 搜索附属设施降权的「门」意图判定** | ✅ 已修复（单测确认） | `SearchRanking.AUXILIARY_INTENT_TOKENS` 已移除裸字符 `"门"`，改为具体方位/类型门词 + `NUMBERED_GATE_INTENT` 正则，并补齐「厦门北站」「澳门」「东门」「1号门」单测（+2 例）。 |
+| **Q-29 `RoadData.confidence` 无消费点** | ✅ 已明确决策（暂不门控） | 写入 `DECISIONS_AND_BOUNDARIES.md` §2.18：缺乏实车 `VA-G01` 对照前暂不做概率阈值门控，避免误隐藏正常限速/电子眼。 |
+| **Q-17 死代码清理** | ✅ 已清理 | 已删除无调用的 `MapSceneController.applyNaviZoom()`、`LimitTransitionDetector` 与未接线的 `JsonlDebugLogger`（及 `BaiduCruiseProvider` 冗余 `logger` 形参）。 |
+| **Q-03 / ENG-05 2.9.2 历史开发日志标注** | ✅ 已关闭 | 已在 `docs/VELORA_MAP_SPEC_2.9.2.md` 顶部补充【历史快照】声明，明确以源码和 `project-docs/` 为准。 |
+| **Q-31 统一 Release 打包与签名脚本** | ✅ 已落地 | 已新增零密钥脚本 `tools/release-apk.ps1`（单测 + `assembleRelease` + `zipalign -P 16` + `apksigner` + 安全校验），并清理过期的 `dist/Velora-preview-debug.apk` 冻结包。 |
+| **Q-32 Baseline Profile / `profileinstaller`** | ⏸ 已搁置 | B19 已解决可观测首次展开掉帧，macrobenchmark 维护成本大于收益，按用户决策暂不做。 |
+| **单测基线 338 与源码一致** | ✅ 已核实 | 按源码统计 `@Test` 方法：`app/src/test` **338**，2026-12-13 v3.1.2 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 336 passed / 0 failures / 2 live skipped。 |
 
 ---
 

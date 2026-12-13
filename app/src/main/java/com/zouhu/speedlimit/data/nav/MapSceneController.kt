@@ -324,29 +324,6 @@ object MapSceneController {
     }.getOrNull()
 
     /**
-     * Navi guidance zoom. The SDK's own guidance default is level 18
-     * (`MapParams.Const.NAV_DEFAULT_SCALE_LEVEL_GUIDE`); the map was instead sitting at
-     * the minimum guide level (~15), which is exactly where the lane-level road detail
-     * disappears. Applied a couple of times at start, never continuously.
-     */
-    fun applyNaviZoom(level: Float = 18f): Boolean {
-        val c = controller() ?: return false
-        val ok = runCatching { c.setLevel(level) }
-            .onFailure { NavTrace.log("SCENE", "setLevel threw ${it.javaClass.simpleName}") }
-            .isSuccess
-        val now = runCatching { c.mapLevel }.getOrNull()
-        NavTrace.log("SCENE", "navi level=$level applied=$ok now=$now")
-        return ok
-    }
-
-    /**
-     * Stop the guidance camera from pulling itself back out.
-     *
-     * Symptoms this targets: the map opens zoomed out, and any manual zoom-in is
-     * reverted a moment later. Both point at the engine's overview/auto-zoom logic
-     * rather than at our own camera writes (which are disabled during guidance).
-     */
-    /**
      * Turn the engine's "zoom back out to the overview" behaviour on or off.
      *
      * On while driving (so a manual zoom is not reverted), off while the user is in the

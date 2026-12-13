@@ -112,6 +112,6 @@
 ## 7. 已知遗留（不阻塞发版）
 
 - `SlmTypeTokens.tabular` 无 `lineHeight` 默认值。
-- `configChanges` 未补 `density` / `layoutDirection`。
+- `configChanges` **刻意不补** `density` / `layoutDirection`（动态改系统显示缩放时跳过重建易引起 Compose 密度缓存与百度地图缩放异常，按 2026-12-13 决策维持现状）。
 - `NavSearchScreen` 的 `searchPhase` / `planPhase` 未 `rememberSaveable`（`query` / `selected` 已 saveable）。
 - 2.9.2 时代「全站 0 阴影 / 裸 M3 控件 / 魔法字号」等问题已在阶段 1–4 收口；新增 UI 必须继续使用本文 Token，**不要**重新引入裸 `fontSize`、`Switch`、`AlertDialog`、`Toast`。

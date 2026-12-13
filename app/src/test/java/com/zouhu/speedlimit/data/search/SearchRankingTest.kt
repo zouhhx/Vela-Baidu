@@ -166,6 +166,26 @@ class SearchRankingTest {
     }
 
     @Test
+    fun `query containing gate character in place name still demotes peripheral parking lots`() {
+        val candidates = listOf(
+            place("厦门北站-南广场停车场", 5_100, tag = "汽车服务;停车场"),
+            place("厦门北站-东进站口", 5_150, tag = "交通设施;出入口"),
+            place("厦门北站", 5_300, tag = "交通设施;火车站"),
+        )
+        assertTrue(SearchRanking.isAuxiliarySubPlace("厦门北站-南广场停车场", "汽车服务;停车场", "厦门北站"))
+        assertTrue(SearchRanking.isAuxiliarySubPlace("澳门国际机场-地下停车场", "汽车服务;停车场", "澳门"))
+        val ranked = SearchRanking.rank("厦门北站", candidates, emptyList())
+        assertEquals("厦门北站", ranked.first().name)
+    }
+
+    @Test
+    fun `explicit directional or numbered gate query keeps gate candidates un-demoted`() {
+        assertFalse(SearchRanking.isAuxiliarySubPlace("南京大学-东门", "出入口", "南京大学东门"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("某医院-1号门", "出入口", "某医院1号门"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("会展中心(东2门)", "出入口", "会展中心东2门"))
+    }
+
+    @Test
     fun `category query detection separates generic services from specific places`() {
         assertTrue(SearchRanking.isCategoryQuery("健身房"))
         assertTrue(SearchRanking.isCategoryQuery("充电"))

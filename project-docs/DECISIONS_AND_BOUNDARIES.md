@@ -136,23 +136,28 @@
 - **现行策略**：打字联想（260ms 防抖）单走带 `city + location + citylimit(false)` 的 `SuggestionSearch`（泛品类并行 `PoiNearbySearch(scope=2)`）；点键盘「搜索」主走 `PoiCitySearch(scope=2, setCenter, extendChildPoi=true)` 并融合联想结果。
 - **双模式排序（`SearchRanking`）**：特定地名/缩写尊重百度综合顺位、主实体优先、紧密前缀优先，并在用户未请求停车/出入口/门意图时降权附属子设施；泛品类词按相关度分层（T0–T3）+ 层内距离优先；上限 30，2.5s 超时兜底。
 - 子 POI 芯片（最多 4 个）、无坐标子点按需 `searchPoiDetail(uid)`（1.8s 超时回退父坐标）、算路优先 `naviLocation` 与真实终点名、路线预览终点红色 `destinationDot`。
-- ⚠️ **已知偏差（2026-12-07 复核）**：`AUXILIARY_INTENT_TOKENS` 含裸字符 `"门"`，导致任何含「门」的查询（如「厦门」）都被判定为“用户要门意图”而**完全关闭附属设施降权**，与本条意图不符。详见 `BUG_TRACKER.md` §4。
+- **Q-30 已修复（2026-12-13）**：`AUXILIARY_INTENT_TOKENS` 已移除裸字符 `"门"`，改为具体方位/类型门词（`东门/西门/南门/北门/东南门/东北门/西南门/西北门/正门/侧门/大门/后门/小门/校门/门岗`）并补充数字门牌正则 `NUMBERED_GATE_INTENT`（`1号门`/`东2门`），确保「厦门北站」「澳门」等含“门”地名查询仍正确降权外围停车场，同时显式搜门入口不受影响（`SearchRankingTest` +2 单测锁定）。
 
 ### 2.15 版本与发布节奏（2026-12-13 更新）
 
 - 当前版本基线：**3.1.2（versionCode 41）**，本地 tag `v3.1.2`（`优化日志页逻辑，正式版添加模拟选项`，待推送/上传 GitHub Release）；历史 tag `v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Velora.git`。
-- 公开发行包 `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git）：`debuggable=false`，按发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用（不含 `HORIZON_SK` 与 `ProbeActivity`，包含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
-### 2.16 开源凭据与高级服务降级
+### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）
 
-- 仓库与 Git 历史不得包含真实 AK/SK、MiMo Key、签名密码或**个人路径**；`local.properties`、`*.jks`、`*.keystore`、`dist/*.apk`、日志/JSONL 均 gitignored。
+- **源码零密钥 vs Release 统一内置**：Git 源码与历史不得包含真实 AK/SK、MiMo Key、签名密码或个人路径（`local.properties`、`keystore.properties`、`*.jks`、`*.keystore`、`*.apk`、日志/JSONL 均 gitignored）；**公开发行 Release 包按作者决策统一内置全部体验密钥**（地图 AK + 服务端 `HORIZON_AK` + MiMo Key）以实现开箱即用，过期或配额变化由用户在「设置 → 数据服务与密钥」自行替换。
 - 两套 AK 严格分离：Android 应用端 AK（地图/导航/搜索，绑定包名 + SHA1）与服务端 AK（超视距/HTTP/lamp，高级服务需百度工单），不得互相替代。
-- 运行时凭据存入 `EncryptedSharedPreferences`；设置页只脱敏显示，日志统一经 `SecretRedaction`，不得新写明文。
+- 运行时凭据存入 `EncryptedSharedPreferences`；设置页只脱敏显示，日志与导出报告统一经 `SecretRedaction` + 运行时已知密钥二次擦除，不得在任何日志/报告中泄露明文。
 - 服务端 AK 为空时不创建 Horizon/HTTP/lamp 请求；鉴权失败/到期进入长退避并在设置页温和提示，**不伪造限速、电子眼或红绿灯数据**。
-- **Git 历史已于 2026-12-01 用 `git filter-repo` 全 refs 重写**（作者改为 GitHub noreply，移除密钥与身份信息）；密钥轮换按用户决定暂缓。详见 `archive/IMPLEMENTATION_STATUS_2.9.2_TO_2.9.5.md` §19。
+- **Git 历史已于 2026-12-01 用 `git filter-repo` 全 refs 重写**（移除历史密钥与敏感信息）。详见 `archive/IMPLEMENTATION_STATUS_2.9.2_TO_2.9.5.md` §19。
+
+### 2.18 `RoadData.confidence` 暂不做展示门控（Q-29 已结案，2026-12-13）
+
+- `BaiduHorizonProvider` 由 `pos.probability` 产出 `RoadData.confidence` 并经 `MergedBaiduProvider` 透传，目前**刻意不将其作为隐藏限速/电子眼的展示门控**，避免在缺乏真实高架/主辅路对照数据时因拍脑袋定阈值而误隐藏正常测速提醒。
+- 后续待实车收集 `VA-G01` 原始绑路概率与道路对照日志后，再决定是否引入概率阈值门控。
 
 ### 2.17 零百性能测试（v3.1.0 更新）
 
@@ -198,10 +203,10 @@
 
 ## 7. 密钥与分发
 
-- `local.properties` / `backend/.env` 均 gitignored；用户授权预填，但**严禁进 git/分发包**。
-- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`；**调试包不能外发**。公开发布包（`Velora-v3.1.2-public.apk`）为 `debuggable=false` 的独立签名 Release 包，已按作者发版决策内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key（不含 `HORIZON_SK` 与 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
+- `local.properties` / `keystore.properties` / `backend/.env` 均 gitignored，**严禁进 git**。
+- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Velora-v3.1.2-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
 - 地图 AK 绑定包名 + SHA1；不要改包名/签名。debug/release 签名变化需回百度控制台更新 SHA1。
-- **仓库内没有 `signingConfigs`**（v3.0.0 复核）：`assembleRelease` 产出未签名 APK，公开包签名是仓库外的独立步骤；改动构建配置时不要假定 `gradlew assembleRelease` 能直接产出可分发包。
+- **统一 Release 打包/签名脚本（Q-31 已关闭）**：`tools/release-apk.ps1` 负责一键执行 `testReleaseUnitTest`、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Android Debug 证书）与 `debuggable=false` / 无 `ProbeActivity` 校验。
 
 ## 8. 工程与文档边界
 

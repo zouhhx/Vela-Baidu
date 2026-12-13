@@ -54,7 +54,7 @@ AppGraph (direct-only)
 | `data/tts/` | MiMo 语音与播报调度 | `TtsPlayer`、`NavSpeaker`、`NavVoiceText`、`VoiceConfig`、`NativeTtsDispatcher` |
 | `data/audio/` | 百度原生 TTS 音效占位符提示音 | `BeepPlayer`（仅 `BaiduNavSource` 使用，超速提示音已移除） |
 | `domain/model/` | 数据模型 | `RoadData`、`GpsSample`、`TrafficLightInfo`、`IntervalSnapshot`、`NavUiState`、`Lane`、`CameraInfo` |
-| `domain/engine/` | 纯逻辑 | `OverspeedDetector`、`SpeedFilter`、`IntervalEngine`、`IntervalTracker`、`NavAlertResolver`、`PassedCameraTracker`、`TrafficLightResolver`、`DistanceFormat`（`LimitTransitionDetector` 为**死代码**，全仓无实例化） |
+| `domain/engine/` | 纯逻辑 | `OverspeedDetector`、`SpeedFilter`、`IntervalEngine`、`IntervalTracker`、`NavAlertResolver`、`PassedCameraTracker`、`TrafficLightResolver`、`DistanceFormat` |
 | `service/` | 前台巡航服务 | `CruiseService` |
 | `di/` | 依赖装配 | `AppGraph` |
 
@@ -136,7 +136,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 - 底图深浅色同步：`MapLayer`/`LiveBaiduMap` 接收 `darkMap`（由 `ThemePolicy.resolve` 产出），在 `setMapType(MAP_TYPE_NORMAL)` 后、首帧回调、`darkMap` 变更及退出导航复位时均调用 `MapSceneController.applyMapTheme(view, darkMap)`（`BMThemeMode.MapThemeModeDark/Default` + `switchDayOrDarkTheme(21/1, dark)`），并在巡航态刷新角落边缘快照。
 - 跟随：`follow` 只在 GOOD 时传 true；死区 `max(20m, accuracy×0.8)`；
 - 路线 fit：`newLatLngBounds(bounds, fitW, fitH)`，`fitW/H = view 尺寸 - 28dp×2`；记录 `applied` + zoom；
-- 搜索预览：`fitRoute`/`preview` 分支；绘制蓝色路线 `Polyline` 并在 `routePts.last()` 渲染与起点圆点呼应的红色 `destinationDot` 终点圆点（`zIndex(11)`，随子 POI / 方案切换同步更新，进导航或清空路线时移除）；预览结束后回中心。
+- 搜索预览：`NavSearchScreen` 为路线预览独立挂载第二个短生命周期 `MapLayer` / `TextureMapView`（隔离 `fitRoute` 视野与常驻主地图相机）；绘制蓝色路线 `Polyline` 并在 `routePts.last()` 渲染与起点圆点呼应的红色 `destinationDot` 终点圆点（`zIndex(11)`，随子 POI / 方案切换同步更新，进导航或清空路线时移除）；点击「开始导航」后经 320ms `NavStartWindow` 等待预览视图安全销毁再启动真实引导，预览结束后回中心。
 - `MapChrome`：收起、搜索、设置、红绿灯胶囊、底部速度/限速卡、实时路况开关（归中上方 `48dp` 圆形按钮）、归中按钮。
 - 降级：无 AK/SDK 不可用 → `MapBackdrop` 占位；静态图 `MapImageCache` 仅用于过渡/降级，不代表自研地图。
 
@@ -194,7 +194,6 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `NavTrace`（`nav-trace.log` 2 MB × 2 轮转、`crash.log` 512 KB × 2 轮转）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2 轮转）：**正式版与调试版均启用严格限容落盘**（总占用 `< 9 MB`），覆盖 `[APP]`、`[ARM]`、`[MAP_SDK]`、`[PROVIDER]`、`[SERVICE]`、`[HORIZON]`、`[LAMP]`、`[HTTP]`、`[TTS]`、`[BEEP]`、`[GUIDE]`、`[HEARTBEAT]`、`[SCENE]`、`[CAM]`、`[FIT]`、`[SEARCH]`、`[NAVI]`、`[CALLBACK]`；`NavTrace.liveEvents` 提供进程内实时事件流供诊断页被动订阅；`AppGraph.navRuntime` 暴露轻量导航运行态快照（不持有 Activity/View）。
 - `DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`（正式版与调试版均可见，隐藏于 7 连点版本号「开发者选项」→「诊断与日志」，`exported="false"`）：顶部 4 格状态摘要卡（百度 / 巡航 / 导航 / 定位）、`日志 / 实时` 被动双 Tab（不另开 WebSocket 或 GPS）、清空二次确认与一键打包分享综合排障报告 `velora-diag-yyyyMMdd-HHmmss.txt`（经 `SecretRedaction.redactWithKnownSecrets` 双重防泄密）。
 - `NavAlertDemoActivity` / `CruiseDemoActivity`（`app/src/main/java/.../diag/`，`exported="false"`）：正式版与调试版均隐藏于 7 连点「开发者选项」，直接复用生产 `NavAlertResolver` / `NavHud` / `CruiseContent` / `SevereEdgeGlow` 与实时 Settings，零侵入正式巡航/导航状态机；Debug 专属 `ProbeActivity` 仍保留在 `app/src/debug/`。
-- `JsonlDebugLogger`：**当前未接线**（`BaiduCruiseProvider` 仅保留可空 `logger` 形参，`main` 中从未构造）。
 
 ### 3.9 零百性能测试（独立功能）
 
@@ -231,15 +230,15 @@ providerFlow.flatMapLatest { observeRoadData() }
 ## 6. 工程/构建
 
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
-- `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；**仓库内无 `signingConfigs`**（公开包签名是仓库外独立步骤）。
-- `build.ps1` → `dist/Velora-preview-debug.apk`；`test.ps1` → `testDebugUnitTest`；开发验证构建用 `gradlew.bat assembleDebug`。
+- `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；公开 Release 包经 `tools/release-apk.ps1` 一键执行单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与安全校验。
+- `build.ps1` → `dist/Velora-preview-debug.apk`（本地调试预览包）；`test.ps1` → `testDebugUnitTest`；`tools/release-apk.ps1` → `Velora-v<version>-public.apk`。
 - 当前版本基线：**3.1.2 / 41**（本地 tag `v3.1.2`）；远端 `origin` = `https://github.com/zouhhx/Velora.git`。
 - 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，当前以 `v3.1.2` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
 
 1. **导航中单指拖动与 `yOffset`**：`ADD_MAP=false` 下必须通过 `ensureNavBrowseUnlocked` 核对 C++ `isNavBrowseStatus()` + `setBrowseStatus(true)` + `MapController.mapStatus` 保留 `yOffset` 平移（不可用公开 `BaiduMap.setMapStatus(newLatLng)`），且禁止退出总览 250ms 延迟回调无条件重写 `setBrowseStatus(false)`；`b81fd2b` 已真机复测通过。
-2. **不要重建/条件移除 `TextureMapView`**：2.9.1 因此白屏（共享 GL 上下文被拆）；当前始终保留同一 View。
+2. **常驻主地图不重建 + 搜索预览独立短生命周期 View**：主页角落小地图与全屏展开地图复用同一个常驻 `TextureMapView`（2.9.1 重建曾导致共享 GL 上下文白屏，严禁重建）；路线预览页另挂第二个短生命周期 `TextureMapView` 隔离路线 fit，点击「开始导航」时必须保留 320ms `NavStartWindow` 安全销毁窗口。
 3. **导航相机高度与商业 HD 车道权限**：百度商业高精车道导航（`enableHdNavi`）需 `ak_permission & 262144`（当前 AK 为 `0`）；当前通过免费官方 `setAutoScale` + `setFixedLevelEnable/setFixedLevel`（附 `setLevel` 回读兜底）实现 4 档「导航视角高度」（自动 / 高 16.8 / 标准 18.2 / 近景 20.0），`b81fd2b` 已真机复测通过。
 4. **不要在 `setMapType(MAP_TYPE_NORMAL)` 后遗漏 `applyMapTheme`**：`BaseMapInner` 会内部重置底图主题为 `1`（白天）；必须紧随其后重新应用 `BMThemeMode` + `switchDayOrDarkTheme`。
 5. **不要在 Compose 父容器消费 `PointerEventPass.Final`**：会破坏子控件点击与滚动；应使用 `.pointerInput(Unit) {}` 或独立 Activity。

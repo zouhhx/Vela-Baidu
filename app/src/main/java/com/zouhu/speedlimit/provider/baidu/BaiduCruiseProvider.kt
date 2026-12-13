@@ -3,7 +3,6 @@ package com.zouhu.speedlimit.provider.baidu
 import android.util.Log
 import android.os.SystemClock
 import com.zouhu.speedlimit.data.location.LocationQuality
-import com.zouhu.speedlimit.data.log.JsonlDebugLogger
 import com.zouhu.speedlimit.data.map.baidu.BaiduMappers
 import com.zouhu.speedlimit.data.map.baidu.CruiseRoadApi
 import com.zouhu.speedlimit.data.map.baidu.CruiseTraceSink
@@ -38,7 +37,6 @@ import kotlinx.coroutines.launch
 
 class BaiduCruiseProvider(
     private val api: CruiseRoadApi,
-    private val logger: JsonlDebugLogger? = null,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val nowMs: () -> Long = { System.currentTimeMillis() },
     private val pollIntervalMs: Long = 5_000L,
@@ -220,7 +218,6 @@ class BaiduCruiseProvider(
                                             statusSink.update { it.copy(cruise = ServiceHealth.ACTIVE) }
                                         }
                                         lastFailureLogKey = null
-                                        logger?.log(road, gps)
                                     }
                                 }
                             }

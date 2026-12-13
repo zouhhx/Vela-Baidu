@@ -1,8 +1,8 @@
 # HANDOFF.md — Velora 开发交接基线（v3.1.2 / versionCode 41）
 
 > 版本：`app/build.gradle` = **3.1.2 / versionCode 41**；本地发行 tag **`v3.1.2`**（说明：`优化日志页逻辑，正式版添加模拟选项`，待推送/上传 Release），在 `v3.1.1`（40）基础上完成：正式版与调试版均开放设置 → 关于 → 连点版本号 7 次唤出「开发者选项」；将原「超视距路测诊断」「导航诊断与日志」合并重构为符合设计系统的统一「诊断与日志」（`DiagActivity`，含 4 格状态卡、日志/实时双 Tab 被动观测、清空二次确认与一键脱敏分享）；正式版 `NavTrace`/`CameraTrace` 启用带严格大小轮转的落盘并补齐服务/TTS/地图初始化故障日志与已知密钥二次擦除；将导航提醒演示、主页巡航演示与零百模拟迁入正式版开发者选项入口（正式版普通零百入口保持干净无「模拟」按钮）；`2.10.0` 按既定规则跳过。
-> 产物：公开发布包 `<工作区>/Velora-v3.1.2-public.apk`（待上传 GitHub Release `v3.1.2`，`124,501,788` bytes / 118.73 MiB，较 v3.1.1 未签名包净增 `+98,853` bytes / `+96.54 KiB`，SHA-256 `6676D2612890E7F0CBC70716219CCC3D4B378CBBBFAF9A77992785E4988CBAF3`，`debuggable=false`，16 KB 对齐，已内置地图 AK + 服务端 `HORIZON_AK` + MiMo Key 以支持开箱即用，不含 `HORIZON_SK` 与 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 生成（`app/build/outputs/apk/debug/app-debug.apk`，含 `local.properties` 凭据，**不外发**）；`dist/Velora-preview-debug.apk` 仍为 `b81fd2b` 产物未覆盖。
-> 自动化：JVM **336 / 334 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
+> 产物：公开发布包 `<工作区>/Velora-v3.1.2-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，待上传 GitHub Release `v3.1.2`；`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
+> 自动化：JVM **338 / 336 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
 ---
@@ -20,9 +20,9 @@ v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md
 | 远端 | `origin` = `https://github.com/zouhhx/Velora.git` |
 | 历史发行 tag | `v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
-| 自动化验证 | JVM **336 / 334 passed / 0 failures / 2 live skipped**（debug + release 双端）；`assembleRelease` 通过 |
+| 自动化验证 | JVM **338 / 336 passed / 0 failures / 2 live skipped**（debug + release 双端）；`assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
-| 发布包签名 | 仓库内**无 `signingConfigs`**；公开包签名是仓库外独立步骤（`OPEN_QUESTIONS.md` Q-31） |
+| 发布包签名 | `tools/release-apk.ps1` 一键完成 `zipalign -P 16` + `apksigner` 签名与安全核验（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Debug 证书，仓库零密钥） |
 
 ## 3. 下一会话待办与待验证清单（TODO）
 
@@ -51,7 +51,7 @@ v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md
 - **不要**移除 `io.reactivex:rxjava:1.3.8` 或 `com.github.bumptech.glide:glide:4.16.0`（百度导航运行时防闪退必需，由 `NaviSdkDependencyTest` 守护）。
 - **不要**宣称已启用商业 HD 车道级导航（需 `ak_permission & 262144`，当前 AK 为 `0`）或 SDK 导航态电子眼回调（需 `mAp & 4`，当前 AK 为 `0`）。
 - **不要**在首次展开弹簧窗口内触发百度导航 SDK 初始化（`shouldTriggerNaviInit` 门控，见 `DECISIONS_AND_BOUNDARIES.md` §12.11）；注意 `ensureInit()` 仍在主线程同步执行，只是**延后触发**。
-- **不要**把调试包（含 `HORIZON_AK`/`MIMO_API_KEY`）外发；**不要**修改 `applicationId`/`namespace`/签名；**不要**运行 `build.ps1` 覆盖 `dist/Velora-preview-debug.apk`；**不要**修改只读文件 `archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md`；**不要**跑在线百度 API 测试。
+- **不要**把调试包（`debuggable=true`，含 `ProbeActivity`）外发；**不要**修改 `applicationId`/`namespace`/签名；**不要**修改只读文件 `archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md`；**不要**跑在线百度 API 测试。
 - **不要**在文档中写入真实密钥、签名密码或个人绝对路径。
 
 ## 5. 关键代码入口
