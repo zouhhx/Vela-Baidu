@@ -1,6 +1,6 @@
 # DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.2 现行版）
 
-> 基线：**v3.1.2 / versionCode 41**（本地发行 tag `v3.1.2`，2026-12-13 更新）。
+> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-15 同步）。
 > 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.2 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
@@ -138,12 +138,12 @@
 - 子 POI 芯片（最多 4 个）、无坐标子点按需 `searchPoiDetail(uid)`（1.8s 超时回退父坐标）、算路优先 `naviLocation` 与真实终点名、路线预览终点红色 `destinationDot`。
 - **Q-30 已修复（2026-12-13）**：`AUXILIARY_INTENT_TOKENS` 已移除裸字符 `"门"`，改为具体方位/类型门词（`东门/西门/南门/北门/东南门/东北门/西南门/西北门/正门/侧门/大门/后门/小门/校门/门岗`）并补充数字门牌正则 `NUMBERED_GATE_INTENT`（`1号门`/`东2门`），确保「厦门北站」「澳门」等含“门”地名查询仍正确降权外围停车场，同时显式搜门入口不受影响（`SearchRankingTest` +2 单测锁定）。
 
-### 2.15 版本与发布节奏（2026-12-13 更新）
+### 2.15 版本与发布节奏（2026-12-15 同步）
 
-- 当前版本基线：**3.1.2（versionCode 41）**，本地 tag `v3.1.2`（`优化日志页逻辑，正式版添加模拟选项`，待推送/上传 GitHub Release）；历史 tag `v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.1.2（versionCode 41）**，发行 tag `v3.1.2`（`优化日志页逻辑，正式版添加模拟选项`，已推送 `origin` 且公开包已上传 GitHub Release `v3.1.2`）；历史 tag `v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Velora.git`。
-- 公开发行包 `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.2`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）
@@ -215,6 +215,7 @@
 - 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧文档在 `docs/legacy/`）。
 - 文档冷热分离：主目录为 v3.1.2 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
 - **只读原件**：`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` 禁止修改。
+- **跨端工作区目录隔离（2026-12-15 重组）**：本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`；上级工作区根目录已新增全局 `README.md` 统筹三端总览。百度安卓端工作边界严格限定在 `Velora-Baidu/` 内，严禁触碰 `Velora-AMap/`、`Velora-Web/` 与工作区根目录 `README.md`。
 
 ## 9. 2.9.2 冻结期产品决策 → 已归档
 

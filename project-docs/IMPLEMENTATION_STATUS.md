@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2`，2026-12-13，已推送 `origin`）。
+> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2`，已推送 `origin` 且公开包已上传 GitHub Release，2026-12-15 同步工作区目录结构）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -21,12 +21,13 @@
 | 项 | 值 |
 |---|---|
 | 版本 | `versionName "3.1.2"` / `versionCode 41`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.1.2`（已推送 `origin`，说明：`优化日志页逻辑，正式版添加模拟选项`）；历史 tag `v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 发行 tag | `v3.1.2`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.2`，说明：`优化日志页逻辑，正式版添加模拟选项`）；历史 tag `v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora.git` |
 | 自动化基线 | JVM **338 / 336 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，待上传 GitHub Release `v3.1.2`；`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.2`；`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
+| 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
 
 ### 2.1 v3.0.0 由哪些批次组成（摘要，明细见归档）
 
@@ -128,6 +129,6 @@
   - **【真机实测确认（2026-12-13）】**：用户在真机安装正式版签名包实测 7 连点版本号唤出开发者选项、统一「诊断与日志」页（状态卡/日志与实时双 Tab/清空/脱敏分享）及正式版演示与零百模拟隔离，反馈满意通过。
   - **【未验证（等待真实道路 / 真机复测）】**：`Q-30` 搜索「门」修复的真机在线排序（`厦门北站`/`澳门`/`昆山南`）目前仅【单测确认】，真机【未验证】；其余真实道路巡航/导航/零百实车项状态未变，仍登记于 `BUG_TRACKER.md` §3 与 `HANDOFF.md` §3。
 
-### 4.4 待办（截至 2026-12-13）
+### 4.4 待办（截至 2026-12-15）
 
-- `v3.1.2` 已推送 `origin/main` 与 tag `v3.1.2` 并产出签名公开包 `Velora-v3.1.2-public.apk`（待按需上传 GitHub Release）；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- `v3.1.2` 已推送 `origin/main` 与 tag `v3.1.2`，签名公开包 `Velora-v3.1.2-public.apk` 已上传 GitHub Release `v3.1.2`；2026-12-15 已完成工作区目录重组（`SpeedLimitMeter/` → `Velora-Baidu/`，原 `web/` 物理剥离至平级目录 `Velora-Web/`，根目录新增全局 `README.md`）。未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
