@@ -1,7 +1,7 @@
 # Velora 项目文档
 
 > 本目录是 **Velora 项目的长期知识库（当前发行版本 v3.1.2 / versionCode 41，tag `v3.1.2`）**，面向后续开发者、模型和 Harness。
-> 最后核对时间：**2026-12-15**（2026-12-15 同步工作区目录重组：`SpeedLimitMeter/` → `Velora-Baidu/`、`web/` 物理剥离至平级目录 `Velora-Web/`、工作区根目录新增全局 `README.md`，以及 `v3.1.2` 公开包已上传 GitHub Release 状态；v3.1.2 代码与功能事实核对于 2026-12-13；2026-12-07 已完成文档大瘦身与冷热归档，主目录仅保留现行内容）。
+> 最后核对时间：**2026-12-16**（2026-12-16 同步远端仓库改名 `Velora-Baidu` 与红队审计 6 项修补 `f1a658d`；2026-12-15 同步工作区目录重组：`SpeedLimitMeter/` → `Velora-Baidu/`、`web/` 物理剥离至平级目录 `Velora-Web/`、工作区根目录新增全局 `README.md`，以及 `v3.1.2` 公开包已上传 GitHub Release 状态；2026-12-07 已完成文档大瘦身与冷热归档，主目录仅保留现行内容）。
 > 依据：当前工作区代码 + `git log/status` + 冷归档历史文档。
 > 原则：**代码是实现的最终依据；开发日志和旧文档只作线索。改过代码 ≠ 已验证；工作区有代码 ≠ 已进入主线。**
 
@@ -31,9 +31,9 @@ Velora（包名 `com.zouhu.speedlimit`）是一个独立 Android GPS 限速巡�
 |---|---|
 | 当前版本 | **3.1.2 / versionCode 41**（`2.10.0` 已跳过）；发行 tag `v3.1.2` 已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.2` |
 | 历史发行 tag | `v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留；2.9.2 代码基线 commit `bbdc2a6` |
-| 远端 | `origin` = `https://github.com/zouhhx/Velora.git` |
+| 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
 | 平台配置 | `compileSdk 36`、`minSdk 26`、`targetSdk 34`、`arm64-v8a` 单 ABI；`pageSizeCompat="enabled"` 兼容百度 4 KB 导航库 |
-| 自动化基线 | JVM **338 / 336 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
+| 自动化基线 | JVM **346 / 344 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
 | 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.2`；`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，不含 `ProbeActivity`，包含 7 连点隐藏开发者选项「诊断与日志」与演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1`（输出至 `dist/Velora-preview-debug.apk`）本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `b81fd2b` 冻结包已清理 |
 | 工作区与目录 | 本地工程目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**，原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览；`main` 与 `v3.1.2` tag 已推送 `origin`（`docs/` 下保留本地未跟踪短片草稿，不推送）；本机保留备份分支 `backup/full-audit-20261203`、`exp/nav-activity`（已结项归档）；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
@@ -136,7 +136,7 @@ mimo.api.key=...      # 小米 MiMo TTS
 ## 8. 证据等级（全文统一）
 
 - **【代码确认】**：当前工作区源码直接可见，未依赖运行。
-- **【单测确认】**：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端覆盖；当前 **338 tests / 336 passed / 0 failures / 2 live skipped**（3.1.1 为 332，3.1.0 为 320，3.0.0 为 308，2.9.5 为 193，2.9.4 封版时为 166）。**单测绿 ≠ 功能验收。**
+- **【单测确认】**：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端覆盖；当前 **346 tests / 344 passed / 0 failures / 2 live skipped**（v3.1.2 为 338，3.1.1 为 332，3.1.0 为 320，3.0.0 为 308，2.9.5 为 193，2.9.4 封版时为 166）。**单测绿 ≠ 功能验收。**
 - **【真机确认】**：有用户/真机反馈或日志；文档会注明版本/日期，并区分「真机演示/室内冒烟」与「真实道路路测」。
 - **【未验证】**：代码存在，但没有真机/独立运行证据。
 - **【阻塞】**：依赖百度授权/工单/外部条件。

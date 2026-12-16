@@ -100,7 +100,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 - 设置页保持简洁单行分组风格，分为「提醒」「显示」「工具与服务」「关于」，并通过独立 `SettingsActivity` / `DataServicesActivity` 提供与零百一致的**平台默认原生转场**与滚动位置保持（2026-12-04 移除自绘转场：enter/exit 两侧都带 `<alpha>` 会让两页同时半透明、透出背后窗口，退出时出现叠影；已回退到平台默认，与未改动的诊断页机制一致）。
 - 核心设置项：超速阈值、导航语音播报、保持屏幕常亮、全局「外观模式」（跟随系统 / 浅色模式 / 深色模式，切换后立即生效并冷启动自动恢复）、「导航视角高度」（自动 / 高视角 / 标准 / 近景，默认自动，持久化保存）。（原「超速提示音」已于 v3.1.1 移除。）
 - 工具与服务：收敛「零百加速」与「数据服务与密钥」（带服务健康状态圆点）；二级页分为「密钥配置」（服务端 AK、Android 应用端 AK、当前安全码 SHA-1/包名一键复制、MiMo / TTS Key）与「服务状态」（超视距/红绿灯/HTTP 巡航）。服务端 SK 从 UI 隐藏但底层兼容字段保留。
-- 底部「关于」显示 `Velora` 版本号与可点击的 GitHub 开源项目链接（`https://github.com/zouhhx/Velora`）。
+- 底部「关于」显示 `Velora` 版本号与可点击的 GitHub 开源项目链接（`https://github.com/zouhhx/Velora-Baidu`）。
 - 密钥存入加密本地存储并脱敏显示，`local.properties` 作为编译期回退。
 - TTS：小米 MiMo 直连（无网关）；开启「导航语音播报」后展开 3 项持久化配置：
   - **播报内容**：`精简播报`（默认，`NavVoiceText`）或 `百度原生`（`IBNOuterTTSPlayerCallback`）；
@@ -163,7 +163,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 | 设置/TTS 与多模式播报 | DataStore + MiMo + `IBNOuterTTSPlayerCallback` | ✅(室内+单测)/🟡 | `5c8d497` 新增精简/百度原生（4 档）切换、MiMo 5 音色、清洗与顺序队列单测；`6ccbf0c` 将 `MediaPlayer.prepare()` 移出主线程并补齐孤儿 WAV 清理及 `SecretStore`/`CruiseUiState` 脱敏保盘（2026-12-06 室内冒烟通过，长时路试听感待实测） |
 | 诊断与日志 & 正式版开发者入口 | `DiagActivity` + `DiagReportBuilder` + `NavTrace`/`CameraTrace` | ✅(真机实测) | 2026-12-13 v3.1.2 正式版签名包真机实测通过：7 连点版本号唤出 4 项开发者选项、统一「诊断与日志」页（4 格状态卡/日志与实时双 Tab/清空二次确认/一键脱敏分享）、正式版演示与零百模拟隔离 |
 
-> **2026-12-13 状态结论（v3.1.2 / versionCode 41，2026-12-15 同步发版与目录状态）**：`app/build.gradle` = **v3.1.2（versionCode 41）**，`main` 与 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release `v3.1.2`；在 v3.1.1 基础上完成正式版开放 7 连点开发者选项（含演示与零百模拟入口）、精简并重构统一「诊断与日志」页、正式版 `NavTrace`/`CameraTrace` 轮转落盘与双重防泄密（已于 2026-12-13 通过正式版真机实测），并顺手修复 `Q-30` 搜索「门」意图误伤（单测确认，真机在线检索【未验证】）、清理死代码与新增 `tools/release-apk.ps1`；公开包 `<工作区>/Velora-Baidu/Velora-v3.1.2-public.apk`（`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍待实车路测（未验证）**；全量单测 **338** 条（debug/release 双端 336 通过 / 2 真网跳过 / 0 失败）。
+> **2026-12-13 状态结论（v3.1.2 / versionCode 41，2026-12-16 同步远端改名与 `f1a658d` 红队修补）**：`app/build.gradle` = **v3.1.2（versionCode 41）**，`main` 与 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release `v3.1.2`；在 v3.1.1 基础上完成正式版开放 7 连点开发者选项（含演示与零百模拟入口）、精简并重构统一「诊断与日志」页、正式版 `NavTrace`/`CameraTrace` 轮转落盘与双重防泄密（已于 2026-12-13 通过正式版真机实测），并顺手修复 `Q-30` 搜索「门」意图误伤（单测确认，真机在线检索【未验证】）、清理死代码与新增 `tools/release-apk.ps1`；2026-12-16 另合入 `f1a658d` 6 项红队修补（`RoadDataMerger` 800m 近端优先、巡航区间 `≤ 500m` 文案对齐、超视距红绿灯缺时间戳归零、零百精度门控与辅助默认关闭、落盘双重擦除与分享默认轨迹脱敏、Android 12+ 大致位置引导，均【单测确认 / 真机与真实道路未验证】）；公开包 `<工作区>/Velora-Baidu/Velora-v3.1.2-public.apk`（`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍待实车路测（未验证）**；全量单测 **346** 条（debug/release 双端 344 通过 / 2 真网跳过 / 0 失败）。
 
 ## 4. 非目标 / 明确不做
 

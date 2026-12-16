@@ -1,6 +1,6 @@
 # DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.2 现行版）
 
-> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-15 同步）。
+> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-16 同步远端改名 `Velora-Baidu` 与 `f1a658d` 红队修补）。
 > 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.2 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
@@ -71,7 +71,7 @@
 ### 2.4 红绿灯主路线 = static + dynamic（B）
 
 - 巡航红绿灯不使用 `probe_lamp`/鹰眼 service_id/entity_name；`LampDynamicClient`：`static_lamp_search` 找灯 → `dynamic_lamp_search` 取多方向/多相位。
-- 倒计时以百度返回的 `timestamp`（数据生成时间）为基准，**不得用本地 now 重置**；300m 是显示上限，不是保证距离。
+- 倒计时以百度返回的 `timestamp`（数据生成时间）为基准，**不得用本地 now 重置**（`f1a658d` 已同步将超视距 WS 缺失时间戳 `localTrafficLightTimestampMs` 归零并在 `trafficLightInfo` 跳过无戳候选灯，与 `LampDynamicClient`/Web 端一致）；300m 是显示上限，不是保证距离。
 - 导航红绿灯是另一条链路（SDK listener），**不得**用巡航链路替代或混为一谈。
 
 ### 2.5 区间测速
@@ -142,7 +142,7 @@
 
 - 当前版本基线：**3.1.2（versionCode 41）**，发行 tag `v3.1.2`（`优化日志页逻辑，正式版添加模拟选项`，已推送 `origin` 且公开包已上传 GitHub Release `v3.1.2`）；历史 tag `v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
-- 远端：`origin` = `https://github.com/zouhhx/Velora.git`。
+- 远端：`origin` = `https://github.com/zouhhx/Velora-Baidu.git`。
 - 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.2`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
@@ -168,7 +168,7 @@
 - 离线语音播报：预制 5 套 MiMo 音色 × 60/100 本地 WAV（`res/raw/accel_*.wav`），经 `SoundPool` 离线低延迟播报并带 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` 混音压低；**默认使用「冰糖」音色**（独立存 `velora_accel_prefs`，不影响导航或设置页音色）；严格依据原生 GNSS 速度触发。
 - 随全局外观模式切换 `LightSlmColors` / `DarkSlmColors` 并同步状态栏图标对比度；表盘视觉与主页 `SpeedGauge` 统一。
 - 历史记录面板（`velora_accel.db`）：最佳与历次成绩、时间、信号质量（不展示多余采样率）、点击单条平滑展开 0–60 与 10 km/h 分段明细、单条删除带极简 `SlmDialog` 二次确认及一键清空二次确认。
-- 测速样本判定 `isUsableAccelSample` 必须与 `LocationQuality.canShowSpeed` 保持一致（要求卫星数 ≥4 或可靠 GPS/GNSS 来源）（B18）。
+- 测速样本判定 `isUsableAccelSample` 必须与 `LocationQuality.canShowSpeed` 保持一致（`f1a658d` 已直接复用 `canShowSpeed`，统一锁定卫星数 ≥4、未上报精度拒绝、水平/速度精度与 3 秒新鲜度门控）；可选加速度计辅助默认值按 PRD/Web 端统一为关闭（`AccelAssistPolicy.DEFAULT_ASSIST_ENABLED = false`），`AccelActivity` 仅以 `ACCESS_FINE_LOCATION` 判定权限就绪（【单测确认 / 实车未验证】）。
 - 零百桌面模拟面板（`AccelDebugSimulator` / `AccelDebugControls`）已于 v3.1.2 迁入 `app/src/main/` 供正式版隐藏开发者选项使用，但普通入口（设置 → 工具与服务 → 零百加速）在 release 下**绝不展示**「模拟」按钮，仅当从「开发者选项 → 零百加速模拟」携带 `AccelActivity.EXTRA_ENABLE_SIMULATOR`（或 Debug 构建）进入时才展示并展开。
 
 ---
@@ -210,7 +210,7 @@
 
 ## 8. 工程与文档边界
 
-- 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Velora.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
+- 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
 - 改代码前先确认工作区；2.9.2 开发日志不是实现证明，遇日志/代码冲突以代码为准。
 - 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧文档在 `docs/legacy/`）。
 - 文档冷热分离：主目录为 v3.1.2 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
@@ -291,7 +291,7 @@
 
 - **开发者选项入口（正式版与调试版统一）**：设置 →「关于」→ **连点版本号 7 次**（`DEV_TAP_THRESHOLD = 7`，`DEV_TAP_WINDOW_MS = 3000` 超时重置，最后 2 次给"再点 N 次"提示）→「开发者选项」（收敛为 4 项：**诊断与日志** / **导航提醒效果演示** / **主页巡航胶囊效果演示** / **零百加速模拟**；全部 `exported="false"`）。
 - **统一「诊断与日志」页（`DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`）**：取代原「超视距路测诊断」与「导航诊断与日志」两项，采用 Velora 设计系统（支持深浅色与屏幕常亮）；「实时」Tab 纯被动订阅现有进程流，**禁止**再像旧 `HorizonDiagActivity` 那样私自另开第二条 WebSocket 或注册独立 GPS 监听。
-- **全构建限容轮转与双重防泄密**：`NavTrace`（`nav-trace.log` 2 MB × 2、`crash.log` 512 KB × 2）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2）在正式版与调试版均启用严格轮转（总占用 `< 9 MB`）；导出综合报告仅输出密钥配置状态与长度，并在落盘前经 `SecretRedaction.redactWithKnownSecrets` 精确擦除运行时已知真实密钥，**绝不允许任何真实 Key 或密码出现在日志与导出文件中**。
+- **全构建限容轮转、双重密钥擦除与默认轨迹脱敏（`f1a658d` 加固）**：`NavTrace`（`nav-trace.log` 2 MB × 2、`crash.log` 512 KB × 2）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2）在正式版与调试版均启用严格轮转（总占用 `< 9 MB`）；`SecretStore`/`SettingsRepository` 启动与变更时向 `SecretRedaction` 注册进程级已知密钥，确保所有落盘与导出均经过「正则 + 已知明文密钥」双重擦除；导出综合报告默认 `includeExactLocation = false`（自动脱敏精确坐标并将 `camera-trace.jsonl` 折叠为无坐标统计摘要），仅当用户在分享弹窗显式勾选「包含精确轨迹（路测用）」时才附带原始轨迹。
 - Debug 专属早期探针 `ProbeActivity` 仍留在 `app/src/debug/`，不进入 release。
 
 ### 12.5 Compose 触摸防护与 Kotlin 初始化顺序边界（`0b18a2c`）
@@ -301,7 +301,7 @@
 
 ### 12.6 设置页极简风格与开源仓库入口
 
-- 设置页须保持简洁：不堆砌说明性小字副标题与卡片底部注释，保持单行统一节奏；底部「关于」提供可点击 GitHub 链接 `https://github.com/zouhhx/Velora`。
+- 设置页须保持简洁：不堆砌说明性小字副标题与卡片底部注释，保持单行统一节奏；底部「关于」提供可点击 GitHub 链接 `https://github.com/zouhhx/Velora-Baidu`。
 
 ### 12.7 `carnavi:9.0.2` 转向图标名、组合车道与原生 TTS 回调边界（`5c8d497`，字节码证实）
 
@@ -312,7 +312,7 @@
 ### 12.8 导航态电子眼权限边界、巡航数据透出与过点本地淘汰（`a19f41f`）
 
 - **SDK 电子眼回调权限边界（字节码证实）**：`IBNaviListener.onCameraInfoChanged` 强校验 `hasCarCameraInfoPermission()`（位掩码 `mAp & 4`），当前普通 AK 为 `0` 恒返回 `null`；`onSpeedUpdate` 无门控可下发道路限速；SDK 无区间测速回调。
-- **导航态复用巡航链路 + 严格三分限速**：`CruiseViewModel` 在位置质量 `GOOD` 时经 `CruiseUiState.navEnforcement` 透出 `MergedBaiduProvider`（超视距优先 + HTTP 保底）800m 电子眼与区间数据；`NavAlertResolver` 严格遵循 §2.7 与 §2.2，统一复用 `OverspeedDetector`、`IntervalEngine` 与设置页共享超速阈值（严重超速仅保留纯视觉全屏四边红光闪烁，超速提示音已移除；`BeepPlayer` 仅保留供 `BaiduNavSource` 百度原生 TTS 音效占位符使用）。
+- **导航态复用巡航链路 + 800m 近端优先合并 + 严格三分限速**：`RoadDataMerger` 按 800m 近端测速相机优先合并（`f1a658d`，防止 Horizon `> 800m` 远端相机遮蔽 HTTP `≤ 800m` 近端相机，同时保留 Horizon 道路限速/车道/红绿灯）；`CruiseViewModel` 在位置质量 `GOOD` 时经 `CruiseUiState.navEnforcement` 透出 `MergedBaiduProvider` 800m 电子眼与区间数据，并与 `NavAlertResolver` 共享 `IntervalEngine.insideBannerLabel`（`≤ 500m` 切「区间测速结束」）；严格遵循 §2.7 与 §2.2，统一复用 `OverspeedDetector`、`IntervalEngine` 与设置页共享超速阈值（严重超速仅保留纯视觉全屏四边红光闪烁，超速提示音已移除；`BeepPlayer` 仅保留供 `BaiduNavSource` 百度原生 TTS 音效占位符使用）。
 - **HTTP 巡航码值 53 与保守本地过点淘汰**：`BNCameraInfo` 实证码值 `53` 为禁行限行，不得计入 `CameraType.SPEED`；丢星/重置必须调用 `requestPolicy.resetSession()`（保留 `quotaBlockedUntil`）；`PassedCameraTracker` 在 30s 刷新窗口内保守双通道淘汰，**禁止淘汰区间起终点（`rawType == 5/9`）且静止/蠕行（`<1.5 m/s`）永不淘汰**。
 - 以上真实道路链路为**代码与单测通过、待真实道路路测验证**。
 

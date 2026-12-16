@@ -94,8 +94,8 @@ import com.zouhu.speedlimit.ui.theme.slmPressable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private const val GITHUB_URL = "https://github.com/zouhhx/Velora"
-private const val GITHUB_LABEL = "github.com/zouhhx/Velora"
+private const val GITHUB_URL = "https://github.com/zouhhx/Velora-Baidu"
+private const val GITHUB_LABEL = "github.com/zouhhx/Velora-Baidu"
 
 /** Taps on the version label needed to reveal the debug-only developer options. */
 private const val DEV_TAP_THRESHOLD = 7

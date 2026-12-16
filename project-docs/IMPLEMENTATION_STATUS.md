@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2`，已推送 `origin` 且公开包已上传 GitHub Release，2026-12-15 同步工作区目录结构）。
+> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2`，已推送 `origin` 且公开包已上传 GitHub Release；2026-12-16 同步工作区目录结构、远端改名 `Velora-Baidu` 与红队审计修补 `f1a658d`）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -22,8 +22,8 @@
 |---|---|
 | 版本 | `versionName "3.1.2"` / `versionCode 41`（`2.10.0` 按既定规则跳过） |
 | 发行 tag | `v3.1.2`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.2`，说明：`优化日志页逻辑，正式版添加模拟选项`）；历史 tag `v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
-| 远端 | `origin` = `https://github.com/zouhhx/Velora.git` |
-| 自动化基线 | JVM **338 / 336 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
+| 自动化基线 | JVM **346 / 344 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
 | 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.2`；`124,501,788` bytes / 118.73 MiB，SHA-256 `B826403DA0C51C99E811F6684379ABDA6FB4EFAD76DEA4567907CFFC99A603FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
@@ -129,6 +129,21 @@
   - **【真机实测确认（2026-12-13）】**：用户在真机安装正式版签名包实测 7 连点版本号唤出开发者选项、统一「诊断与日志」页（状态卡/日志与实时双 Tab/清空/脱敏分享）及正式版演示与零百模拟隔离，反馈满意通过。
   - **【未验证（等待真实道路 / 真机复测）】**：`Q-30` 搜索「门」修复的真机在线排序（`厦门北站`/`澳门`/`昆山南`）目前仅【单测确认】，真机【未验证】；其余真实道路巡航/导航/零百实车项状态未变，仍登记于 `BUG_TRACKER.md` §3 与 `HANDOFF.md` §3。
 
-### 4.4 待办（截至 2026-12-15）
+### 4.4 post-v3.1.2 红队审计修补与仓库改名同步（2026-12-16，`f1a658d`，未重新发版）
 
-- `v3.1.2` 已推送 `origin/main` 与 tag `v3.1.2`，签名公开包 `Velora-v3.1.2-public.apk` 已上传 GitHub Release `v3.1.2`；2026-12-15 已完成工作区目录重组（`SpeedLimitMeter/` → `Velora-Baidu/`，原 `web/` 物理剥离至平级目录 `Velora-Web/`，根目录新增全局 `README.md`）。未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（双端单测与 `assembleRelease` 全绿；真机体验与真实道路表现仍为【未验证】）。
+- **主要改动（`f1a658d`）**：
+  1. **`RoadDataMerger` 800m 近端相机优先**：`MergedBaiduProvider.kt` 改为优先采用 800m 内存在测速相机的源，防止 Horizon `> 800m` 远端电子眼遮蔽 HTTP `≤ 800m` 近端电子眼，同时保留 Horizon 道路限速/车道/红绿灯（`RoadDataMergerTest` +2）。
+  2. **主页巡航区间胶囊文案对齐导航 HUD**：`IntervalEngine` 抽取共享 `insideBannerLabel` / `insideDistanceText`（`INTERVAL_END_APPROACH_M = 500.0`），`CruiseViewModel`、`NavAlertResolver`、`CruiseDemoScenario` 统一在 `INSIDE && lengthM > 1 && remainingM <= 500m` 才切「区间测速结束」（`CruiseAlertLogicTest` +1、`CruiseDemoScenarioTest` 断言补强）。
+  3. **超视距红绿灯缺失时间戳禁止回退本地 `now`**：`BaiduHorizonProvider.localTrafficLightTimestampMs` 对 `rawStamp <= 0L` 返回 `0L`（对齐 `DECISIONS` §2.4 / `LampDynamicClient` / Web 端），`trafficLightInfo()` 过滤无时间戳 WS 候选灯以免遮蔽有效 HTTP 动态灯回退（`TrafficLightTimestampTest` 同步更新）。
+  4. **零百加速样本精度门控与辅助默认值对齐**：`isUsableAccelSample` 直接复用 `LocationQuality.canShowSpeed`（补齐水平精度/速度精度/3s 新鲜度门控）；`AccelAssistPolicy.DEFAULT_ASSIST_ENABLED = false` 对齐 PRD 与 Web 端默认关闭（`AccelSampleGateTest` +2）。
+  5. **落盘密钥二次擦除与诊断分享默认轨迹脱敏**：`SecretRedaction` 新增进程级运行时密钥注册集合（由 `SecretStore` / `SettingsRepository` 自动注册），使 `NavTrace` / `CameraTraceJson` 等所有落盘 `redact()` 调用具备双重擦除；`DiagReportBuilder` 默认 `includeExactLocation = false`（清洗坐标并将 `camera-trace.jsonl` 折叠为无坐标统计摘要），`DiagActivity` 分享弹窗新增默认关闭的「包含精确轨迹（路测用）」`SlmSwitch`（`SecretRedactionTest` +1、`DiagReportBuilderTest` +1）。
+  6. **Android 12+ 仅授「大致位置」引导优化**：`MainActivity` / `CruiseScreen` 区分 `LocationPermissionState`（`DENIED` / `COARSE_ONLY` / `FINE`），仅粗定位时主页展示「需要精确位置」引导卡并优先尝试系统精确位置升级弹窗；`AccelActivity` 仅以 `ACCESS_FINE_LOCATION` 判定零百权限就绪（`CruiseAlertLogicTest` +1）。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **346 / 344 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 v3.1.2 净增 +8 条单测）。
+  - **【构建确认】**：`assembleRelease`（含 `lintVitalRelease`）通过。
+  - **【未验证】**：以上 6 项在真机与真实道路下的实际表现（含大致位置升级弹窗、分享脱敏弹窗与实车巡航/零百链路）均仍为【未验证】。
+
+### 4.5 待办（截至 2026-12-16）
+
+- `v3.1.2` 已推送 `origin/main` 与 tag `v3.1.2`，签名公开包 `Velora-v3.1.2-public.apk` 已上传 GitHub Release `v3.1.2`；2026-12-15 已完成工作区目录重组（`SpeedLimitMeter/` → `Velora-Baidu/`，原 `web/` 物理剥离至平级目录 `Velora-Web/`，根目录新增全局 `README.md`）；2026-12-16 已同步 GitHub 远端改名 `Velora-Baidu` 及 `f1a658d` 红队审计修补。未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

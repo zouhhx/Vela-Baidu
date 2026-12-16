@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Velora 真实技术架构
 
-> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-15 同步工作区目录结构）。
+> 基线：**v3.1.2 / versionCode 41**（发行 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-16 同步远端改名 `Velora-Baidu` 与 `f1a658d` 红队修补）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
@@ -89,7 +89,7 @@ AppGraph (direct-only)
 
 - 先看 `isValid`：**失效源不得贡献** roadId/pathId/限速/相机/区间/时间戳/置信度；
 - `speedLimit`：只表示当前道路限速；horizon 有真实道路限速则用，http 兜底（HTTP 当前没有道路限速字段，所以通常是 `null`，**不再用摄像头限速填充**）；
-- `cameras`：horizon **含测速相机**时用 horizon，否则用 http（只看列表非空会把 HTTP 测速点整表遮掉）；
+- `cameras`：优先采用 **800m 内含测速相机**的源（`f1a658d`，Horizon 有 `≤ 800m` 测速相机时优先 Horizon；Horizon 仅远端 `> 800m` 且 HTTP 有 `≤ 800m` 测速相机时回退 HTTP，同时保留 Horizon 道路限速/车道/红绿灯；均无近端相机时 Horizon 有测速相机优先，否则 HTTP）；
 - `cameraSpeedLimit`：跟随所选相机源；`intervalSpeedLimit`：跟随所选区间源；
 - `lanes`：horizon 有则用 horizon，否则 http；
 - `trafficLight`：horizon 优先，http 兜底；
@@ -192,7 +192,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 ### 3.8 诊断
 
 - `NavTrace`（`nav-trace.log` 2 MB × 2 轮转、`crash.log` 512 KB × 2 轮转）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2 轮转）：**正式版与调试版均启用严格限容落盘**（总占用 `< 9 MB`），覆盖 `[APP]`、`[ARM]`、`[MAP_SDK]`、`[PROVIDER]`、`[SERVICE]`、`[HORIZON]`、`[LAMP]`、`[HTTP]`、`[TTS]`、`[BEEP]`、`[GUIDE]`、`[HEARTBEAT]`、`[SCENE]`、`[CAM]`、`[FIT]`、`[SEARCH]`、`[NAVI]`、`[CALLBACK]`；`NavTrace.liveEvents` 提供进程内实时事件流供诊断页被动订阅；`AppGraph.navRuntime` 暴露轻量导航运行态快照（不持有 Activity/View）。
-- `DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`（正式版与调试版均可见，隐藏于 7 连点版本号「开发者选项」→「诊断与日志」，`exported="false"`）：顶部 4 格状态摘要卡（百度 / 巡航 / 导航 / 定位）、`日志 / 实时` 被动双 Tab（不另开 WebSocket 或 GPS）、清空二次确认与一键打包分享综合排障报告 `velora-diag-yyyyMMdd-HHmmss.txt`（经 `SecretRedaction.redactWithKnownSecrets` 双重防泄密）。
+- `DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`（正式版与调试版均可见，隐藏于 7 连点版本号「开发者选项」→「诊断与日志」，`exported="false"`）：顶部 4 格状态摘要卡（百度 / 巡航 / 导航 / 定位）、`日志 / 实时` 被动双 Tab（不另开 WebSocket 或 GPS）、清空二次确认与一键打包分享综合排障报告 `velora-diag-yyyyMMdd-HHmmss.txt`（经 `SecretRedaction` 双重密钥擦除，默认隐藏精确坐标与 `camera-trace.jsonl` 原始轨迹，可在分享弹窗按需勾选「包含精确轨迹（路测用）」）。
 - `NavAlertDemoActivity` / `CruiseDemoActivity`（`app/src/main/java/.../diag/`，`exported="false"`）：正式版与调试版均隐藏于 7 连点「开发者选项」，直接复用生产 `NavAlertResolver` / `NavHud` / `CruiseContent` / `SevereEdgeGlow` 与实时 Settings，零侵入正式巡航/导航状态机；Debug 专属 `ProbeActivity` 仍保留在 `app/src/debug/`。
 
 ### 3.9 零百性能测试（独立功能）
@@ -232,7 +232,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
 - `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；公开 Release 包经 `tools/release-apk.ps1` 一键执行单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与安全校验。
 - `build.ps1` → `dist/Velora-preview-debug.apk`（本地调试预览包）；`test.ps1` → `testDebugUnitTest`；`tools/release-apk.ps1` → `Velora-v<version>-public.apk`。
-- 当前版本基线：**3.1.2 / 41**（发行 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
+- 当前版本基线：**3.1.2 / 41**（发行 tag `v3.1.2` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
 - 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，当前以 `v3.1.2` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
