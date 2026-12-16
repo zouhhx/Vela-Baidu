@@ -235,4 +235,64 @@ class RoadDataMergerTest {
         assertEquals(IntervalPhase.APPROACH, merged.interval.phase)
         assertEquals(80, merged.intervalSpeedLimit)
     }
+
+    @Test
+    fun `far horizon speed camera beyond 800m does not mask near HTTP speed camera`() {
+        val light = TrafficLightInfo(
+            distanceM = 120.0,
+            timestampMs = 500,
+            phases = listOf(TrafficLightPhase(TrafficLightState.RED, 15, 30)),
+        )
+        val horizonFar = horizon.copy(
+            speedLimit = 80,
+            cameraSpeedLimit = 80,
+            cameras = listOf(CameraInfo(type = CameraType.SPEED, speedLimit = 80, distanceM = 1_200.0)),
+            cameraAhead = true,
+            cameraType = CameraType.SPEED,
+            distanceToCameraM = 1_200.0,
+            trafficLight = light,
+        )
+        val httpNear = http.copy(
+            cameraSpeedLimit = 60,
+            cameras = listOf(CameraInfo(type = CameraType.SPEED, speedLimit = 60, distanceM = 300.0)),
+            cameraAhead = true,
+            cameraType = CameraType.SPEED,
+            distanceToCameraM = 300.0,
+        )
+
+        val merged = RoadDataMerger.merge(horizon = horizonFar, http = httpNear)
+
+        // Near HTTP camera must win while Horizon road limit, lanes, and traffic light remain intact.
+        assertTrue(merged.cameraAhead)
+        assertEquals(300.0, merged.distanceToCameraM, 0.0)
+        assertEquals(60, merged.cameraSpeedLimit)
+        assertEquals(80, merged.speedLimit)
+        assertEquals("新金桥路", merged.roadName)
+        assertEquals(1, merged.lanes.size)
+        assertEquals(light, merged.trafficLight)
+    }
+
+    @Test
+    fun `far horizon speed camera stays when HTTP has no near speed camera`() {
+        val horizonFar = horizon.copy(
+            cameraSpeedLimit = 80,
+            cameras = listOf(CameraInfo(type = CameraType.SPEED, speedLimit = 80, distanceM = 1_200.0)),
+            cameraAhead = true,
+            cameraType = CameraType.SPEED,
+            distanceToCameraM = 1_200.0,
+        )
+        val httpOnlyOtherNear = http.copy(
+            cameraSpeedLimit = null,
+            cameras = listOf(CameraInfo(type = CameraType.OTHER, distanceM = 100.0)),
+            cameraAhead = false,
+            cameraType = CameraType.OTHER,
+            distanceToCameraM = 0.0,
+        )
+
+        val merged = RoadDataMerger.merge(horizon = horizonFar, http = httpOnlyOtherNear)
+
+        assertTrue(merged.cameraAhead)
+        assertEquals(1_200.0, merged.distanceToCameraM, 0.0)
+        assertEquals(80, merged.cameraSpeedLimit)
+    }
 }

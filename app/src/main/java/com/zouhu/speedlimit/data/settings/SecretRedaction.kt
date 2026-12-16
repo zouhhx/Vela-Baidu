@@ -18,6 +18,31 @@ object SecretRedaction {
     private val prefixedKey = Regex("(?:5QQB" + "t|ONEH" + "10)[A-Za-z0-9]+")
     private val mimoKey = Regex("\\bsk-[A-Za-z0-9_-]{8,}\\b")
 
+    @Volatile
+    private var registeredSecrets: Set<String> = emptySet()
+
+    /**
+     * Registers active runtime credentials (AK/SK/MiMo key) so every persisted or logged
+     * [redact] call (including `NavTrace`, `CameraTrace`, and crash logs) scrubs exact secret
+     * echoes in addition to pattern matching.
+     */
+    fun registerKnownSecrets(secrets: Collection<String>) {
+        val cleaned = secrets.asSequence()
+            .map { it.trim() }
+            .filter { it.length >= 6 }
+            .toSet()
+        if (cleaned.isEmpty()) return
+        synchronized(this) {
+            registeredSecrets = registeredSecrets + cleaned
+        }
+    }
+
+    internal fun clearKnownSecretsForTest() {
+        synchronized(this) {
+            registeredSecrets = emptySet()
+        }
+    }
+
     fun redact(text: String?): String {
         if (text.isNullOrBlank()) return ""
         var safe = jsonField.replace(text, "$1***$2")
@@ -25,11 +50,19 @@ object SecretRedaction {
         safe = bearer.replace(safe, "$1***")
         safe = prefixedKey.replace(safe, "***")
         safe = mimoKey.replace(safe, "***")
+        val known = registeredSecrets
+        if (known.isNotEmpty()) {
+            for (secret in known) {
+                if (safe.contains(secret)) {
+                    safe = safe.replace(secret, "***")
+                }
+            }
+        }
         return safe
     }
 
     /**
-     * Applies pattern redaction and also scrubs any exact runtime secret values (AK/SK/MiMo key)
+     * Applies pattern redaction plus registered runtime secrets and any explicit [knownSecrets]
      * so an unexpected upstream error body echoing a raw key can never leak into exported logs.
      */
     fun redactWithKnownSecrets(text: String?, knownSecrets: Collection<String>): String {

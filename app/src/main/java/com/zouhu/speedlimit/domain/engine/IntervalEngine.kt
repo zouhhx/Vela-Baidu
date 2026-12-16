@@ -8,6 +8,26 @@ object IntervalEngine {
     /** Below this coverage the average is too dependent on missing samples to display. */
     const val MIN_SPEED_COVERAGE = 0.70
 
+    /** Distance to interval endpoint within which the banner switches to "区间测速结束". */
+    const val INTERVAL_END_APPROACH_M = 500.0
+
+    fun insideBannerLabel(snapshot: IntervalSnapshot): String {
+        val hasLength = snapshot.lengthM > 1.0
+        val remainingM = snapshot.remainingM.coerceAtLeast(0.0)
+        return if (hasLength && remainingM <= INTERVAL_END_APPROACH_M) {
+            "区间测速结束"
+        } else {
+            "区间测速"
+        }
+    }
+
+    fun insideDistanceText(snapshot: IntervalSnapshot): String =
+        if (snapshot.lengthM > 1.0) {
+            DistanceFormat.format(snapshot.remainingM.coerceAtLeast(0.0))
+        } else {
+            ""
+        }
+
     fun averageState(avgKmh: Double, limit: Int?, thresholdPct: Int): OverSpeedState {
         if (limit == null) return OverSpeedState.NORMAL
         if (avgKmh > limit * (1 + thresholdPct / 100.0)) return OverSpeedState.SEVERE

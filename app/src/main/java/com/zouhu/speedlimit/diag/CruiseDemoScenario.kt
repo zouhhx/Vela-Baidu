@@ -293,7 +293,7 @@ object CruiseDemoScenario {
                 intervalAvgVisible = true
                 cameraAhead = true
                 cameraType = CameraType.INTERVAL
-                cameraLabel = "区间测速结束"
+                cameraLabel = IntervalEngine.insideBannerLabel(interval)
                 cameraDistText = DistanceFormat.format(interval.remainingM)
                 cameraLimit = INTERVAL_LIMIT_KMH
             }
@@ -312,7 +312,7 @@ object CruiseDemoScenario {
                 intervalAvgVisible = true
                 cameraAhead = true
                 cameraType = CameraType.INTERVAL
-                cameraLabel = "区间测速结束"
+                cameraLabel = IntervalEngine.insideBannerLabel(interval)
                 cameraDistText = DistanceFormat.format(interval.remainingM)
                 cameraLimit = INTERVAL_LIMIT_KMH
             }
@@ -331,7 +331,7 @@ object CruiseDemoScenario {
                 intervalAvgVisible = true
                 cameraAhead = true
                 cameraType = CameraType.INTERVAL
-                cameraLabel = "区间测速结束"
+                cameraLabel = IntervalEngine.insideBannerLabel(interval)
                 cameraDistText = DistanceFormat.format(interval.remainingM)
                 cameraLimit = INTERVAL_LIMIT_KMH
             }
@@ -351,7 +351,7 @@ object CruiseDemoScenario {
                 intervalAvgVisible = true
                 cameraAhead = true
                 cameraType = CameraType.INTERVAL
-                cameraLabel = "区间测速结束"
+                cameraLabel = IntervalEngine.insideBannerLabel(interval)
                 cameraDistText = DistanceFormat.format(interval.remainingM)
                 cameraLimit = INTERVAL_LIMIT_KMH
             }
@@ -371,7 +371,7 @@ object CruiseDemoScenario {
                 intervalAvgVisible = true
                 cameraAhead = true
                 cameraType = CameraType.INTERVAL
-                cameraLabel = "区间测速结束"
+                cameraLabel = IntervalEngine.insideBannerLabel(interval)
                 cameraDistText = DistanceFormat.format(interval.remainingM)
                 cameraLimit = INTERVAL_LIMIT_KMH
                 trafficLight = multiDirectionLight(stepAnchorEpochMs)

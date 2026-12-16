@@ -69,6 +69,7 @@ import com.zouhu.speedlimit.data.settings.SecretStore
 import com.zouhu.speedlimit.di.AppGraph
 import com.zouhu.speedlimit.ui.component.SlmDialog
 import com.zouhu.speedlimit.ui.component.SlmSegmented
+import com.zouhu.speedlimit.ui.component.SlmSwitch
 import com.zouhu.speedlimit.ui.component.SlmToastHost
 import com.zouhu.speedlimit.ui.component.SlmTopBar
 import com.zouhu.speedlimit.ui.component.rememberSlmToastState
@@ -207,6 +208,8 @@ private fun DiagScreen(
 
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     var showClearDialog by rememberSaveable { mutableStateOf(false) }
+    var showShareDialog by remember { mutableStateOf(false) }
+    var includeExactLocation by remember { mutableStateOf(false) }
     var sharing by remember { mutableStateOf(false) }
 
     val persistedLines = remember { mutableStateListOf<String>() }
@@ -417,28 +420,8 @@ private fun DiagScreen(
                             onClickLabel = "分享完整诊断日志",
                             onClick = {
                                 if (sharing) return@slmPressable
-                                sharing = true
-                                val liveSnapshot = liveLines.toList()
-                                scope.launch {
-                                    val reportFile = withContext(Dispatchers.IO) {
-                                        generateExportFile(
-                                            context = context,
-                                            settings = settings,
-                                            serviceStatus = serviceStatus,
-                                            navRuntime = navRuntime,
-                                            locationStatus = locationStatus,
-                                            latestGps = latestGps,
-                                            latestRoad = latestRoad,
-                                            liveSnapshot = liveSnapshot,
-                                        )
-                                    }
-                                    sharing = false
-                                    if (reportFile == null) {
-                                        toast.show("日志生成失败")
-                                    } else if (!onShareFile(reportFile)) {
-                                        toast.show("未找到可分享的应用")
-                                    }
-                                }
+                                includeExactLocation = false
+                                showShareDialog = true
                             },
                         ),
                     contentAlignment = Alignment.Center,
@@ -450,6 +433,68 @@ private fun DiagScreen(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                }
+            }
+        }
+
+        if (showShareDialog) {
+            SlmDialog(
+                title = "分享诊断日志",
+                onDismiss = { showShareDialog = false },
+                confirmLabel = "分享",
+                onConfirm = {
+                    val exportExact = includeExactLocation
+                    showShareDialog = false
+                    if (sharing) return@SlmDialog
+                    sharing = true
+                    val liveSnapshot = liveLines.toList()
+                    scope.launch {
+                        val reportFile = withContext(Dispatchers.IO) {
+                            generateExportFile(
+                                context = context,
+                                settings = settings,
+                                serviceStatus = serviceStatus,
+                                navRuntime = navRuntime,
+                                locationStatus = locationStatus,
+                                latestGps = latestGps,
+                                latestRoad = latestRoad,
+                                liveSnapshot = liveSnapshot,
+                                includeExactLocation = exportExact,
+                            )
+                        }
+                        sharing = false
+                        if (reportFile == null) {
+                            toast.show("日志生成失败")
+                        } else if (!onShareFile(reportFile)) {
+                            toast.show("未找到可分享的应用")
+                        }
+                    }
+                },
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(
+                        text = "已自动擦除全部密钥；默认隐藏精确坐标与行车轨迹。",
+                        color = colors.muted,
+                        style = SlmTypography.bodyMedium,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        Text(
+                            text = "包含精确轨迹（路测用）",
+                            color = colors.text,
+                            style = SlmTypography.bodyMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 12.dp),
+                        )
+                        SlmSwitch(
+                            checked = includeExactLocation,
+                            onCheckedChange = { includeExactLocation = it },
+                        )
+                    }
                 }
             }
         }
@@ -625,6 +670,7 @@ private fun generateExportFile(
     latestGps: com.zouhu.speedlimit.domain.model.GpsSample,
     latestRoad: com.zouhu.speedlimit.domain.model.RoadData,
     liveSnapshot: List<String>,
+    includeExactLocation: Boolean = false,
 ): File? = runCatching {
     val dir = NavTrace.diagDir(context)
     val stamp = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US).format(Date())
@@ -670,6 +716,7 @@ private fun generateExportFile(
             cameraTraceTailText = cameraTail,
             liveLines = liveSnapshot,
             knownSecrets = collectKnownSecrets(context),
+            includeExactLocation = includeExactLocation,
         ),
     )
     outFile.writeText(report)

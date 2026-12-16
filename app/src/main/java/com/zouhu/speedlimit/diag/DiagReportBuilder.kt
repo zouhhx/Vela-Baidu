@@ -63,6 +63,8 @@ data class DiagReportInput(
     val cameraTraceTailText: String,
     val liveLines: List<String>,
     val knownSecrets: Collection<String> = emptyList(),
+    /** False by default so shared reports omit exact GPS coordinates and driving trajectories. */
+    val includeExactLocation: Boolean = false,
 )
 
 /**
@@ -150,9 +152,10 @@ object DiagReportBuilder {
         clockText: String,
         status: LocationStatus,
         sample: GpsSample,
+        redactLocation: Boolean = false,
     ): String {
-        val lat = String.format(Locale.US, "%.5f", sample.latitude)
-        val lng = String.format(Locale.US, "%.5f", sample.longitude)
+        val lat = if (redactLocation) "***" else String.format(Locale.US, "%.5f", sample.latitude)
+        val lng = if (redactLocation) "***" else String.format(Locale.US, "%.5f", sample.longitude)
         val spd = String.format(Locale.US, "%.1f", sample.speedKmh)
         val acc = status.accuracyM?.roundToInt()?.let { "${it}m" } ?: "none"
         val sats = if (sample.hasSatelliteCount) sample.satelliteCount.toString() else "na"
@@ -175,7 +178,91 @@ object DiagReportBuilder {
             "intervalLimit=${road.intervalSpeedLimit} lights=$tl conf=$conf"
     }
 
+    private val latLngKvPattern = Regex("\\b(lat|lng|latitude|longitude)=-?\\d+(?:\\.\\d+)?")
+    private val targetLatLngObjectPattern = Regex(
+        "target=latitude:\\s*-?\\d+(?:\\.\\d+)?,\\s*longitude:\\s*-?\\d+(?:\\.\\d+)?",
+        RegexOption.IGNORE_CASE,
+    )
+    private val targetPairPattern = Regex("target=-?\\d+(?:\\.\\d+)?,-?\\d+(?:\\.\\d+)?")
+    private val jsonCoordNumberPattern = Regex(
+        "(\"(?:lat|lng|latitude|longitude)\"\\s*:\\s*)-?\\d+(?:\\.\\d+)?",
+        RegexOption.IGNORE_CASE,
+    )
+    private val jsonCoordStringPattern = Regex(
+        "(\"(?:origin|point_list|position)\"\\s*:\\s*\")[^\"]*(\")",
+        RegexOption.IGNORE_CASE,
+    )
+    private val cameraTraceKindPattern = Regex("\"kind\"\\s*:\\s*\"([^\"]+)\"")
+    private val cameraTraceStatusPattern = Regex("\"status\"\\s*:\\s*(-?\\d+)")
+    private val cameraTraceCountPattern = Regex("\"camera_count\"\\s*:\\s*(\\d+)")
+
+    /** Scrubs exact coordinate tokens from trace and live buffer text when exporting privately. */
+    fun redactLocationText(text: String): String {
+        if (text.isBlank()) return text
+        var safe = targetLatLngObjectPattern.replace(text, "target=***")
+        safe = targetPairPattern.replace(safe, "target=***")
+        safe = latLngKvPattern.replace(safe, "$1=***")
+        safe = jsonCoordNumberPattern.replace(safe, "$1\"***\"")
+        safe = jsonCoordStringPattern.replace(safe, "$1***$2")
+        return safe
+    }
+
+    /**
+     * Produces a coordinate-free summary of `camera-trace.jsonl` so normal shared reports keep
+     * HTTP/camera diagnostics without leaking full driving trajectories or raw `point_list`.
+     */
+    fun summarizeCameraTrace(cameraTraceTailText: String): String {
+        if (cameraTraceTailText.isBlank()) return "(empty)"
+        var totalLines = 0
+        var metaCount = 0
+        var gpsCount = 0
+        var httpCount = 0
+        var otherCount = 0
+        var totalCameras = 0
+        val statusCounts = linkedMapOf<Int, Int>()
+        cameraTraceTailText.lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty()) return@forEach
+            totalLines++
+            when (cameraTraceKindPattern.find(line)?.groupValues?.getOrNull(1)) {
+                "meta" -> metaCount++
+                "gps" -> gpsCount++
+                "camera_list" -> {
+                    httpCount++
+                    cameraTraceStatusPattern.find(line)?.groupValues?.getOrNull(1)?.toIntOrNull()?.let { st ->
+                        statusCounts[st] = (statusCounts[st] ?: 0) + 1
+                    }
+                    cameraTraceCountPattern.findAll(line).forEach { m ->
+                        totalCameras += m.groupValues[1].toIntOrNull() ?: 0
+                    }
+                }
+                else -> otherCount++
+            }
+        }
+        val statusText = if (statusCounts.isEmpty()) {
+            "none"
+        } else {
+            statusCounts.entries.joinToString(",") { "${it.key}:${it.value}" }
+        }
+        return buildString {
+            appendLine("(trajectory redacted by default; enable \"包含精确轨迹\" to export raw camera-trace.jsonl)")
+            append(
+                "summary lines=$totalLines meta=$metaCount gps=$gpsCount http=$httpCount other=$otherCount " +
+                    "httpStatuses=$statusText cameras=$totalCameras",
+            )
+        }
+    }
+
     fun buildReport(input: DiagReportInput): String {
+        val redactLoc = !input.includeExactLocation
+        val traceSection = input.traceLogText.ifBlank { "(empty)" }.let {
+            if (redactLoc) redactLocationText(it) else it
+        }
+        val cameraSection = if (redactLoc) {
+            summarizeCameraTrace(input.cameraTraceTailText)
+        } else {
+            input.cameraTraceTailText.ifBlank { "(empty)" }
+        }
         val raw = buildString {
             appendLine("===== Velora Diagnostic Report =====")
             appendLine("time=${input.generatedAtText}")
@@ -183,6 +270,7 @@ object DiagReportBuilder {
             appendLine("device=${input.device} android=${input.androidRelease} sdk=${input.sdkInt}")
             appendLine("perm fineLocation=${input.fineLocationGranted} coarseLocation=${input.coarseLocationGranted}")
             appendLine("crashHandler armed=${input.crashHandlerArmed}")
+            appendLine("locationPrivacy=${if (redactLoc) "redacted" else "exact"}")
             appendLine()
 
             appendLine("===== Runtime Snapshot =====")
@@ -197,7 +285,7 @@ object DiagReportBuilder {
             appendLine(formatLiveKeyLine("NOW", input.keyPresence))
             appendLine(formatLiveSettingsLine("NOW", input.settings))
             appendLine(formatLiveNavLine("NOW", input.navRuntime))
-            appendLine(formatLiveLocationLine("NOW", input.locationStatus, input.latestGps))
+            appendLine(formatLiveLocationLine("NOW", input.locationStatus, input.latestGps, redactLocation = redactLoc))
             appendLine(formatLiveRoadLine("NOW", input.latestRoad))
             appendLine()
 
@@ -210,16 +298,18 @@ object DiagReportBuilder {
             appendLine()
 
             appendLine("===== Trace Log (nav-trace.log, tail) =====")
-            appendLine(input.traceLogText.ifBlank { "(empty)" })
+            appendLine(traceSection)
             appendLine()
 
             appendLine("===== Camera Trace (camera-trace.jsonl, tail) =====")
-            appendLine(input.cameraTraceTailText.ifBlank { "(empty)" })
+            appendLine(cameraSection)
             appendLine()
 
             if (input.liveLines.isNotEmpty()) {
                 appendLine("===== Live Diagnostic Buffer =====")
-                input.liveLines.forEach { appendLine(it) }
+                input.liveLines.forEach { line ->
+                    appendLine(if (redactLoc) redactLocationText(line) else line)
+                }
             }
         }
         return SecretRedaction.redactWithKnownSecrets(raw, input.knownSecrets)

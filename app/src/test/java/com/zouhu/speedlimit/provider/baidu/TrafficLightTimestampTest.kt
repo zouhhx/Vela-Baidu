@@ -1,6 +1,11 @@
 package com.zouhu.speedlimit.provider.baidu
 
+import com.zouhu.speedlimit.domain.engine.TrafficLightResolver
+import com.zouhu.speedlimit.domain.model.TrafficLightInfo
+import com.zouhu.speedlimit.domain.model.TrafficLightPhase
+import com.zouhu.speedlimit.domain.model.TrafficLightState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class TrafficLightTimestampTest {
@@ -32,10 +37,19 @@ class TrafficLightTimestampTest {
     }
 
     @Test
-    fun `missing stamp falls back to local now`() {
-        assertEquals(
-            123L,
-            localTrafficLightTimestampMs(rawStamp = 0L, clockSkewMs = -5_000L, localNowMs = 123L),
+    fun `missing stamp returns zero and is hidden by resolver instead of faking local now`() {
+        val stamp = localTrafficLightTimestampMs(rawStamp = 0L, clockSkewMs = -5_000L, localNowMs = 123L)
+        assertEquals(0L, stamp)
+        assertEquals(0L, localTrafficLightTimestampMs(rawStamp = -10L, clockSkewMs = 0L, localNowMs = 123L))
+
+        val resolved = TrafficLightResolver.resolve(
+            info = TrafficLightInfo(
+                distanceM = 90.0,
+                timestampMs = stamp,
+                phases = listOf(TrafficLightPhase(TrafficLightState.RED, 20, 20)),
+            ),
+            nowMs = 123L,
         )
+        assertNull(resolved)
     }
 }

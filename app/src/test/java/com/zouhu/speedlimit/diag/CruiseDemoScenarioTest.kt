@@ -94,6 +94,7 @@ class CruiseDemoScenarioTest {
 
         val insideNormal = frameOf("interval_inside_normal")
         assertEquals(IntervalPhase.INSIDE, insideNormal.uiState.interval.phase)
+        assertEquals("区间测速", insideNormal.uiState.cameraLabel)
         assertTrue(insideNormal.uiState.intervalAvgVisible)
         assertEquals(OverSpeedState.NORMAL, insideNormal.uiState.intervalAvg)
         assertFalse(insideNormal.severeAlertActive)
@@ -125,6 +126,7 @@ class CruiseDemoScenarioTest {
         assertEquals(5, maxDensity.uiState.lanes.size)
         assertTrue(maxDensity.uiState.cameraAhead)
         assertEquals(CameraType.INTERVAL, maxDensity.uiState.cameraType)
+        assertEquals("区间测速结束", maxDensity.uiState.cameraLabel)
         assertEquals(3, maxDensity.uiState.trafficLight?.directions?.size)
 
         // 10. Exit stage restores clean cruising state with 120 km/h highway limit

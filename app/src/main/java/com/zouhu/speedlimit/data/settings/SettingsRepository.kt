@@ -88,6 +88,25 @@ class SettingsRepository(context: Context) {
     }
     private val secrets = SecretStore.get(context)
 
+    init {
+        registerActiveSecrets(secrets.current())
+    }
+
+    private fun registerActiveSecrets(secret: SecretConfig) {
+        SecretRedaction.registerKnownSecrets(
+            listOf(
+                secret.serverAk,
+                secret.serverSk,
+                secret.mimoKey,
+                secret.mapAk,
+                com.zouhu.speedlimit.BuildConfig.BAIDU_MAP_AK,
+                com.zouhu.speedlimit.BuildConfig.HORIZON_AK,
+                com.zouhu.speedlimit.BuildConfig.HORIZON_SK,
+                com.zouhu.speedlimit.BuildConfig.MIMO_API_KEY,
+            ),
+        )
+    }
+
     private object Keys {
         val THRESHOLD = intPreferencesKey("threshold")
         val KEEP_ON = booleanPreferencesKey("keep_on")
@@ -135,7 +154,12 @@ class SettingsRepository(context: Context) {
             navCameraHeight = NavCameraConfig.normalize(p[Keys.NAV_CAMERA_HEIGHT]),
             appearanceMode = ThemePolicy.normalize(p[Keys.APPEARANCE] ?: p[Keys.DAY_NIGHT]),
         )
-    }.onEach { latest = it }
+    }.onEach {
+        latest = it
+        SecretRedaction.registerKnownSecrets(
+            listOf(it.directAk, it.serverSk, it.mimoKey, it.mapAk),
+        )
+    }
 
     suspend fun setThreshold(v: Int) { ds.edit { it[Keys.THRESHOLD] = v } }
     suspend fun setKeepScreenOn(v: Boolean) { ds.edit { it[Keys.KEEP_ON] = v } }

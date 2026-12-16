@@ -242,7 +242,7 @@ data class AccelUiState(
     val bestText: String = "—",
     val bestDateMs: Long? = null,
     val voiceEnabled: Boolean = true,
-    val assistEnabled: Boolean = true,
+    val assistEnabled: Boolean = AccelAssistPolicy.DEFAULT_ASSIST_ENABLED,
     val assistAvailable: Boolean = true,
     val assistToggleEnabled: Boolean = true,
     val action: AccelAction = AccelAction.NONE,
@@ -270,7 +270,7 @@ class AccelViewModel(app: Application) : AndroidViewModel(app) {
     private val filter = AccelSpeedFilter()
     private val recent = ArrayDeque<GnssFix>()
     private val prefs = app.getSharedPreferences("velora_accel_prefs", Context.MODE_PRIVATE)
-    private var assistEnabled = prefs.getBoolean(KEY_ASSIST, true)
+    private var assistEnabled = prefs.getBoolean(KEY_ASSIST, AccelAssistPolicy.DEFAULT_ASSIST_ENABLED)
     private var voiceEnabled = prefs.getBoolean(KEY_VOICE, true)
     private val assistSensor = AccelAssistSensor(app) { linear, gyro, eventNs ->
         session?.onAccel(linear, gyro, eventNs)
@@ -606,7 +606,7 @@ class AccelViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun onLocation(sample: GpsSample) {
         if (debugSimActive) return
-        if (!isUsableAccelSample(sample)) return
+        if (!isUsableAccelSample(sample, SystemClock.elapsedRealtimeNanos(), System.currentTimeMillis())) return
         if (lastFixNanos > 0L && sample.elapsedRealtimeNanos <= lastFixNanos) return
 
         val fix = GnssFix(
@@ -793,19 +793,19 @@ class AccelViewModel(app: Application) : AndroidViewModel(app) {
 /**
  * Pure GNSS speed gate for zero-to-100 timing aligned with [LocationQuality.canShowSpeed].
  *
- * Accepts native GPS (when satellite count is absent or >= 4) and FUSED fixes that carry either
- * borrowed GNSS speed (`speedFromGnss`) OR a real platform GNSS satellite count (>= 4), while
- * still rejecting indoor/unbacked FUSED fixes and mocked locations.
+ * Enforces the exact same satellite, horizontal/speed accuracy, mock, and freshness gates as
+ * the live speedometer, plus `hasFix` and a valid monotonic `elapsedRealtimeNanos` clock for
+ * pure-GNSS timing (`DECISIONS_AND_BOUNDARIES.md §2.17`).
  */
-internal fun isUsableAccelSample(sample: GpsSample): Boolean {
-    if (!sample.hasFix || !sample.hasSpeed || sample.elapsedRealtimeNanos <= 0L) return false
-    if (sample.isMock) return false
-    if (sample.hasSatelliteCount && sample.satelliteCount < LocationQuality.MIN_SPEED_SATELLITES) {
-        return false
-    }
-    return when (sample.source) {
-        LocationSource.GPS -> true
-        LocationSource.FUSED -> sample.speedFromGnss || sample.hasSatelliteCount
-        else -> false
-    }
+internal fun isUsableAccelSample(
+    sample: GpsSample,
+    nowElapsedNanos: Long = sample.elapsedRealtimeNanos,
+    nowWallMs: Long = sample.timestampMs,
+): Boolean {
+    if (!sample.hasFix || sample.elapsedRealtimeNanos <= 0L) return false
+    return LocationQuality.canShowSpeed(
+        sample = sample,
+        nowElapsedNanos = nowElapsedNanos,
+        nowWallMs = nowWallMs,
+    )
 }

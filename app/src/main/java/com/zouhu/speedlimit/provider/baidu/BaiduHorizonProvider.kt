@@ -643,6 +643,7 @@ class BaiduHorizonProvider(
     }
 
     private fun trafficLightInfo(position: HorizonPosition): TrafficLightInfo? {
+        val nowMs = clock()
         val candidates = trafficLights.mapNotNull { light ->
             val distance = when {
                 light.pathId == position.pathId -> light.offset - position.offset
@@ -658,8 +659,16 @@ class BaiduHorizonProvider(
             if (!distance.isFinite() || distance < -5.0 || distance > LIGHT_ALERT_RANGE_M) {
                 return@mapNotNull null
             }
+            val timestampMs = localTrafficLightTimestampMs(
+                rawStamp = light.timestamp,
+                clockSkewMs = lightClockSkewMs,
+                localNowMs = nowMs,
+            )
+            // DECISIONS §2.4 / VA-L02: never fabricate a local timestamp for stampless WS lights,
+            // and never let an unusable WS light mask a valid HTTP dynamic lamp fallback.
+            if (timestampMs <= 0L) return@mapNotNull null
             val phases = horizonTrafficLightPhases(light.status) ?: return@mapNotNull null
-            TrafficLightCandidate(distance.coerceAtLeast(0.0), light, phases)
+            TrafficLightCandidate(distance.coerceAtLeast(0.0), light, phases, timestampMs)
         }
         val nearest = candidates.minByOrNull { it.distanceM } ?: return null
         // One intersection can expose straight/left/right lamps at the same offset.
@@ -672,14 +681,9 @@ class BaiduHorizonProvider(
                     .thenBy { it.distanceM },
             )
             .first()
-        val timestampMs = localTrafficLightTimestampMs(
-            rawStamp = chosen.light.timestamp,
-            clockSkewMs = lightClockSkewMs,
-            localNowMs = clock(),
-        )
         return TrafficLightInfo(
             distanceM = chosen.distanceM,
-            timestampMs = timestampMs,
+            timestampMs = chosen.timestampMs,
             phases = chosen.phases,
             directions = listOf(
                 DirectionalTrafficLight(
@@ -776,6 +780,7 @@ private data class TrafficLightCandidate(
     val distanceM: Double,
     val light: HorizonTrafficLight,
     val phases: List<TrafficLightPhase>,
+    val timestampMs: Long,
 )
 
 private val HorizonTrafficLight.isStraightLight: Boolean
@@ -819,13 +824,16 @@ internal fun horizonTrafficLightPhases(statuses: List<HorizonTrafficLightStatus>
 /**
  * Converts Baidu's server timestamp (seconds or milliseconds) into the phone's
  * clock domain. [clockSkewMs] is serverTime - localTime measured on receipt.
+ *
+ * Returns `0L` when [rawStamp] is missing or non-positive (`DECISIONS_AND_BOUNDARIES.md §2.4` /
+ * VA-L02): countdowns must never be anchored to the phone's local `now`.
  */
 internal fun localTrafficLightTimestampMs(
     rawStamp: Long,
     clockSkewMs: Long,
-    localNowMs: Long,
+    @Suppress("UNUSED_PARAMETER") localNowMs: Long,
 ): Long {
-    if (rawStamp <= 0L) return localNowMs
+    if (rawStamp <= 0L) return 0L
     val rawMs = if (rawStamp < 100_000_000_000L) rawStamp * 1000L else rawStamp
-    return if (clockSkewMs != 0L) rawMs - clockSkewMs else rawMs
+    return (if (clockSkewMs != 0L) rawMs - clockSkewMs else rawMs).coerceAtLeast(0L)
 }

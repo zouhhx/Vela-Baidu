@@ -12,6 +12,8 @@ import com.zouhu.speedlimit.domain.model.IntervalSnapshot
 import com.zouhu.speedlimit.domain.model.OverSpeedState
 import com.zouhu.speedlimit.domain.model.RoadData
 import com.zouhu.speedlimit.provider.baidu.RoadDataMerger
+import com.zouhu.speedlimit.ui.screen.LocationPermissionState
+import com.zouhu.speedlimit.ui.screen.resolveLocationPermissionState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -235,5 +237,82 @@ class CruiseAlertLogicTest {
         assertEquals(80, state.cameraLimit)
         assertEquals(OverSpeedState.SEVERE, state.overSpeed)
         assertTrue(isCruiseSevereAlertActive(state))
+    }
+
+    @Test
+    fun `home interval inside label switches to ending only within 500m`() {
+        val midSection = buildState(
+            road = RoadData(
+                interval = IntervalSnapshot(
+                    phase = IntervalPhase.INSIDE,
+                    lengthM = 3_000.0,
+                    traveledM = 1_500.0,
+                    elapsedS = 60.0,
+                    validSpeedS = 60.0,
+                    avgKmh = 75.0,
+                ),
+                intervalSpeedLimit = 80,
+                isValid = true,
+            ),
+            speedKmh = 75.0,
+        )
+        assertEquals("区间测速", midSection.cameraLabel)
+        assertEquals("1.5km", midSection.cameraDistText)
+
+        val endingSection = buildState(
+            road = RoadData(
+                interval = IntervalSnapshot(
+                    phase = IntervalPhase.INSIDE,
+                    lengthM = 3_000.0,
+                    traveledM = 2_500.0,
+                    elapsedS = 100.0,
+                    validSpeedS = 100.0,
+                    avgKmh = 75.0,
+                ),
+                intervalSpeedLimit = 80,
+                isValid = true,
+            ),
+            speedKmh = 75.0,
+        )
+        assertEquals("区间测速结束", endingSection.cameraLabel)
+        assertEquals("500m", endingSection.cameraDistText)
+
+        val unknownLength = buildState(
+            road = RoadData(
+                interval = IntervalSnapshot(
+                    phase = IntervalPhase.INSIDE,
+                    lengthM = 0.0,
+                    traveledM = 0.0,
+                    elapsedS = 20.0,
+                    validSpeedS = 20.0,
+                    avgKmh = 75.0,
+                ),
+                intervalSpeedLimit = 80,
+                isValid = true,
+            ),
+            speedKmh = 75.0,
+        )
+        assertEquals("区间测速", unknownLength.cameraLabel)
+        assertEquals("", unknownLength.cameraDistText)
+    }
+
+    @Test
+    fun `resolveLocationPermissionState distinguishes denied coarse-only and fine`() {
+        assertEquals(
+            LocationPermissionState.DENIED,
+            resolveLocationPermissionState(fineGranted = false, coarseGranted = false),
+        )
+        assertEquals(
+            LocationPermissionState.COARSE_ONLY,
+            resolveLocationPermissionState(fineGranted = false, coarseGranted = true),
+        )
+        assertEquals(
+            LocationPermissionState.FINE,
+            resolveLocationPermissionState(fineGranted = true, coarseGranted = false),
+        )
+        assertEquals(
+            LocationPermissionState.FINE,
+            resolveLocationPermissionState(fineGranted = true, coarseGranted = true),
+        )
     }
 }

@@ -124,8 +124,27 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+enum class LocationPermissionState {
+    DENIED,
+    COARSE_ONLY,
+    FINE,
+}
+
+internal fun resolveLocationPermissionState(
+    fineGranted: Boolean,
+    coarseGranted: Boolean,
+): LocationPermissionState = when {
+    fineGranted -> LocationPermissionState.FINE
+    coarseGranted -> LocationPermissionState.COARSE_ONLY
+    else -> LocationPermissionState.DENIED
+}
+
 @Composable
-fun CruiseScreen(viewModel: CruiseViewModel, locationGranted: Boolean = true) {
+fun CruiseScreen(
+    viewModel: CruiseViewModel,
+    locationPermission: LocationPermissionState = LocationPermissionState.FINE,
+    onRequestPreciseLocation: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     var mapExpanded by rememberSaveable { mutableStateOf(false) }
     var mapSettled by remember { mutableStateOf(false) }
@@ -444,10 +463,13 @@ fun CruiseScreen(viewModel: CruiseViewModel, locationGranted: Boolean = true) {
             }
         }
 
-        // Overlay only: with permission granted this never renders, so the verified
-        // cruise/map layout is untouched. Denial previously left a silently blank screen.
+        // Overlay only: with fine permission granted this never renders, so the verified
+        // cruise/map layout is untouched. Denial or Android 12+ coarse-only previously left
+        // a silently blank dashboard with no guidance.
         LocationPermissionCard(
-            visible = !locationGranted && !mapExpanded,
+            permission = locationPermission,
+            visible = locationPermission != LocationPermissionState.FINE && !mapExpanded,
+            onRequestPreciseLocation = onRequestPreciseLocation,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .navigationBarsPadding()
@@ -457,13 +479,32 @@ fun CruiseScreen(viewModel: CruiseViewModel, locationGranted: Boolean = true) {
 }
 
 /**
- * Restrained guidance shown only while location permission is denied, with a direct route
- * to the system settings page. Previously a denial produced no feedback at all.
+ * Restrained guidance shown only while fine location permission is missing (either denied
+ * or Android 12+ coarse-only), with a direct upgrade path or jump to system settings.
  */
 @Composable
-private fun LocationPermissionCard(visible: Boolean, modifier: Modifier = Modifier) {
+private fun LocationPermissionCard(
+    permission: LocationPermissionState,
+    visible: Boolean,
+    onRequestPreciseLocation: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val colors = LocalSlmColors.current
     val context = LocalContext.current
+    var lastBlocked by remember { mutableStateOf(LocationPermissionState.DENIED) }
+    if (permission != LocationPermissionState.FINE) {
+        lastBlocked = permission
+    }
+    val coarseOnly = lastBlocked == LocationPermissionState.COARSE_ONLY
+    val title = if (coarseOnly) "需要精确位置" else "需要位置权限"
+    val subtitle = if (coarseOnly) {
+        "当前仅授予大致位置，无法显示车速与限速"
+    } else {
+        "授权后才能显示车速、限速与电子眼"
+    }
+    val actionLabel = if (coarseOnly) "去开启" else "去设置"
+    val clickDesc = if (coarseOnly) "开启精确位置权限" else "打开系统设置"
+
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
@@ -479,14 +520,14 @@ private fun LocationPermissionCard(visible: Boolean, modifier: Modifier = Modifi
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    text = "需要位置权限",
+                    text = title,
                     color = colors.text,
                     style = SlmTypography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = "授权后才能显示车速、限速与电子眼",
+                    text = subtitle,
                     color = colors.muted,
                     style = SlmTypography.labelSmall,
                     maxLines = 2,
@@ -500,15 +541,19 @@ private fun LocationPermissionCard(visible: Boolean, modifier: Modifier = Modifi
                     .background(colors.accentDim)
                     .slmPressable(
                         pressedScale = 0.94f,
-                        onClickLabel = "打开系统设置",
+                        onClickLabel = clickDesc,
                         onClick = {
-                            runCatching {
-                                context.startActivity(
-                                    Intent(
-                                        android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                        Uri.fromParts("package", context.packageName, null),
-                                    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                                )
+                            if (coarseOnly && onRequestPreciseLocation != null) {
+                                onRequestPreciseLocation()
+                            } else {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null),
+                                        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                                    )
+                                }
                             }
                         },
                     )
@@ -516,7 +561,7 @@ private fun LocationPermissionCard(visible: Boolean, modifier: Modifier = Modifi
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "去设置",
+                    text = actionLabel,
                     color = colors.accent,
                     style = SlmTypography.labelLarge,
                     maxLines = 1,

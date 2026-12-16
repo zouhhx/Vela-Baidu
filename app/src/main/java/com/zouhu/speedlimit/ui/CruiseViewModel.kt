@@ -230,8 +230,8 @@ internal fun buildCruiseUiState(
         inside && roadUsable -> {
             displayCameraType = CameraType.INTERVAL
             cameraLimit = intervalLimit
-            label = "区间测速结束"
-            distText = DistanceFormat.format(road.interval.remainingM)
+            label = IntervalEngine.insideBannerLabel(road.interval)
+            distText = IntervalEngine.insideDistanceText(road.interval)
         }
         !cameraAhead -> {
             displayCameraType = CameraType.OTHER

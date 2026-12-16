@@ -88,10 +88,16 @@ class SecretStore private constructor(context: Context) {
     @Volatile
     private var lastStorageError: String? = null
 
-    private val _state = MutableStateFlow(read())
+    private val _state = MutableStateFlow(read().also(::publishKnownSecrets))
     val state: StateFlow<SecretConfig> = _state.asStateFlow()
 
     fun current(): SecretConfig = _state.value
+
+    private fun publishKnownSecrets(config: SecretConfig) {
+        SecretRedaction.registerKnownSecrets(
+            listOf(config.serverAk, config.serverSk, config.mimoKey, config.mapAk),
+        )
+    }
 
     fun update(transform: (SecretConfig) -> SecretConfig) {
         synchronized(ioLock) {
@@ -103,6 +109,7 @@ class SecretStore private constructor(context: Context) {
                 // Disk store is still transiently unavailable; keep the in-memory update
                 // for this session without overwriting or wiping the encrypted file.
                 _state.value = next
+                publishKnownSecrets(next)
                 return
             }
             val saved = runCatching { writeLocked(next) }
@@ -128,6 +135,7 @@ class SecretStore private constructor(context: Context) {
                 }
             }
             _state.value = next
+            publishKnownSecrets(next)
         }
     }
 

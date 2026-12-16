@@ -93,13 +93,11 @@ class AccelActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        // Zero-to-100 timing requires GNSS speed; coarse-only (NETWORK) fixes are never usable.
         val hasFine = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) ==
             PackageManager.PERMISSION_GRANTED
-        val hasCoarse = ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        val granted = hasFine || hasCoarse
-        locationGranted.value = granted
-        if (granted) {
+        locationGranted.value = hasFine
+        if (hasFine) {
             AppGraph.locationRepository(this).apply {
                 acquire(com.zouhu.speedlimit.data.location.LocationRepository.OWNER_ACCEL)
                 refreshPermissions()

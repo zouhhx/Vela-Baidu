@@ -17,6 +17,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 object RoadDataMerger {
+    /** Alert range aligned with home cruise and navigation HUD enforcement cutoffs. */
+    const val CAMERA_ALERT_RANGE_M = 800.0
+
     fun merge(horizon: RoadData, http: RoadData): RoadData {
         val horizonUsable = horizon.isValid
         val httpUsable = http.isValid
@@ -25,9 +28,14 @@ object RoadDataMerger {
         // newer timestamp to a freshly valid one from the other source.
         val horizonLimit = horizon.takeIf { horizonUsable }?.speedLimit
         val httpLimit = http.takeIf { httpUsable }?.speedLimit
-        val hasHorizonSpeedCameras = horizonUsable &&
-            horizon.cameras.any { it.type.isSpeedEnforcement }
+        val hasHorizonNearSpeedCamera = horizonUsable &&
+            hasSpeedCameraWithin(horizon, CAMERA_ALERT_RANGE_M)
+        val hasHttpNearSpeedCamera = httpUsable &&
+            hasSpeedCameraWithin(http, CAMERA_ALERT_RANGE_M)
+        val hasHorizonSpeedCameras = horizonUsable && hasAnySpeedCamera(horizon)
         val cameraSource = when {
+            hasHorizonNearSpeedCamera -> horizon
+            hasHttpNearSpeedCamera -> http
             hasHorizonSpeedCameras -> horizon
             httpUsable -> http
             else -> null
@@ -81,6 +89,21 @@ object RoadDataMerger {
             isValid = horizonUsable || httpUsable,
         )
     }
+
+    private fun hasAnySpeedCamera(data: RoadData): Boolean =
+        data.cameras.any { it.type.isSpeedEnforcement } ||
+            (data.cameras.isEmpty() && data.cameraAhead && data.cameraType.isSpeedEnforcement)
+
+    private fun hasSpeedCameraWithin(data: RoadData, maxDistanceM: Double): Boolean =
+        data.cameras.any {
+            it.type.isSpeedEnforcement && it.distanceM.isFinite() && it.distanceM in 0.0..maxDistanceM
+        } || (
+            data.cameras.isEmpty() &&
+                data.cameraAhead &&
+                data.cameraType.isSpeedEnforcement &&
+                data.distanceToCameraM.isFinite() &&
+                data.distanceToCameraM in 0.0..maxDistanceM
+            )
 
     fun connectionStatus(a: ConnectionStatus, b: ConnectionStatus): ConnectionStatus = when {
         a == ConnectionStatus.ONLINE || b == ConnectionStatus.ONLINE -> ConnectionStatus.ONLINE

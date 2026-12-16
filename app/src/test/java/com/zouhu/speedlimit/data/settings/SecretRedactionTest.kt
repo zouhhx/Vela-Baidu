@@ -64,4 +64,17 @@ class SecretRedactionTest {
         assertFalse(safe.contains("s1"))
         assertFalse(safe.contains(customAk))
     }
+
+    @Test
+    fun `registered runtime secrets are scrubbed automatically by redact for persisted logs`() {
+        val arbitraryAk = "RuntimePersistedSecret98765"
+        try {
+            SecretRedaction.registerKnownSecrets(listOf(arbitraryAk))
+            val persisted = SecretRedaction.redact("upstream echoed $arbitraryAk without key label")
+            assertFalse(persisted.contains(arbitraryAk))
+            assertTrue(persisted.contains("***"))
+        } finally {
+            SecretRedaction.clearKnownSecretsForTest()
+        }
+    }
 }

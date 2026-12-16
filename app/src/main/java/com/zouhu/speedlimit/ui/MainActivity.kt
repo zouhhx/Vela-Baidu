@@ -4,8 +4,10 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.drawable.ColorDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -24,6 +26,8 @@ import com.zouhu.speedlimit.data.nav.NavTrace
 import com.zouhu.speedlimit.di.AppGraph
 import com.zouhu.speedlimit.service.CruiseService
 import com.zouhu.speedlimit.ui.screen.CruiseScreen
+import com.zouhu.speedlimit.ui.screen.LocationPermissionState
+import com.zouhu.speedlimit.ui.screen.resolveLocationPermissionState
 import com.zouhu.speedlimit.ui.theme.SpeedLimitMeterTheme
 import com.zouhu.speedlimit.ui.theme.ThemePolicy
 import kotlinx.coroutines.CoroutineScope
@@ -39,18 +43,20 @@ class MainActivity : AppCompatActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var pendingStart = false
     private var serviceStarted = false
+    private var requestedPreciseUpgrade = false
 
     /**
-     * Read-only mirror of the location permission for the UI. It is written from the
-     * existing permission paths only; the service-start state machine
+     * Read-only mirror of the location permission state for the UI (distinguishing denied vs
+     * Android 12+ coarse-only vs fine). The service-start state machine
      * (`pendingStart` / `serviceStarted` / `startCruiseService`) is deliberately untouched.
      */
-    private val locationGranted = MutableStateFlow(false)
+    private val locationPermission = MutableStateFlow(LocationPermissionState.DENIED)
 
     private val permLauncher = registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { res ->
-        val granted = res[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
-            res[Manifest.permission.ACCESS_COARSE_LOCATION] == true
-        locationGranted.value = granted
+        val fine = res[Manifest.permission.ACCESS_FINE_LOCATION] == true || hasFineLocationPermission()
+        val coarse = res[Manifest.permission.ACCESS_COARSE_LOCATION] == true || hasCoarseLocationPermission()
+        val granted = fine || coarse
+        locationPermission.value = resolveLocationPermissionState(fineGranted = fine, coarseGranted = coarse)
         if (granted) {
             // A coarse→fine upgrade must add the GPS/fused listeners to the running
             // location flow; starting the service alone did not re-register them (F07).
@@ -72,11 +78,12 @@ class MainActivity : AppCompatActivity() {
         // the default handler at init (that handler exits the process silently).
         NavTrace.init(this)
 
-        if (hasLocationPermission()) {
+        val initialFine = hasFineLocationPermission()
+        val initialCoarse = hasCoarseLocationPermission()
+        locationPermission.value = resolveLocationPermissionState(initialFine, initialCoarse)
+        if (initialFine || initialCoarse) {
             pendingStart = true
-            locationGranted.value = true
         } else {
-            locationGranted.value = false
             val perms = mutableListOf(
                 Manifest.permission.ACCESS_FINE_LOCATION,
                 Manifest.permission.ACCESS_COARSE_LOCATION,
@@ -113,8 +120,12 @@ class MainActivity : AppCompatActivity() {
             }
             SpeedLimitMeterTheme(darkTheme = appDark) {
                 val viewModel: CruiseViewModel = viewModel()
-                val granted by locationGranted.collectAsStateWithLifecycle()
-                CruiseScreen(viewModel, locationGranted = granted)
+                val permState by locationPermission.collectAsStateWithLifecycle()
+                CruiseScreen(
+                    viewModel = viewModel,
+                    locationPermission = permState,
+                    onRequestPreciseLocation = ::requestPreciseLocationUpgrade,
+                )
             }
         }
 
@@ -137,14 +148,49 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun hasLocationPermission(): Boolean =
-        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
-            ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+    private fun hasFineLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun hasCoarseLocationPermission(): Boolean =
+        ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+    private fun openAppSettings() {
+        runCatching {
+            startActivity(
+                Intent(
+                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", packageName, null),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
+    }
+
+    private fun requestPreciseLocationUpgrade() {
+        if (hasFineLocationPermission()) return
+        // On Android 12+, if the user chose "Approximate", requesting FINE+COARSE once surfaces
+        // the system one-tap "Change to precise location" sheet; otherwise jump directly to Settings.
+        if (Build.VERSION.SDK_INT >= 31 &&
+            !requestedPreciseUpgrade &&
+            shouldShowRequestPermissionRationale(Manifest.permission.ACCESS_FINE_LOCATION)
+        ) {
+            requestedPreciseUpgrade = true
+            permLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                ),
+            )
+        } else {
+            openAppSettings()
+        }
+    }
 
     override fun onResume() {
         super.onResume()
-        val granted = hasLocationPermission()
-        locationGranted.value = granted
+        val fine = hasFineLocationPermission()
+        val coarse = hasCoarseLocationPermission()
+        val granted = fine || coarse
+        locationPermission.value = resolveLocationPermissionState(fineGranted = fine, coarseGranted = coarse)
         if (granted) {
             // Idempotent: adds GPS/fused listeners if the user upgraded Coarse -> Fine in
             // system Settings while away from the Activity (F07).

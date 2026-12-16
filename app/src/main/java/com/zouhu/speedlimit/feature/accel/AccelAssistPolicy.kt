@@ -6,6 +6,9 @@ package com.zouhu.speedlimit.feature.accel
  * running; there is no cruise-time sensor registration.
  */
 object AccelAssistPolicy {
+    /** Product default (PRODUCT_REQUIREMENTS.md & Web parity): optional assist starts off. */
+    const val DEFAULT_ASSIST_ENABLED = false
+
     fun shouldRegister(
         assistEnabled: Boolean,
         foreground: Boolean,

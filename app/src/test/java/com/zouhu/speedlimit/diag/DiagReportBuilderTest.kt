@@ -161,14 +161,21 @@ class DiagReportBuilderTest {
                 ),
                 processExitsText = "time=12-13 20:00:00 reason=EXIT_SELF status=10",
                 crashLogText = "echoed secret $rawServerAk and password=$rawPassword",
-                traceLogText = "12-13 20:05:00.000 [HTTP] url=https://x?ak=$rawMapAk Bearer $rawMimoKey",
-                cameraTraceTailText = "{\"kind\":\"camera_list\",\"resp\":{\"status\":0}}",
-                liveLines = listOf("20:05:36.204 [ENGINE] passive observer attached"),
+                traceLogText = "12-13 20:05:00.000 [HTTP] url=https://x?ak=$rawMapAk Bearer $rawMimoKey\n" +
+                    "12-13 20:05:01.000 [MAP] reset after nav applied=true zoom=17.0 target=latitude: 32.12858, longitude: 118.92740",
+                cameraTraceTailText = "{\"v\":1,\"kind\":\"meta\",\"ts\":1000}\n" +
+                    "{\"v\":1,\"kind\":\"gps\",\"lat\":32.12858,\"lng\":118.9274}\n" +
+                    "{\"v\":1,\"kind\":\"camera_list\",\"req\":{\"origin\":\"118.9274,32.12858\",\"point_list\":\"118.9274,32.12858;118.9280,32.1290\"},\"resp\":{\"status\":0,\"routes\":[{\"camera_count\":2}]}}",
+                liveLines = listOf(
+                    "20:05:36.204 [ENGINE] passive observer attached",
+                    "20:05:37.000 [LOC] tier=GOOD pos=true cruise=true speed=true src=GPS sats=11 acc=10m spd=59.4kmh lat=32.12858 lng=118.92740",
+                ),
                 knownSecrets = listOf(rawMapAk, rawServerAk, rawMimoKey),
             ),
         )
 
         assertTrue(report.contains("===== Velora Diagnostic Report ====="))
+        assertTrue(report.contains("locationPrivacy=redacted"))
         assertTrue(report.contains("===== Runtime Snapshot ====="))
         assertTrue(report.contains("===== Historical Process Exits ====="))
         assertTrue(report.contains("===== Crash Log (crash.log) ====="))
@@ -179,11 +186,56 @@ class DiagReportBuilderTest {
         assertTrue(report.contains("camLimit=60"))
         assertTrue(report.contains("horizon=EXPIRED"))
         assertTrue(report.contains("cruise=ACTIVE"))
+        assertTrue(report.contains("summary lines=3 meta=1 gps=1 http=1 other=0 httpStatuses=0:1 cameras=2"))
 
         assertFalse("map AK leaked", report.contains(rawMapAk))
         assertFalse("server AK leaked", report.contains(rawServerAk))
         assertFalse("MiMo key leaked", report.contains(rawMimoKey))
         assertFalse("password leaked", report.contains(rawPassword))
+        assertFalse("exact latitude leaked by default", report.contains("32.12858"))
+        assertFalse("exact longitude leaked by default", report.contains("118.9274"))
+        assertFalse("raw point_list leaked by default", report.contains("point_list"))
+    }
+
+    @Test
+    fun `diagnostic report preserves trajectory when opt-in enabled while still scrubbing secrets`() {
+        val rawServerAk = "CUSTOM_OPTIN_SRV_AK_55555"
+        val report = DiagReportBuilder.buildReport(
+            DiagReportInput(
+                generatedAtText = "2026-12-16 12:00:00 +0800",
+                packageName = "com.zouhu.speedlimit",
+                versionName = "3.1.2",
+                versionCode = 41,
+                buildType = "release",
+                device = "samsung SM-S9210",
+                androidRelease = "16",
+                sdkInt = 36,
+                fineLocationGranted = true,
+                coarseLocationGranted = true,
+                crashHandlerArmed = "init",
+                mapSdkReady = true,
+                cruiseServiceActive = true,
+                serviceStatus = ServiceStatus(),
+                navRuntime = NavRuntimeSnapshot(),
+                keyPresence = DiagKeyPresence(true, 10, true, 10, false, true, 10),
+                settings = AppSettings(),
+                locationStatus = LocationStatus(tier = LocationTier.GOOD, hasPosition = true),
+                latestGps = GpsSample(latitude = 32.12858, longitude = 118.9274, hasFix = true),
+                latestRoad = RoadData(),
+                processExitsText = "",
+                crashLogText = "secret=$rawServerAk",
+                traceLogText = "12-16 12:00:00.000 [MAP] reset target=latitude: 32.12858, longitude: 118.92740",
+                cameraTraceTailText = "{\"v\":1,\"kind\":\"gps\",\"lat\":32.12858,\"lng\":118.9274}",
+                liveLines = emptyList(),
+                knownSecrets = listOf(rawServerAk),
+                includeExactLocation = true,
+            ),
+        )
+
+        assertTrue(report.contains("locationPrivacy=exact"))
+        assertTrue(report.contains("lat=32.12858 lng=118.92740"))
+        assertTrue(report.contains("\"kind\":\"gps\""))
+        assertFalse("server AK leaked in opt-in report", report.contains(rawServerAk))
     }
 
     @Test

@@ -66,7 +66,7 @@ data class NavAlertState(
  */
 object NavAlertResolver {
     const val CAMERA_ALERT_RANGE_M = 800.0
-    const val INTERVAL_END_APPROACH_M = 500.0
+    const val INTERVAL_END_APPROACH_M = IntervalEngine.INTERVAL_END_APPROACH_M
 
     fun resolve(
         nav: NavUiState,
@@ -121,20 +121,12 @@ object NavAlertResolver {
 
         val banner = when {
             inside -> {
-                val hasLength = cruise.interval.lengthM > 1.0
-                val remainingM = cruise.interval.remainingM.coerceAtLeast(0.0)
-                val label = if (hasLength && remainingM <= INTERVAL_END_APPROACH_M) {
-                    "区间测速结束"
-                } else {
-                    "区间测速"
-                }
-                val distText = if (hasLength) DistanceFormat.format(remainingM) else ""
                 NavAlertBanner(
                     kind = NavAlertKind.INTERVAL_INSIDE,
                     cameraType = CameraType.INTERVAL,
-                    label = label,
+                    label = IntervalEngine.insideBannerLabel(cruise.interval),
                     limit = intervalLimit,
-                    distanceText = distText,
+                    distanceText = IntervalEngine.insideDistanceText(cruise.interval),
                 )
             }
             preferIntervalApproach -> NavAlertBanner(
