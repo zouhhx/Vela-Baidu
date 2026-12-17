@@ -54,9 +54,9 @@ fun navVoiceCue(nav: NavUiState): NavVoiceCue? {
     val (node, spokenM) = resolveVoiceDistance(turn.distanceM) ?: return null
     val road = turn.roadName.trim()
     val text = if (road.isNotEmpty()) {
-        "前方${spokenM}米${maneuverText(turn.maneuver)}进入$road"
+        "前方${spokenM}米，${maneuverText(turn.maneuver)}进入$road"
     } else {
-        "前方${spokenM}米${maneuverText(turn.maneuver)}"
+        "前方${spokenM}米，${maneuverText(turn.maneuver)}"
     }
     return NavVoiceCue(
         key = "turn|${turn.maneuver}|$road|$node",

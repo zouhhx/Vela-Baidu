@@ -46,6 +46,22 @@ internal object TtsCacheCleaner {
     }
 }
 
+private const val BASE_TTS_STYLE = "请用自然、清晰的导航播报语气。"
+private const val TURN_PRONUNCIATION_HINT = "注意转向词中的“转”字读第三声（zhuǎn）。"
+private val TURN_ZHUAN_WORDS = listOf("左转", "右转", "转弯", "转向")
+
+/**
+ * Build the MiMo TTS `user` style instruction. When the spoken text contains a steering word
+ * ("左转"/"右转"/"转弯"/"转向"), append an explicit third-tone hint so the generative model
+ * does not misread "转" as fourth-tone `zhuàn` after consecutive third tones.
+ */
+internal fun ttsStyleInstruction(text: String): String =
+    if (TURN_ZHUAN_WORDS.any { it in text }) {
+        BASE_TTS_STYLE + TURN_PRONUNCIATION_HINT
+    } else {
+        BASE_TTS_STYLE
+    }
+
 /**
  * Navigation voice: phone talks directly to Xiaomi MiMo TTS (no gateway).
  * The key is supplied by the settings repository (encrypted local storage) and
@@ -347,7 +363,7 @@ class TtsPlayer(
                 "messages",
                 JSONArray()
                     // MiMo TTS: user = style instruction, assistant = text to speak.
-                    .put(JSONObject().put("role", "user").put("content", "请用自然、清晰的导航播报语气。"))
+                    .put(JSONObject().put("role", "user").put("content", ttsStyleInstruction(text)))
                     .put(JSONObject().put("role", "assistant").put("content", text)),
             )
             .put("audio", JSONObject().put("format", "wav").put("voice", voice))

@@ -1,7 +1,12 @@
 package com.zouhu.speedlimit.ui.nav
 
+import androidx.compose.ui.unit.dp
 import com.zouhu.speedlimit.domain.model.LaneDirection
+import com.zouhu.speedlimit.ui.component.SharedLaneGlyph
+import com.zouhu.speedlimit.ui.component.laneCellMinWidthFor
+import com.zouhu.speedlimit.ui.component.laneGlyphAspectRatio
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -56,5 +61,31 @@ class LaneGlyphTest {
     fun orderDoesNotMatter() {
         assertEquals(laneGlyphFor(listOf(S, R)), laneGlyphFor(listOf(R, S)))
         assertEquals(laneGlyphFor(listOf(L, R)), laneGlyphFor(listOf(R, L)))
+    }
+
+    @Test
+    fun threeWayGlyphGetsWiderCanvasWhileOtherGlyphsStaySquare() {
+        assertTrue(laneGlyphAspectRatio(SharedLaneGlyph.FORK_BOTH) > 1.2f)
+        for (glyph in SharedLaneGlyph.entries) {
+            if (glyph != SharedLaneGlyph.FORK_BOTH) {
+                assertEquals(1f, laneGlyphAspectRatio(glyph), 0.0001f)
+            }
+        }
+    }
+
+    @Test
+    fun threeWayCellExpandsOnlyModeratelyWhileOtherCellsStayUnchanged() {
+        val baseEmbeddedMin = 44.dp
+        val embeddedIconHeight = 28.52.dp
+        val forkBothWidth = laneCellMinWidthFor(SharedLaneGlyph.FORK_BOTH, baseEmbeddedMin, embeddedIconHeight)
+        assertTrue(forkBothWidth > baseEmbeddedMin)
+        assertTrue(forkBothWidth <= 52.dp)
+
+        assertEquals(baseEmbeddedMin, laneCellMinWidthFor(null, baseEmbeddedMin, embeddedIconHeight))
+        for (glyph in SharedLaneGlyph.entries) {
+            if (glyph != SharedLaneGlyph.FORK_BOTH) {
+                assertEquals(baseEmbeddedMin, laneCellMinWidthFor(glyph, baseEmbeddedMin, embeddedIconHeight))
+            }
+        }
     }
 }

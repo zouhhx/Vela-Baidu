@@ -1,6 +1,6 @@
-# DESIGN_SYSTEM.md — Velora 设计系统（v3.1.4 生效版）
+# DESIGN_SYSTEM.md — Velora 设计系统（v3.1.5 生效版）
 
-> 基线：**v3.1.4 / versionCode 43**（2026-12-17 更新）。
+> 基线：**v3.1.5 / versionCode 44**（2026-12-17 更新）。
 > 本文是**改动 UI / 动效前必读**的现行规范；UI 重构阶段 0–4 的完整施工总纲与逐阶段交接日志已冷归档至 `archive/UI_REFACTOR_PLAN.md`。
 > **唯一真源是源码**，本文只做索引与约束摘要，冲突时以 `ui/theme/*`、`ui/component/Slm*.kt` 为准。
 
@@ -85,11 +85,11 @@
 
 ---
 
-## 5. 页面级硬约束（v3.1.4 生效）
+## 5. 页面级硬约束（v3.1.5 生效）
 
 - **主页竖屏主表锚定**：主 `SpeedGauge` 采用 **160 km/h 满表**（`80 km/h` = 正左 `180°`），尺寸与纵坐标仅由安全区决定，**禁止被下方胶囊上推侵占右上角小地图**；`LimitSign` 按当前道路限速沿弧动态定位（40 左下 / 80 正左 / 120 左上）并预留对称安全余量防 `animateContentSize` 裁切。
 - **底部胶囊贴底三档自适应**：`Alignment.BottomCenter` 贴底向上排布，按 `resolveCruiseLowerMetrics` 三档缩放（带可读性下限；极端并发时区间均速圆盘与多方向红绿灯水平并排）。
-- **车道图标一致性**：`LaneGuide` 所有方向与组合车道（含 `UTURN_COMBO`）共享单垂直主干与统一线宽 `w * 0.105f`。
+- **车道图标一致性**：`LaneGuide` 所有方向与组合车道（含 `UTURN_COMBO`）共享单垂直主干与竖向锚定统一线宽 `h * 0.105f`（`LANE_STROKE_RATIO`）；三向组合 `FORK_BOTH`（左转 + 直行 + 右行）使用 `1.28:1` 宽画布与 `maxOf(baseMinWidth, iconWidth + 14.dp)` 单格微扩，保持嵌入式托盘 `60dp` 总高与其他所有车道格 `44dp × 46dp` 不变。
 - **地图展开**：`MapTransitionLayer` 用 `scaleX/scaleY + graphicsLayer` 做 `MapTransitionSpring` 过渡，**同一个 `TextureMapView` 不重建**；`MapChrome` 在首页冷启动空闲 750ms 后离布局预热（隐藏态必须同时 `layout(0, 0) {}` + `clearAndSetSemantics {}` + `emptyFlow()`，零触摸拦截、秒点可立即挂载），展开时切换为纯 GPU `graphicsLayer { alpha }` 淡入。
 - **根部下沉**：`CruiseScreen` 根部只订阅低频 6 字段 `CruiseShellSettings`，**禁止**在根部 `collectAsStateWithLifecycle()` 全量 1Hz `CruiseUiState`。
 - **零百仪表视觉统一**：`AccelScreen` 顶栏使用统一 `SlmTopBar`（右侧仅纯图形语音/历史按钮），表盘与主页 `SpeedGauge` 保持同源（`296dp`、`45°/270°`、`accent → blue` 渐变弧、`Light` 字重、无定位呼吸态 `—`、60 km/h 刻度点），单条/清空删除统一使用 `SlmDialog`。

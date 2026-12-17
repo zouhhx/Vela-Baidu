@@ -50,10 +50,26 @@ import com.zouhu.speedlimit.ui.theme.rememberReducedMotion
 import com.zouhu.speedlimit.ui.theme.slmFloatingCard
 
 private val LaneCellShape = RoundedCornerShape(12.dp)
+internal const val LANE_STROKE_RATIO = 0.105f
+private const val FORK_BOTH_ASPECT_RATIO = 1.28f
+private val FORK_BOTH_CELL_HORIZONTAL_INSET = 14.dp
 
 internal enum class SharedLaneGlyph {
     STRAIGHT, LEFT, RIGHT, SLIGHT_LEFT, SLIGHT_RIGHT, UTURN,
     FORK_LEFT, FORK_RIGHT, FORK_BOTH, DOUBLE_BRANCH, UTURN_COMBO,
+}
+
+internal fun laneGlyphAspectRatio(glyph: SharedLaneGlyph): Float =
+    if (glyph == SharedLaneGlyph.FORK_BOTH) FORK_BOTH_ASPECT_RATIO else 1f
+
+internal fun laneCellMinWidthFor(
+    glyph: SharedLaneGlyph?,
+    baseMinWidth: Dp,
+    iconHeight: Dp,
+): Dp {
+    if (glyph != SharedLaneGlyph.FORK_BOTH) return baseMinWidth
+    val iconWidth = iconHeight * laneGlyphAspectRatio(glyph)
+    return maxOf(baseMinWidth, iconWidth + FORK_BOTH_CELL_HORIZONTAL_INSET)
 }
 
 internal fun resolveSharedLaneGlyph(dirs: Collection<LaneDirection>): SharedLaneGlyph {
@@ -169,21 +185,27 @@ internal fun drawForkPath(p: Path, w: Float, h: Float, toRight: Boolean) {
     move(wingX, armY - 0.13f); line(tipX, armY); line(wingX, armY + 0.13f)
 }
 
-/** Straight + left + right: one through shaft with symmetric 90-degree left/right elbows. */
+/**
+ * Straight + left + right: one through shaft with symmetric 90-degree left/right elbows.
+ * Drawn on a slightly wider canvas (`1.28:1`) with lower side branches (`armY = 0.57`) so the
+ * top straight arrowhead and both side arrowheads keep generous daylight and match the horizontal
+ * branch reach of `drawForkPath` without changing stroke thickness.
+ */
 internal fun drawForkBothPath(p: Path, w: Float, h: Float) {
     fun move(x: Float, y: Float) = p.moveTo(x * w, y * h)
     fun line(x: Float, y: Float) = p.lineTo(x * w, y * h)
     fun quad(cx: Float, cy: Float, x: Float, y: Float) = p.quadraticTo(cx * w, cy * h, x * w, y * h)
-    move(0.50f, 0.88f); line(0.50f, 0.18f)
-    move(0.36f, 0.33f); line(0.50f, 0.17f); line(0.64f, 0.33f)
+    // Through movement.
+    move(0.50f, 0.89f); line(0.50f, 0.15f)
+    move(0.385f, 0.29f); line(0.50f, 0.14f); line(0.615f, 0.29f)
 
-    val armY = 0.50f
+    val armY = 0.57f
     // Left 90-degree branch.
-    move(0.50f, 0.66f); quad(0.50f, armY, 0.34f, armY); line(0.14f, armY)
-    move(0.27f, armY - 0.12f); line(0.13f, armY); line(0.27f, armY + 0.12f)
+    move(0.50f, 0.72f); quad(0.50f, armY, 0.385f, armY); line(0.11f, armY)
+    move(0.215f, armY - 0.13f); line(0.10f, armY); line(0.215f, armY + 0.13f)
     // Right 90-degree branch.
-    move(0.50f, 0.66f); quad(0.50f, armY, 0.66f, armY); line(0.86f, armY)
-    move(0.73f, armY - 0.12f); line(0.87f, armY); line(0.73f, armY + 0.12f)
+    move(0.50f, 0.72f); quad(0.50f, armY, 0.615f, armY); line(0.89f, armY)
+    move(0.785f, armY - 0.13f); line(0.90f, armY); line(0.785f, armY + 0.13f)
 }
 
 /**
@@ -287,8 +309,9 @@ private fun LaneVectorIcon(
     dirs: Collection<LaneDirection>,
     color: Color,
     size: Dp,
+    glyph: SharedLaneGlyph = resolveSharedLaneGlyph(dirs),
 ) {
-    val glyph = resolveSharedLaneGlyph(dirs)
+    val iconWidth = size * laneGlyphAspectRatio(glyph)
     val secondForUturn = if (glyph == SharedLaneGlyph.UTURN_COMBO) {
         dirs.firstOrNull { it != LaneDirection.UTURN && it != LaneDirection.EMPTY && !it.isSpecial }
     } else {
@@ -296,7 +319,7 @@ private fun LaneVectorIcon(
     }
     Spacer(
         modifier = Modifier
-            .size(size)
+            .size(width = iconWidth, height = size)
             .drawWithCache {
                 val w = this.size.width
                 val h = this.size.height
@@ -315,7 +338,9 @@ private fun LaneVectorIcon(
                         SharedLaneGlyph.UTURN_COMBO -> drawUturnComboPath(p, secondForUturn, w, h)
                     }
                 }
-                val stroke = Stroke(width = w * 0.105f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+                // Anchor stroke width to icon height so wider 3-way glyphs keep the exact same
+                // physical stroke weight as every square lane glyph.
+                val stroke = Stroke(width = h * LANE_STROKE_RATIO, cap = StrokeCap.Round, join = StrokeJoin.Round)
                 onDrawBehind {
                     drawPath(path, color, style = stroke)
                 }
@@ -439,24 +464,33 @@ private fun UnifiedLaneCell(
         hasRecommended -> colors.text.copy(alpha = if (isDark) 0.44f else 0.34f)
         else -> colors.text
     }
+    val special = activeDirs.firstOrNull { it.isSpecial }
+    val arrowDirs = activeDirs.filter { !it.isSpecial }
+    val iconSize = (cellHeight * if (embedded) 0.62f else 0.59f).coerceAtLeast(24.dp)
+    val glyph = if (arrowDirs.isNotEmpty()) resolveSharedLaneGlyph(arrowDirs) else null
+    val resolvedMinWidth = laneCellMinWidthFor(
+        glyph = glyph,
+        baseMinWidth = cellMinWidth,
+        iconHeight = iconSize,
+    )
     val cellModifier = when {
         embedded && item.recommended -> Modifier
-            .widthIn(min = cellMinWidth)
+            .widthIn(min = resolvedMinWidth)
             .height(cellHeight)
             .clip(LaneCellShape)
             .background(colors.accent)
         embedded -> Modifier
-            .widthIn(min = cellMinWidth)
+            .widthIn(min = resolvedMinWidth)
             .height(cellHeight)
             .clip(LaneCellShape)
         item.recommended -> Modifier
-            .widthIn(min = cellMinWidth)
+            .widthIn(min = resolvedMinWidth)
             .height(cellHeight)
             .clip(LaneCellShape)
             .background(colors.accentDim)
             .border(0.5.dp, colors.accent, LaneCellShape)
         else -> Modifier
-            .widthIn(min = cellMinWidth)
+            .widthIn(min = resolvedMinWidth)
             .height(cellHeight)
             .slmFloatingCard(
                 shape = LaneCellShape,
@@ -464,9 +498,6 @@ private fun UnifiedLaneCell(
                 elevation = 6.dp,
             )
     }
-    val special = activeDirs.firstOrNull { it.isSpecial }
-    val arrowDirs = activeDirs.filter { !it.isSpecial }
-    val iconSize = (cellHeight * if (embedded) 0.62f else 0.59f).coerceAtLeast(24.dp)
 
     Box(
         modifier = cellModifier
@@ -478,8 +509,8 @@ private fun UnifiedLaneCell(
             },
         contentAlignment = Alignment.Center,
     ) {
-        if (arrowDirs.isNotEmpty()) {
-            LaneVectorIcon(dirs = arrowDirs, color = tint, size = iconSize)
+        if (arrowDirs.isNotEmpty() && glyph != null) {
+            LaneVectorIcon(dirs = arrowDirs, color = tint, size = iconSize, glyph = glyph)
         } else if (special != null) {
             val label = when (special) {
                 LaneDirection.BUS -> "公"

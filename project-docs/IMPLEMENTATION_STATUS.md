@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.1.4 / versionCode 43**（发行 tag `v3.1.4`，2026-12-17，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.1.5 / versionCode 44**（发行 tag `v3.1.5`，2026-12-17，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.1.4 / 43）
+## 2. 当前发版基线事实（v3.1.5 / 44）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.1.4"` / `versionCode 43`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.1.4`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.4`）；历史 tag `v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.1.5"` / `versionCode 44`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.1.5`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.5`）；历史 tag `v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
-| 自动化基线 | JVM **348 / 346 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.4-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.4`；`124,518,172` bytes / 118.75 MiB，SHA-256 `3419C4CA0D6A8C15E5C732D9FBEC5C29A4A624CB2E66349F41FB2283E2CFF333`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **353 / 351 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.5-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.5`；`124,518,172` bytes / 118.75 MiB，SHA-256 `9F45D0B914D7689D4EAFA307E02D4686B68F935CDAD34CD1B4901366CB8DEADB`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -155,6 +155,17 @@
   - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.4-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `3419C4CA0D6A8C15E5C732D9FBEC5C29A4A624CB2E66349F41FB2283E2CFF333`）并上传 GitHub Release `v3.1.4`。
   - **【真机实测确认（2026-12-17）】**：用户安装 `Velora-v3.1.4-public.apk` 正式版签名包真机实测路线预览页多路线横滑卡片排版与预估高速过路费展示，反馈通过、效果满意。
 
-### 4.6 待办（截至 2026-12-17）
+### 4.6 v3.1.5（versionCode 44）三向组合车道箭头重绘与 MiMo TTS 转向读音加固（2026-12-17，tag `v3.1.5`）
 
-- `v3.1.4` 已推送 `origin/main` 与 tag `v3.1.4`，签名公开包 `Velora-v3.1.4-public.apk` 已上传 GitHub Release `v3.1.4`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（已通过双端单测、`tools/release-apk.ps1` 签名核验并发布 GitHub Release `v3.1.5`；真机导航三向车道显示与 MiMo TTS 实机听感仍为【未验证】）。
+- **主要改动**：
+  1. **三向组合车道箭头 `FORK_BOTH` 重绘与克制宽格适配**（`ui/component/LaneGuide.kt`）：原 `drawForkBothPath` 在正方形画布内直行箭头与左右箭头翼片圆头中心距 `0.103 < 0.105` 发生粘连且左右支路过短；改为 `1.28:1` 宽画布、抬高直行箭头（`y = 0.14..0.29`）并将左右 90° 圆角支路下移至 `armY = 0.57`（拉开约 `4.4dp` 翼片净空并对齐 `drawForkPath` 臂长），描边改为锚定竖向高度 `h * 0.105f`（`LANE_STROKE_RATIO`）保持全套图标物理线宽一致；新增 `laneGlyphAspectRatio` 与 `laneCellMinWidthFor`，仅对 `FORK_BOTH` 单格最小宽适度放宽至 `maxOf(baseMinWidth, iconWidth + 14.dp)`（导航嵌入式约 `44dp → 50.5dp`，巡航态约 `46dp → 54.8dp`），保持 `60dp` 车道托盘高度与其余所有车道格零变动。
+  2. **MiMo TTS 转向读音加固**（`data/tts/NavVoiceText.kt`、`data/tts/TtsPlayer.kt`）：同步高德端实测经验，应对小米 `mimo-v2.5-tts` 在“米 + 左 + 转”三上声无停顿连读时偶发将「转」误读为第四声 `zhuàn` 的问题：① `NavVoiceText` 在 `米` 后加入中文逗号停顿（`"前方300米，左转进入..."`，去重 `key` 不变）；② `TtsPlayer` 提取纯函数 `ttsStyleInstruction(text)`，仅在播报文本命中 `左转`/`右转`/`转弯`/`转向` 时于 `user` 风格指令末尾追加第三声（`zhuǎn`）发音提示（不误伤 `转盘` 等无关词，同时覆盖精简播报与百度原生播报）。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **353 / 351 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 v3.1.4 净增 +5 条：`LaneGlyphTest` +2、`NavVoiceTextTest` +1、`TtsStyleInstructionTest` +2）。
+  - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.5-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `9F45D0B914D7689D4EAFA307E02D4686B68F935CDAD34CD1B4901366CB8DEADB`）并上传 GitHub Release `v3.1.5`。
+  - **【未验证】**：真机导航中单/多车道三向箭头实际显示观感，以及 MiMo TTS 实机转向播报听感均仍为【未验证】。
+
+### 4.7 待办（截至 2026-12-17）
+
+- `v3.1.5` 已推送 `origin/main` 与 tag `v3.1.5`，签名公开包 `Velora-v3.1.5-public.apk` 已上传 GitHub Release `v3.1.5`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

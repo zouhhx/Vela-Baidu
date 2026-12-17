@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Velora 真实技术架构
 
-> 基线：**v3.1.4 / versionCode 43**（发行 tag `v3.1.4` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
+> 基线：**v3.1.5 / versionCode 44**（发行 tag `v3.1.5` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
@@ -186,8 +186,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 - DataStore `slm_settings`：threshold/tts/`nav_voice_source`/`baidu_voice_mode`/`mimo_voice`/keepScreenOn/`map_traffic`/`nav_camera_height`/`appearance_mode`（自动迁移旧 `map_day_night`）/debugLog；内存缓存 `latest` 保证独立 Activity 首帧无闪烁；
 - `SecretStore`（EncryptedSharedPreferences，由 `backup_rules.xml`/`data_extraction_rules.xml` 排除云备份）：服务端 AK/SK、MiMo Key、Android 应用端 AK；通过 `SecretRecoveryPolicy` 仅对永久加密/keyset 损坏执行重置，瞬时 Keystore/IPC 故障保留磁盘并在恢复后首次 `update()` 先合并磁盘既有密钥；`SecretConfig.toString()` 与 `CruiseUiState.toString()` 全量脱敏（`CruiseUiState` 不携带 `directAk`/`serverSk`/`mimoKey`）；旧 `gateway_auth.preferences_pb` 只在启动时一次性迁移后删除；
 - `SettingsActivity` 与 `DataServicesActivity` 独立承载设置页与数据服务页，直接订阅 `AppGraph.settingsRepository` 与 `ServiceStatusStore`，共享原生硬件转场与返回栈滚动状态；`AppSigningInfo.sha1` 内存缓存并经 `Dispatchers.IO` 异步加载；
-- `TtsPlayer` 直连 `https://api.xiaomimimo.com/v1/chat/completions`（动态读取 `mimo_voice`：`mimo_default`/`冰糖`/`茉莉`/`苏打`/`白桦`），Key 由 `SecretStore` 提供（回退 `BuildConfig.MIMO_API_KEY`）；支持 `speak()` 与队列等待式 `speakAndWait()`；`MediaPlayer()` 与同步 `prepare()` 全部在 `Dispatchers.IO` 执行，临时 WAV 按 `velora-tts-$gen-$seq.wav` 命名并经 `TtsCacheCleaner.pruneOrphans` 与切播/取消/`stop()` 兜底清理；空 Key 不请求；无网关。
-- 导航语音双链路：`BaiduNavSource` 在「精简播报」模式下由 `NavVoiceText`（按 `cue.key` 去重）驱动 `TtsPlayer.speak()` 并将 SDK 设为 `QUITE=2`；在「百度原生」模式下启用 `setVoiceMode(NOVICE/VETERAN/JustPlayWarning/QUITE, 0)`，由 `IBNOuterTTSPlayerCallback` → `BaiduTtsTextSanitizer` → `NativeTtsDispatcher` → `TtsPlayer.speakAndWait()` 播报。
+- `TtsPlayer` 直连 `https://api.xiaomimimo.com/v1/chat/completions`（动态读取 `mimo_voice`：`mimo_default`/`冰糖`/`茉莉`/`苏打`/`白桦`），Key 由 `SecretStore` 提供（回退 `BuildConfig.MIMO_API_KEY`）；经 `ttsStyleInstruction` 对含 `左转`/`右转`/`转弯`/`转向` 的播报在 `user` 风格指令追加第三声 `zhuǎn` 发音提示（同时覆盖精简与百度原生播报）；支持 `speak()` 与队列等待式 `speakAndWait()`；`MediaPlayer()` 与同步 `prepare()` 全部在 `Dispatchers.IO` 执行，临时 WAV 按 `velora-tts-$gen-$seq.wav` 命名并经 `TtsCacheCleaner.pruneOrphans` 与切播/取消/`stop()` 兜底清理；空 Key 不请求；无网关。
+- 导航语音双链路：`BaiduNavSource` 在「精简播报」模式下由 `NavVoiceText`（在 `米` 后加逗号停顿，按 `cue.key` 去重）驱动 `TtsPlayer.speak()` 并将 SDK 设为 `QUITE=2`；在「百度原生」模式下启用 `setVoiceMode(NOVICE/VETERAN/JustPlayWarning/QUITE, 0)`，由 `IBNOuterTTSPlayerCallback` → `BaiduTtsTextSanitizer` → `NativeTtsDispatcher` → `TtsPlayer.speakAndWait()` 播报。
 
 ### 3.8 诊断
 
@@ -232,8 +232,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
 - `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；公开 Release 包经 `tools/release-apk.ps1` 一键执行单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与安全校验。
 - `build.ps1` → `dist/Velora-preview-debug.apk`（本地调试预览包）；`test.ps1` → `testDebugUnitTest`；`tools/release-apk.ps1` → `Velora-v<version>-public.apk`。
-- 当前版本基线：**3.1.4 / 43**（发行 tag `v3.1.4` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
-- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，v3.1.3 以 `v3.1.3`（`bf93a8a`）为准，当前以 `v3.1.4` 为准。
+- 当前版本基线：**3.1.5 / 44**（发行 tag `v3.1.5` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
+- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，v3.1.3 以 `v3.1.3`（`bf93a8a`）为准，v3.1.4 以 `v3.1.4`（`7a42824`）为准，当前以 `v3.1.5` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
 
