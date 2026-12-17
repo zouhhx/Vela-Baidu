@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.1.3 / versionCode 42**（发行 tag `v3.1.3`，2026-12-16，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.1.4 / versionCode 43**（发行 tag `v3.1.4`，2026-12-17，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.1.3 / 42）
+## 2. 当前发版基线事实（v3.1.4 / 43）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.1.3"` / `versionCode 42`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.1.3`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.3`）；历史 tag `v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.1.4"` / `versionCode 43`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.1.4`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.4`）；历史 tag `v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
-| 自动化基线 | JVM **346 / 344 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.3-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.3`；`124,501,788` bytes / 118.73 MiB，SHA-256 `325175A49F3BA848B1DF711BE2481E60E7653C3DE4B1B0E9A708E8E2CFC256FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **348 / 346 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.4-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.4`；`124,518,172` bytes / 118.75 MiB，SHA-256 `3419C4CA0D6A8C15E5C732D9FBEC5C29A4A624CB2E66349F41FB2283E2CFF333`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -144,6 +144,17 @@
   - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.3-public.apk`（`124,501,788` bytes / 118.73 MiB，SHA-256 `325175A49F3BA848B1DF711BE2481E60E7653C3DE4B1B0E9A708E8E2CFC256FC`）并上传 GitHub Release `v3.1.3`。
   - **【未验证】**：以上 6 项在真机与真实道路下的实际表现（含大致位置升级弹窗、分享脱敏弹窗与实车巡航/零百链路）均仍为【未验证】。
 
-### 4.5 待办（截至 2026-12-16）
+### 4.5 v3.1.4（versionCode 43）路线预览卡片横向滑动与预估高速过路费（2026-12-17，tag `v3.1.4`）
 
-- `v3.1.3` 已推送 `origin/main` 与 tag `v3.1.3`，签名公开包 `Velora-v3.1.3-public.apk` 已上传 GitHub Release `v3.1.3`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（已通过双端单测、`tools/release-apk.ps1` 签名核验并发布 GitHub Release `v3.1.4`；真机视觉观感与百度服务端实发过路费数值仍为【未验证】）。
+- **主要改动**：
+  1. **百度 SDK 收费字段接入（字节码核实无小客车权限门控）**：反汇编 `carnavi:9.0.2` 确认 `BNRoutePlanItem.getToll()` 仅在货车模式（`Vehicle.TRUCK == 3`）下校验 `hasEtcPermission()`，默认小客车模式（`Vehicle.CAR == 1`）直接读取算路回包 `Cars$Content$Routes.getToll()`；`BaiduNavSource.RouteTab` 新增 `tollYuan: Int = 0`，`captureRoute()` 补充读取 `tab.toll.coerceAtLeast(0)` 并记入 `NavTrace`（`/¥${it.tollYuan}`）。
+  2. **路线卡片横向滑动 + 极简方案 A 排版**：`NavSearchScreen` 抽取 `RouteTabBar` / `RouteTabCard`、`formatRouteToll` 与 `resolveRouteTabCardWidthDp`；`1–2` 条路线保持等宽 `Row`，`3` 条及以上路线切换横向 `LazyRow`（间距 `8dp`、单卡宽度按屏宽自适应 `148dp–196dp`，完整展示 2 张并露出第 3 张边缘，选中视野外卡片自动滚入）；首行左侧标签 `weight(1f)` + `8dp` 间距 + 右侧仅 `tollYuan > 0` 时展示 `¥金额`（免费路线零冗余文案），第 2 行时长与第 3 行距离/红绿灯拥有完整宽度不再截断。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **348 / 346 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过；`NavHudFormatTest` 新增 +2 条用例锁定 `formatRouteToll` 与 `resolveRouteTabCardWidthDp`）。
+  - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.4-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `3419C4CA0D6A8C15E5C732D9FBEC5C29A4A624CB2E66349F41FB2283E2CFF333`）并上传 GitHub Release `v3.1.4`。
+  - **【未验证】**：真机长途多路线预览卡片横滑手感、长标签与 `¥金额` 视觉间距、以及百度服务端实际下发的 `tab.toll` 金额准确性均为【未验证】。
+
+### 4.6 待办（截至 2026-12-17）
+
+- `v3.1.4` 已推送 `origin/main` 与 tag `v3.1.4`，签名公开包 `Velora-v3.1.4-public.apk` 已上传 GitHub Release `v3.1.4`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

@@ -23,9 +23,13 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
@@ -54,6 +58,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -958,73 +963,15 @@ fun NavSearchScreen(
                         )
                     }
                     if (tabs.isNotEmpty()) {
-                        Row(
-                            Modifier
+                        RouteTabBar(
+                            tabs = tabs,
+                            selectedIndex = selectedTab,
+                            reducedMotion = reducedMotion,
+                            onSelect = { source.selectRoute(it) },
+                            modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 10.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            tabs.forEachIndexed { index, tab ->
-                                val selectedRoute = index == selectedTab
-                                val colorSpec = SlmMotion.motionOrSnap(reducedMotion, SlmMotion.ThemeColorSpec)
-                                val cardBg by animateColorAsState(
-                                    targetValue = if (selectedRoute) colors.accentDim else colors.surface,
-                                    animationSpec = colorSpec,
-                                    label = "routeTabBg",
-                                )
-                                val cardBorder by animateColorAsState(
-                                    targetValue = if (selectedRoute) colors.accent else colors.hairlineStrong,
-                                    animationSpec = colorSpec,
-                                    label = "routeTabBorder",
-                                )
-                                Column(
-                                    Modifier
-                                        .weight(1f)
-                                        .clip(SlmShapes.md)
-                                        .background(cardBg)
-                                        .border(
-                                            width = if (selectedRoute) 1.dp else 0.5.dp,
-                                            color = cardBorder,
-                                            shape = SlmShapes.md,
-                                        )
-                                        .slmPressable(
-                                            onClickLabel = "选择${tab.label}路线",
-                                            onClick = { source.selectRoute(index) },
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 10.dp),
-                                    verticalArrangement = Arrangement.spacedBy(3.dp),
-                                ) {
-                                    Text(
-                                        text = tab.label,
-                                        color = if (selectedRoute) colors.accent else colors.muted,
-                                        style = SlmTypography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = formatNavEtaDuration(tab.timeSec),
-                                        color = colors.text,
-                                        style = SlmTypeTokens.tabular.copy(
-                                            fontSize = 15.sp,
-                                            lineHeight = 19.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Text(
-                                        text = "${formatNavEtaDistance(tab.lengthM)} · ${tab.lights}灯",
-                                        color = colors.muted,
-                                        style = SlmTypeTokens.tabular.copy(
-                                            fontSize = 11.sp,
-                                            lineHeight = 14.sp,
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
-                            }
-                        }
+                        )
                     }
                     val routeReady = navState.route.isNotEmpty()
                     val ctaBg by animateColorAsState(
@@ -1464,6 +1411,175 @@ private fun CloseGlyph(
                 }
             },
     )
+}
+
+private const val ROUTE_TAB_GAP_DP = 8f
+private const val ROUTE_TAB_PEEK_DP = 22f
+private const val ROUTE_TAB_MIN_WIDTH_DP = 148f
+private const val ROUTE_TAB_MAX_WIDTH_DP = 196f
+
+/** Minimalist toll badge text: only shown when Baidu reports an estimated toll > 0 yuan. */
+internal fun formatRouteToll(tollYuan: Int): String =
+    if (tollYuan > 0) "¥$tollYuan" else ""
+
+/**
+ * Width for each card in a 3+ route horizontal strip so 2 full cards fit comfortably while
+ * revealing a subtle slice of the 3rd card as a scroll affordance across phone widths.
+ */
+internal fun resolveRouteTabCardWidthDp(availableWidthDp: Float): Float =
+    ((availableWidthDp - ROUTE_TAB_GAP_DP * 2f - ROUTE_TAB_PEEK_DP) / 2f)
+        .coerceIn(ROUTE_TAB_MIN_WIDTH_DP, ROUTE_TAB_MAX_WIDTH_DP)
+
+@Composable
+private fun RouteTabBar(
+    tabs: List<BaiduNavSource.RouteTab>,
+    selectedIndex: Int,
+    reducedMotion: Boolean,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (tabs.size <= 2) {
+        Row(
+            modifier = modifier,
+            horizontalArrangement = Arrangement.spacedBy(ROUTE_TAB_GAP_DP.dp),
+        ) {
+            tabs.forEachIndexed { index, tab ->
+                RouteTabCard(
+                    tab = tab,
+                    selectedRoute = index == selectedIndex,
+                    reducedMotion = reducedMotion,
+                    onClick = { onSelect(index) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+        return
+    }
+
+    val listState = rememberLazyListState()
+    LaunchedEffect(selectedIndex, tabs.size) {
+        if (selectedIndex !in tabs.indices) return@LaunchedEffect
+        val info = listState.layoutInfo
+        val target = info.visibleItemsInfo.firstOrNull { it.index == selectedIndex }
+        val fullyVisible = target != null &&
+            target.offset >= info.viewportStartOffset &&
+            target.offset + target.size <= info.viewportEndOffset
+        if (!fullyVisible) {
+            if (reducedMotion) {
+                listState.scrollToItem(selectedIndex)
+            } else {
+                listState.animateScrollToItem(selectedIndex)
+            }
+        }
+    }
+
+    val screenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+    val availableWidthDp = (screenWidthDp - SlmSpace.screenH.value * 2f).coerceAtLeast(0f)
+    val cardWidth = resolveRouteTabCardWidthDp(availableWidthDp).dp
+
+    LazyRow(
+        state = listState,
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(ROUTE_TAB_GAP_DP.dp),
+    ) {
+        itemsIndexed(tabs) { index, tab ->
+            RouteTabCard(
+                tab = tab,
+                selectedRoute = index == selectedIndex,
+                reducedMotion = reducedMotion,
+                onClick = { onSelect(index) },
+                modifier = Modifier.width(cardWidth),
+            )
+        }
+    }
+}
+
+@Composable
+private fun RouteTabCard(
+    tab: BaiduNavSource.RouteTab,
+    selectedRoute: Boolean,
+    reducedMotion: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalSlmColors.current
+    val colorSpec = SlmMotion.motionOrSnap(reducedMotion, SlmMotion.ThemeColorSpec)
+    val cardBg by animateColorAsState(
+        targetValue = if (selectedRoute) colors.accentDim else colors.surface,
+        animationSpec = colorSpec,
+        label = "routeTabBg",
+    )
+    val cardBorder by animateColorAsState(
+        targetValue = if (selectedRoute) colors.accent else colors.hairlineStrong,
+        animationSpec = colorSpec,
+        label = "routeTabBorder",
+    )
+    val tollText = formatRouteToll(tab.tollYuan)
+    Column(
+        modifier
+            .clip(SlmShapes.md)
+            .background(cardBg)
+            .border(
+                width = if (selectedRoute) 1.dp else 0.5.dp,
+                color = cardBorder,
+                shape = SlmShapes.md,
+            )
+            .slmPressable(
+                onClickLabel = "选择${tab.label}路线",
+                onClick = onClick,
+            )
+            .padding(horizontal = 10.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = tab.label,
+                color = if (selectedRoute) colors.accent else colors.muted,
+                style = SlmTypography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (tollText.isNotEmpty()) {
+                Text(
+                    text = tollText,
+                    color = if (selectedRoute) colors.accent else colors.muted,
+                    style = SlmTypeTokens.tabular.copy(
+                        fontSize = 11.sp,
+                        lineHeight = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                    ),
+                    maxLines = 1,
+                    softWrap = false,
+                )
+            }
+        }
+        Text(
+            text = formatNavEtaDuration(tab.timeSec),
+            color = colors.text,
+            style = SlmTypeTokens.tabular.copy(
+                fontSize = 15.sp,
+                lineHeight = 19.sp,
+                fontWeight = FontWeight.SemiBold,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = "${formatNavEtaDistance(tab.lengthM)} · ${tab.lights}灯",
+            color = colors.muted,
+            style = SlmTypeTokens.tabular.copy(
+                fontSize = 11.sp,
+                lineHeight = 14.sp,
+            ),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
 }
 
 /** Combine region ("南京市·栖霞区") and street address without duplicating identical tokens. */

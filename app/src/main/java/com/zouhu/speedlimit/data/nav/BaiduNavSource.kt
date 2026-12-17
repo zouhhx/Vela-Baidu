@@ -344,7 +344,13 @@ class BaiduNavSource : NavSource {
         mainHandler.postDelayed(postPin, 250L)
     }
 
-    data class RouteTab(val label: String, val lengthM: Int, val timeSec: Int, val lights: Int)
+    data class RouteTab(
+        val label: String,
+        val lengthM: Int,
+        val timeSec: Int,
+        val lights: Int,
+        val tollYuan: Int = 0,
+    )
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
@@ -871,12 +877,13 @@ class BaiduNavSource : NavSource {
                 lengthM = tab.length.toInt(),
                 timeSec = tab.passTime.toInt(),
                 lights = tab.lights,
+                tollYuan = tab.toll.coerceAtLeast(0),
             )
         }
         if (tabs.isNotEmpty()) _routeTabs.value = tabs
         NavTrace.log(
             "ROUTE",
-            "capture paths=${routePaths.map { it.size }} tabs=${tabs.map { "${it.label}:${it.lengthM}m/${it.lights}灯" }}",
+            "capture paths=${routePaths.map { it.size }} tabs=${tabs.map { "${it.label}:${it.lengthM}m/${it.lights}灯/¥${it.tollYuan}" }}",
         )
         val index = _selectedRouteIndex.value.coerceIn(0, (routePaths.size - 1).coerceAtLeast(0))
         val points = routePaths.getOrNull(index).orEmpty()

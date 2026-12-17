@@ -1,7 +1,7 @@
-# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.3 现行版）
+# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.4 现行版）
 
-> 基线：**v3.1.3 / versionCode 42**（发行 tag `v3.1.3` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-16 更新）。
-> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.3 源码逐条对齐。
+> 基线：**v3.1.4 / versionCode 43**（发行 tag `v3.1.4` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
+> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.4 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
 
@@ -135,15 +135,15 @@
 - 字节码核查 `BaiduMapSDK_Search:9.0.0`：`PoiNearbySearchOption.sortType` 从未写入请求；`SuggestionSearchOption` 支持 `city + location + citylimit(false)` 并返回 `address`/`tag`/`poiChildrenInfoList`；`PoiCitySearchOption`/`PoiNearbySearchOption` 开 `scope(2)` + `setExtendChildPoi(true)` 可返回 `naviLocation` 与带坐标子 POI。
 - **现行策略**：打字联想（260ms 防抖）单走带 `city + location + citylimit(false)` 的 `SuggestionSearch`（泛品类并行 `PoiNearbySearch(scope=2)`）；点键盘「搜索」主走 `PoiCitySearch(scope=2, setCenter, extendChildPoi=true)` 并融合联想结果。
 - **双模式排序（`SearchRanking`）**：特定地名/缩写尊重百度综合顺位、主实体优先、紧密前缀优先，并在用户未请求停车/出入口/门意图时降权附属子设施；泛品类词按相关度分层（T0–T3）+ 层内距离优先；上限 30，2.5s 超时兜底。
-- 子 POI 芯片（最多 4 个）、无坐标子点按需 `searchPoiDetail(uid)`（1.8s 超时回退父坐标）、算路优先 `naviLocation` 与真实终点名、路线预览终点红色 `destinationDot`。
+- 子 POI 芯片（最多 4 个）、无坐标子点按需 `searchPoiDetail(uid)`（1.8s 超时回退父坐标）、算路优先 `naviLocation` 与真实终点名、路线预览终点红色 `destinationDot`；路线预览底部 3+ 条路线采用横向 `LazyRow`（2 满卡 + 露边）并接入 `BNRoutePlanItem.getToll()`（字节码核实小客车模式 `Vehicle.CAR=1` 无 `hasEtcPermission` 门控，仅 `tollYuan > 0` 于首行右侧显示 `¥金额`）。
 - **Q-30 已修复（2026-12-13）**：`AUXILIARY_INTENT_TOKENS` 已移除裸字符 `"门"`，改为具体方位/类型门词（`东门/西门/南门/北门/东南门/东北门/西南门/西北门/正门/侧门/大门/后门/小门/校门/门岗`）并补充数字门牌正则 `NUMBERED_GATE_INTENT`（`1号门`/`东2门`），确保「厦门北站」「澳门」等含“门”地名查询仍正确降权外围停车场，同时显式搜门入口不受影响（`SearchRankingTest` +2 单测锁定）。
 
-### 2.15 版本与发布节奏（2026-12-16 更新）
+### 2.15 版本与发布节奏（2026-12-17 更新）
 
-- 当前版本基线：**3.1.3（versionCode 42）**，发行 tag `v3.1.3`（已推送 `origin` 且公开包已上传 GitHub Release `v3.1.3`）；历史 tag `v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.1.4（versionCode 43）**，发行 tag `v3.1.4`（已推送 `origin` 且公开包已上传 GitHub Release `v3.1.4`）；历史 tag `v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Velora-Baidu.git`。
-- 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.3-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.3`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.4-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.4`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）
@@ -204,7 +204,7 @@
 ## 7. 密钥与分发
 
 - `local.properties` / `keystore.properties` / `backend/.env` 均 gitignored，**严禁进 git**。
-- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Velora-v3.1.3-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
+- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Velora-v3.1.4-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
 - 地图 AK 绑定包名 + SHA1；不要改包名/签名。debug/release 签名变化需回百度控制台更新 SHA1。
 - **统一 Release 打包/签名脚本（Q-31 已关闭）**：`tools/release-apk.ps1` 负责一键执行 `testReleaseUnitTest`、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Android Debug 证书）与 `debuggable=false` / 无 `ProbeActivity` 校验。
 
@@ -213,7 +213,7 @@
 - 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
 - 改代码前先确认工作区；2.9.2 开发日志不是实现证明，遇日志/代码冲突以代码为准。
 - 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧文档在 `docs/legacy/`）。
-- 文档冷热分离：主目录为 v3.1.3 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
+- 文档冷热分离：主目录为 v3.1.4 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
 - **只读原件**：`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` 禁止修改。
 - **跨端工作区目录隔离（2026-12-15 重组）**：本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`；上级工作区根目录已新增全局 `README.md` 统筹三端总览。百度安卓端工作边界严格限定在 `Velora-Baidu/` 内，严禁触碰 `Velora-AMap/`、`Velora-Web/` 与工作区根目录 `README.md`。
 

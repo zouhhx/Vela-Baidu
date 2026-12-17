@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Velora 真实技术架构
 
-> 基线：**v3.1.3 / versionCode 42**（发行 tag `v3.1.3` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-16 更新）。
+> 基线：**v3.1.4 / versionCode 43**（发行 tag `v3.1.4` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
@@ -177,7 +177,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `SearchRanking.rank()` 按 uid（空则 `name@city`）合并去重并融合互补字段（`address`/`tag`/`naviLocation`/`children`），上限 30，2.5s 超时兜底；特定地名保留百度顺位并降权未请求的附属子设施，泛品类词按层内距离优先；
 - 点击无坐标子 POI（来自 `SuggestionSearch`）时按需调 `searchPoiDetail(uid)` 解析精准 `naviLocation`/`location`（1.8s 超时回退父坐标 + `child.uid`）；
 - `seq` / `detailSeq` 令牌与 `disposed` 守卫丢弃过期回调；
-- `SearchHistoryStore`（SharedPreferences，最多 10 条）支持单条删除与实时定位距离重算；路线预览页支持顶栏修改与顶部子 POI 一键切换重算。
+- `SearchHistoryStore`（SharedPreferences，最多 10 条）支持单条删除与实时定位距离重算；路线预览页支持顶栏修改、顶部子 POI 一键切换重算，以及底部路线卡片区（1–2 条等宽 `Row`、3+ 条横向滑动 `LazyRow` 完整显示 2 张 + 第 3 张露边，首行右侧仅 `tollYuan > 0` 展示百度 `BNRoutePlanItem.getToll()` 预估过路费 `¥金额`）。
 
 ### 3.7 设置与语音
 
@@ -232,8 +232,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
 - `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；公开 Release 包经 `tools/release-apk.ps1` 一键执行单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与安全校验。
 - `build.ps1` → `dist/Velora-preview-debug.apk`（本地调试预览包）；`test.ps1` → `testDebugUnitTest`；`tools/release-apk.ps1` → `Velora-v<version>-public.apk`。
-- 当前版本基线：**3.1.3 / 42**（发行 tag `v3.1.3` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
-- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，当前以 `v3.1.3` 为准。
+- 当前版本基线：**3.1.4 / 43**（发行 tag `v3.1.4` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
+- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，v3.1.3 以 `v3.1.3`（`bf93a8a`）为准，当前以 `v3.1.4` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
 

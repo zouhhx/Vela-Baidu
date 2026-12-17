@@ -1,27 +1,27 @@
-# HANDOFF.md — Velora 开发交接基线（v3.1.3 / versionCode 42）
+# HANDOFF.md — Velora 开发交接基线（v3.1.4 / versionCode 43）
 
-> 版本：`app/build.gradle` = **3.1.3 / versionCode 42**；发行 tag **`v3.1.3`**（已推送 `origin` 并发布 GitHub Release `v3.1.3`），在 `v3.1.2`（41）基础上合入红队审计 6 项修补（`f1a658d`：`RoadDataMerger` 800m 近端相机优先、主页区间胶囊 `≤ 500m` 文案对齐导航 HUD、超视距红绿灯缺时间戳归零不伪造本地 `now`、零百样本精度/新鲜度门控对齐 `LocationQuality.canShowSpeed` 与加速度计辅助默认关闭、落盘密钥二次擦除与诊断分享默认轨迹脱敏、Android 12+ 仅大致位置引导与零百 `FINE` 判定）及仓库改名同步（`Velora-Baidu`）；`2.10.0` 按既定规则跳过。
-> 产物：公开发布包 `<工作区>/Velora-Baidu/Velora-v3.1.3-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.3`；`124,501,788` bytes / 118.73 MiB，SHA-256 `325175A49F3BA848B1DF711BE2481E60E7653C3DE4B1B0E9A708E8E2CFC256FC`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
-> 自动化：JVM **346 / 344 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
+> 版本：`app/build.gradle` = **3.1.4 / versionCode 43**；发行 tag **`v3.1.4`**（已推送 `origin` 并发布 GitHub Release `v3.1.4`），在 `v3.1.3`（42）基础上完成路线预览页底部路线卡片横向滑动优化（3+ 条路线切换 `LazyRow` 完整显示 2 张并露出第 3 张边缘、避免时间/距离/红绿灯截断）与百度 SDK 预估高速过路费接入（`BNRoutePlanItem.getToll()` → `RouteTab.tollYuan`，首行右侧仅 `> 0` 极简展示 `¥金额` 并记入 `NavTrace`）；`2.10.0` 按既定规则跳过。
+> 产物：公开发布包 `<工作区>/Velora-Baidu/Velora-v3.1.4-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.4`；`124,518,172` bytes / 118.75 MiB，SHA-256 `3419C4CA0D6A8C15E5C732D9FBEC5C29A4A624CB2E66349F41FB2283E2CFF333`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
+> 自动化：JVM **348 / 346 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
 ---
 
 ## 1. 一句话现状
 
-v3.1.3 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.1.3` 已推送 `origin`，`Velora-v3.1.3-public.apk` 已上传 GitHub Release `v3.1.3`）。本版在 v3.1.2（41）基础上合入红队审计 6 项修补（`f1a658d`：`RoadDataMerger` 800m 近端相机优先、主页区间胶囊 `≤ 500m` 文案对齐导航 HUD、超视距红绿灯缺时间戳归零不伪造本地 `now`、零百样本精度/新鲜度门控对齐 `LocationQuality.canShowSpeed` 与加速度计辅助默认关闭、落盘密钥二次擦除与诊断分享默认轨迹脱敏、Android 12+ 仅大致位置引导与零百 `FINE` 判定）以及仓库改名同步（`Velora-Baidu`）。v3.1.2 诊断与模拟入口变动**已于 2026-12-13 通过正式版签名包真机实测确认满意**；**v3.1.3 的 6 项修补目前为【单测确认 / 真机与真实道路未验证】，`Q-30` 在线搜索排序与所有涉及真实道路/实车行驶的部分（含纯 HTTP 巡航实车降级、实车警示与零百实车精度）仍为【未验证】**。
-v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.3 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
+v3.1.4 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.1.4` 已推送 `origin`，`Velora-v3.1.4-public.apk` 已上传 GitHub Release `v3.1.4`）。本版在 v3.1.3（42）基础上完成路线预览页体验优化：`NavSearchScreen` 3 条及以上路线改为横向滑动 `LazyRow`（完整展示 2 卡 + 露出第 3 卡边缘、选中平滑滚入视野），`BaiduNavSource` 接入 `BNRoutePlanItem.getToll()`（小客车模式无商业权限门控）并在卡片首行右侧仅 `> 0` 极简展示 `¥金额`、同步记入 `NavTrace`。v3.1.2 诊断与模拟入口变动**已于 2026-12-13 通过正式版签名包真机实测确认满意**；**v3.1.4 路线卡片横滑排版与百度服务端实发过路费金额、v3.1.3 的 6 项修补目前均为【单测确认 / 真机与真实道路未验证】，`Q-30` 在线搜索排序与所有涉及真实道路/实车行驶的部分（含纯 HTTP 巡航实车降级、实车警示与零百实车精度）仍为【未验证】**。
+v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.4 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main` / **`v3.1.3`（42）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下保留本地未跟踪短片草稿，不推送） |
+| 分支 / 发版 tag | `main` / **`v3.1.4`（43）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下保留本地未跟踪短片草稿，不推送） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
-| 历史发行 tag | `v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 历史发行 tag | `v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
-| 自动化验证 | JVM **346 / 344 passed / 0 failures / 2 live skipped**（debug + release 双端）；`assembleRelease` 通过 |
+| 自动化验证 | JVM **348 / 346 passed / 0 failures / 2 live skipped**（debug + release 双端）；`assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
 | 发布包签名 | `tools/release-apk.ps1` 一键完成 `zipalign -P 16` + `apksigner` 签名与安全核验（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Debug 证书，仓库零密钥） |
 

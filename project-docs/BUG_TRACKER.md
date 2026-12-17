@@ -1,6 +1,6 @@
 # BUG_TRACKER.md — 现行已知限制、SDK 硬边界与待验证项
 
-> 基线：**v3.1.3 / versionCode 42**（发行 tag `v3.1.3` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-16 更新）。
+> 基线：**v3.1.4 / versionCode 43**（发行 tag `v3.1.4` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
 > 本文**只保留当前仍生效的已知限制、SDK/商务硬边界、以及待真机/真实道路验证项**。
 > 已修复并已验证的历史条目、2.9.2 时代正文与冻结期结论已冷归档至 **`archive/BUG_TRACKER_2.9.2_TO_2.9.5.md`**（完整保留，含编号历史）。
 > 状态：✅ 真机/单测确认（必注明验证方式）；🟡 代码已改/已实现、待真机或**真实道路路测**；⛔ 外部阻塞；❌ 未修/已知缺口；ℹ️ 非 Bug/架构边界；❓ 待确认；⏸ 暂缓。
@@ -98,7 +98,8 @@
 | **Q-03 / ENG-05 2.9.2 历史开发日志标注** | ✅ 已关闭 | 已在 `docs/VELORA_MAP_SPEC_2.9.2.md` 顶部补充【历史快照】声明，明确以源码和 `project-docs/` 为准。 |
 | **Q-31 统一 Release 打包与签名脚本** | ✅ 已落地 | 已新增零密钥脚本 `tools/release-apk.ps1`（单测 + `assembleRelease` + `zipalign -P 16` + `apksigner` + 安全校验），并清理过期的 `dist/Velora-preview-debug.apk` 冻结包。 |
 | **Q-32 Baseline Profile / `profileinstaller`** | ⏸ 已搁置 | B19 已解决可观测首次展开掉帧，macrobenchmark 维护成本大于收益，按用户决策暂不做。 |
-| **单测基线 346 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **346**，2026-12-16 `f1a658d` 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 344 passed / 0 failures / 2 live skipped（较 v3.1.2 基线 338 新增 +8 条）。 |
+| **单测基线 348 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **348**，2026-12-17 v3.1.4 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 346 passed / 0 failures / 2 live skipped（较 v3.1.3 基线 346 新增 +2 条）。 |
+| **路线预览横向卡片与预估过路费（v3.1.4，2026-12-17）** | ✅ 单测确认 / 🟡 真机【未验证】 | 3+ 条路线切换横向 `LazyRow`（2 满卡 + 第 3 卡露边，消除长途时间/公里/红绿灯截断），接入 `BNRoutePlanItem.getToll()`（小客车模式无 `hasEtcPermission` 门控）于卡片首行右侧仅 `> 0` 显示 `¥金额` 并写 `NavTrace`；真机排版观感与百度实发收费金额待实机复测。 |
 | **红队审计 6 项修补（`f1a658d`，2026-12-16）** | ✅ 单测确认 / 🟡 真机与真实道路【未验证】 | 已完成：① `RoadDataMerger` 800m 近端相机优先不让远端 Horizon 遮蔽近端 HTTP；② 主页巡航区间胶囊 `≤ 500m` 才显示「区间测速结束」并与导航 HUD/演示共享 `IntervalEngine` 纯函数；③ 超视距红绿灯缺时间戳归零不伪造本地 `now` 且不遮蔽 HTTP 动态灯回退；④ 零百 `isUsableAccelSample` 复用 `LocationQuality.canShowSpeed`（精度+新鲜度）且加速度计辅助默认关闭对齐 PRD/Web；⑤ `SecretRedaction` 运行时密钥注册覆盖全端落盘二次擦除，`DiagReportBuilder`/`DiagActivity` 导出默认脱敏精确坐标与轨迹（可选开启路测轨迹）；⑥ Android 12+ 仅大致位置主页引导卡与零百 `ACCESS_FINE_LOCATION` 判定。均已双端单测与 `assembleRelease` 通过，实机与真实道路待验证。 |
 
 ---

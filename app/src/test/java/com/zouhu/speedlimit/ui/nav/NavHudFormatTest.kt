@@ -1,5 +1,6 @@
 package com.zouhu.speedlimit.ui.nav
 
+import com.zouhu.speedlimit.data.nav.BaiduNavSource
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -40,5 +41,26 @@ class NavHudFormatTest {
         assertEquals("450 米", formatNavEtaDistance(450))
         assertEquals("1.0 公里", formatNavEtaDistance(1_000))
         assertEquals("50.9 公里", formatNavEtaDistance(50_900))
+    }
+
+    @Test
+    fun routeTollShowsOnlyPositiveYuanAndDefaultsToZero() {
+        assertEquals("", formatRouteToll(0))
+        assertEquals("", formatRouteToll(-10))
+        assertEquals("¥1", formatRouteToll(1))
+        assertEquals("¥105", formatRouteToll(105))
+        assertEquals(0, BaiduNavSource.RouteTab("推荐", 12_000, 900, 5).tollYuan)
+    }
+
+    @Test
+    fun routeTabCardWidthFitsTwoCardsPlusThirdPeekAcrossScreenSizes() {
+        // 360dp narrow phone (available 328dp): hits min 148dp -> 2*148 + 16 = 312dp (16dp peek).
+        assertEquals(148f, resolveRouteTabCardWidthDp(328f), 0.01f)
+        // 392dp standard phone (available 360dp): (360 - 16 - 22) / 2 = 161dp (22dp peek).
+        assertEquals(161f, resolveRouteTabCardWidthDp(360f), 0.01f)
+        // 412dp large phone (available 380dp): (380 - 16 - 22) / 2 = 171dp (22dp peek).
+        assertEquals(171f, resolveRouteTabCardWidthDp(380f), 0.01f)
+        // Wide tablet/landscape: capped at 196dp so cards stay balanced.
+        assertEquals(196f, resolveRouteTabCardWidthDp(700f), 0.01f)
     }
 }

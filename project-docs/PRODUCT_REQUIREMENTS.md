@@ -1,6 +1,6 @@
 # PRODUCT_REQUIREMENTS.md — 产品定位、功能需求与当前验收状态
 
-> 版本基线：**v3.1.3 / versionCode 42**（发行 tag `v3.1.3` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-16 更新）。
+> 版本基线：**v3.1.4 / versionCode 43**（发行 tag `v3.1.4` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
 > 本文只写“产品要什么/现在做到什么”；技术实现见 `ARCHITECTURE.md`，Bug 见 `BUG_TRACKER.md`，未决问题见 `OPEN_QUESTIONS.md`。
 
 ---
@@ -163,7 +163,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 | 设置/TTS 与多模式播报 | DataStore + MiMo + `IBNOuterTTSPlayerCallback` | ✅(室内+单测)/🟡 | `5c8d497` 新增精简/百度原生（4 档）切换、MiMo 5 音色、清洗与顺序队列单测；`6ccbf0c` 将 `MediaPlayer.prepare()` 移出主线程并补齐孤儿 WAV 清理及 `SecretStore`/`CruiseUiState` 脱敏保盘（2026-12-06 室内冒烟通过，长时路试听感待实测） |
 | 诊断与日志 & 正式版开发者入口 | `DiagActivity` + `DiagReportBuilder` + `NavTrace`/`CameraTrace` | ✅(真机实测) | 2026-12-13 v3.1.2 正式版签名包真机实测通过：7 连点版本号唤出 4 项开发者选项、统一「诊断与日志」页（4 格状态卡/日志与实时双 Tab/清空二次确认/一键脱敏分享）、正式版演示与零百模拟隔离 |
 
-> **2026-12-16 状态结论（v3.1.3 / versionCode 42）**：`app/build.gradle` = **v3.1.3（versionCode 42）**，`main` 与 tag `v3.1.3` 已推送 `origin` 且公开包已上传 GitHub Release `v3.1.3`；在 v3.1.2 基础上合入 `f1a658d` 6 项红队修补（`RoadDataMerger` 800m 近端优先、巡航区间 `≤ 500m` 文案对齐、超视距红绿灯缺时间戳归零、零百精度门控与辅助默认关闭、落盘双重擦除与分享默认轨迹脱敏、Android 12+ 大致位置引导，均【单测确认 / 真机与真实道路未验证】）及远端仓库改名 `Velora-Baidu`；公开包 `<工作区>/Velora-Baidu/Velora-v3.1.3-public.apk`（`124,501,788` bytes / 118.73 MiB，SHA-256 `325175A49F3BA848B1DF711BE2481E60E7653C3DE4B1B0E9A708E8E2CFC256FC`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍待实车路测（未验证）**；全量单测 **346** 条（debug/release 双端 344 通过 / 2 真网跳过 / 0 失败）。
+> **2026-12-17 状态结论（v3.1.4 / versionCode 43）**：`app/build.gradle` = **v3.1.4（versionCode 43）**，`main` 与 tag `v3.1.4` 已推送 `origin` 且公开包已上传 GitHub Release `v3.1.4`；在 v3.1.3 基础上完成路线预览页底部 3+ 条路线横向滑动布局（2 满卡 + 露边）与百度 SDK 预估高速过路费接入（`BNRoutePlanItem.getToll()`，首行右侧仅 `> 0` 展示 `¥金额` 并写 `NavTrace`，【单测确认 / 真机未验证】）；公开包 `<工作区>/Velora-Baidu/Velora-v3.1.4-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `3419C4CA0D6A8C15E5C732D9FBEC5C29A4A624CB2E66349F41FB2283E2CFF333`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍待实车路测（未验证）**；全量单测 **348** 条（debug/release 双端 346 通过 / 2 真网跳过 / 0 失败）。
 
 ## 4. 非目标 / 明确不做
 
