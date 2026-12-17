@@ -7,7 +7,7 @@
   · 底图为矢量示意，实机为百度地图 SDK；道路名与站点为公开地名。
   · 只展示真实产品确实具备的能力：巡航状态不显示车道引导（车道只在导航顶卡出现）。
 
-  操作（无可见界面）：← → 跳到上一拍 / 下一拍 · Home 回到开头 · 左上角按钮控制暂停/重播/明暗。
+  操作（无可见界面）：← → 跳到上一拍 / 下一拍 · Home 回到开头 · M 静音/开声 · 左上角按钮控制暂停/重播/明暗/声音。
   参数：?t=毫秒 从指定时间开始 · ?capture=1 关闭自动播放（配合 window.__film.seek(ms) 逐帧截图）。
 -->
 <html lang="zh-CN" data-theme="dark">
@@ -244,6 +244,26 @@ html, body { background: var(--stage-bg); transition: background-color 320ms eas
 .ctl button:active { transform: scale(0.9); }
 .ctl svg { width: 18px; height: 18px; display: block; }
 .ctl[data-state="playing"] .i-play, .ctl[data-state="paused"] .i-pause { display: none; }
+.ctl[data-sound="on"] .i-sound-off, .ctl[data-sound="off"] .i-sound-on { display: none; }
+
+/* 极简开声轻提示：仅在浏览器拦截自动发声时于右下角轻显，点任意位置或按钮即解锁淡出 */
+.sound-pill {
+  position: absolute; right: max(22px, env(safe-area-inset-right)); bottom: max(20px, env(safe-area-inset-bottom));
+  z-index: 6;
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 7px 13px 7px 11px; border-radius: 999px;
+  font-size: 12px; font-weight: 500; letter-spacing: 0.01em;
+  color: var(--stage-ink);
+  background: var(--stage-ctl);
+  border: 1px solid var(--stage-line);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  opacity: 0; pointer-events: none; transform: translateY(6px);
+  transition: opacity 280ms ease, transform 320ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+}
+.sound-pill.visible { opacity: 0.78; pointer-events: auto; transform: translateY(0); }
+.sound-pill.visible:hover { opacity: 1; background: var(--stage-hover); }
+.sound-pill:active { transform: scale(0.96); }
+.sound-pill svg { width: 14px; height: 14px; display: block; flex-shrink: 0; }
 
 
 /* ==========================================================================
@@ -1214,7 +1234,7 @@ html, body { background: var(--stage-bg); transition: background-color 320ms eas
       </div>
     </div>
 
-    <div class="ctl" id="ctl" data-state="playing">
+    <div class="ctl" id="ctl" data-state="playing" data-sound="off">
       <button type="button" id="ctlPlay" aria-label="暂停或继续">
         <svg class="i-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="7" y="5" width="3.4" height="14" rx="1.2"/><rect x="13.6" y="5" width="3.4" height="14" rx="1.2"/></svg>
         <svg class="i-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.4v13.2a1 1 0 0 0 1.53.85l10.6-6.6a1 1 0 0 0 0-1.7L9.53 4.55A1 1 0 0 0 8 5.4Z"/></svg>
@@ -1225,7 +1245,16 @@ html, body { background: var(--stage-bg); transition: background-color 320ms eas
       <button type="button" id="ctlTheme" aria-label="切换浅色或深色背景">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="8.3"/><path d="M12 3.7a8.3 8.3 0 0 1 0 16.6Z" fill="currentColor" stroke="none"/></svg>
       </button>
+      <button type="button" id="ctlSound" aria-label="开启或静音配乐">
+        <svg class="i-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.6h3.6L13 5.5v13l-4.9-4.1H4.5a.8.8 0 0 1-.8-.8v-3.2a.8.8 0 0 1 .8-.8Z" fill="currentColor" stroke="none"/><path d="M16.2 9.1a4.3 4.3 0 0 1 0 5.8"/><path d="M18.8 6.6a7.8 7.8 0 0 1 0 10.8"/></svg>
+        <svg class="i-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.6h3.6L13 5.5v13l-4.9-4.1H4.5a.8.8 0 0 1-.8-.8v-3.2a.8.8 0 0 1 .8-.8Z" fill="currentColor" stroke="none"/><path d="M16.4 9.5l4.2 5"/><path d="M20.6 9.5l-4.2 5"/></svg>
+      </button>
     </div>
+
+    <button type="button" class="sound-pill" id="soundPill" aria-label="开启背景纯音乐">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 9.6h3.6L13 5.5v13l-4.9-4.1H4.5a.8.8 0 0 1-.8-.8v-3.2a.8.8 0 0 1 .8-.8Z" fill="currentColor" stroke="none"/><path d="M16.3 9.2a4.2 4.2 0 0 1 0 5.6"/><path d="M18.9 6.8a7.6 7.6 0 0 1 0 10.4"/></svg>
+      <span>开启配乐</span>
+    </button>
   </div>
 
 <script>
@@ -2379,6 +2408,555 @@ function render(dt, now) {
 
 }
 
+/* ========================================================================
+   10. Soundtrack — 轻快现代极简原声配乐（Web Audio，零外链、与 18 拍同轴）
+       调性：C Major 9 / A Minor 9 · 118 BPM（16 分音符 = 127ms，3+3+2 轻盈切分）
+       风格：Apple 硬件发布片式现代极简室内律动（红木马林巴 / 指弹贝斯 / 温润电钢 / 轻木敲）
+       混音：主动衰减 2.4 kHz 尖刺频段、杜绝夜店四拍轰炸与塑料高频
+   ======================================================================== */
+const params = new URLSearchParams(location.search);
+const CAPTURE = params.has('capture');
+const soundPill = $('soundPill');
+
+function createSoundtrack() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  const STEP_MS = 127;          /* ~118 BPM 十六分音符，轻快利落不慌乱 */
+  const MASTER_VOL = 0.40;
+  const m2f = (m) => 440 * Math.pow(2, (m - 69) / 12);
+
+  /* 3+3+2 现代轻盈切分律动模板（16 步一小节，告别 1-2-3-4 土味夜店四拍） */
+  const GROOVE_LIGHT = [1,0,0, 0.72,0,0, 0.85,0,  0,0,0.68,0, 0.78,0,0,0];
+  const GROOVE_FLOW  = [1,0,0.45, 0.82,0,0.42, 0.90,0,  0.55,0,0.78,0, 0.86,0,0.48,0];
+  const GROOVE_DRIVE = [1,0,0.52, 0.86,0,0.50, 0.92,0,  0.65,0,0.82,0.42, 0.88,0,0.56,0];
+  const GROOVE_TIGHT = [1,0,0, 0.85,0,0, 0.92,0,  0.80,0,0,0.72, 0,0,0.65,0];
+
+  /* 18 拍（BEATS）完整现代极简编曲（全部使用温润爵士/极简延伸和弦：maj9 / m9 / 6/9） */
+  const SCORE = {
+    /* 开场三问：极干净的木琴点题 + 稀疏温润电钢，利落建立期待感 */
+    q1:       { chords: [[45, 55, 59, 60, 64]], pad: 0.34, bass: 0,    rim: 0.28, thump: 0,    groove: GROOVE_LIGHT,
+                marimba: [64, 67, 71, 67, 64, 60, 64, 67], marLvl: 0.40, piano: { 0: [59, 64] } },
+    q2:       { chords: [[41, 53, 57, 60, 64]], pad: 0.38, bass: 0,    rim: 0.32, thump: 0,    groove: GROOVE_LIGHT,
+                marimba: [64, 67, 72, 69, 64, 60, 64, 69], marLvl: 0.44, piano: { 0: [60, 64] } },
+    q3:       { chords: [[43, 53, 57, 60, 62]], pad: 0.42, bass: 0,    rim: 0.36, thump: 0,    groove: GROOVE_LIGHT,
+                marimba: [62, 67, 69, 72, 69, 67, 64, 62], marLvl: 0.46, piano: { 0: [62, 67] } },
+    /* 只回答这三件事：温润指弹贝斯切入，瞬间立起现代质感 */
+    answer:   { chords: [[36, 48, 55, 59, 62, 64], [36, 52, 55, 59, 62]], pad: 0.50, bass: 0.52, rim: 0.44, thump: 0.28, groove: GROOVE_FLOW,
+                marimba: [64, 67, 71, 74, 71, 67, 64, 62], marLvl: 0.50, piano: { 0: [59, 64, 67], 16: [62, 67] } },
+    /* Velora 品牌亮名：丝滑开阔主律动全面展开 */
+    name:     { chords: [[41, 53, 57, 60, 64], [43, 55, 59, 62, 64]], pad: 0.62, bass: 0.64, rim: 0.56, thump: 0.44, groove: GROOVE_FLOW,
+                marimba: [64, 69, 72, 74, 72, 69, 67, 64], marLvl: 0.58, piano: { 0: [60, 64, 69], 14: [62, 67, 71] } },
+    /* 限速就在表上：轻快精密的马林巴交织，如机械指针般利落 */
+    limit:    { chords: [[45, 52, 55, 59, 64], [41, 53, 57, 60, 64], [36, 52, 55, 59, 62]], pad: 0.54, bass: 0.62, rim: 0.58, thump: 0.46, groove: GROOVE_DRIVE,
+                marimba: [64, 67, 71, 69, 67, 64, 62, 67], marLvl: 0.60, piano: { 0: [59, 64], 16: [60, 64], 32: [62, 67] } },
+    camera:   { chords: [[38, 50, 53, 57, 60, 64], [43, 53, 57, 59, 62], [36, 52, 55, 59, 62]], pad: 0.54, bass: 0.62, rim: 0.56, thump: 0.44, groove: GROOVE_FLOW,
+                marimba: [62, 65, 69, 72, 69, 67, 64, 62], marLvl: 0.56, piano: { 0: [57, 64], 16: [59, 62] } },
+    interval: { chords: [[41, 53, 57, 60, 64], [40, 52, 55, 59, 62], [38, 50, 53, 57, 64]], pad: 0.56, bass: 0.64, rim: 0.60, thump: 0.46, groove: GROOVE_DRIVE,
+                marimba: [64, 69, 72, 71, 69, 67, 64, 67], marLvl: 0.58, piano: { 0: [60, 64], 16: [59, 62] } },
+    /* 红灯还剩几秒：收轻低音，木质轻敲凸显干脆从容的读秒节拍 */
+    lamp:     { chords: [[45, 52, 55, 59, 62], [38, 50, 53, 57, 60]], pad: 0.46, bass: 0.44, rim: 0.66, thump: 0.24, groove: GROOVE_LIGHT, tick: true,
+                marimba: [62, 64, 67, 64, 62, 60, 62, 64], marLvl: 0.44, piano: { 0: [59, 62], 18: [57, 60] } },
+    /* 没有测速，不打扰：瞬间抽空律动留白，高级反差感 */
+    calm:     { chords: [[36, 52, 55, 59, 62]], pad: 0.42, bass: 0,    rim: 0,    thump: 0,    groove: GROOVE_LIGHT,
+                marimba: [64, 67], marLvl: 0, piano: { 2: [59, 64], 16: [62, 67] } },
+    /* 有测速，才变红：利落切回！紧凑酷感的低音切分 + 微暗小调，毫无警报土味 */
+    alert:    { chords: [[45, 52, 55, 59, 60], [41, 52, 57, 59, 64], [40, 52, 55, 59, 62]], pad: 0.52, bass: 0.72, rim: 0.62, thump: 0.52, groove: GROOVE_TIGHT,
+                marimba: [60, 64, 67, 64, 62, 64, 67, 69], marLvl: 0.56, piano: { 0: [59, 60], 16: [57, 64] } },
+    /* 一张地图，随手展开：视野豁然开朗，双色温润和弦轻盈滑翔 */
+    map:      { chords: [[41, 53, 57, 60, 64, 67], [43, 55, 59, 62, 64], [36, 52, 55, 59, 64]], pad: 0.66, bass: 0.64, rim: 0.58, thump: 0.48, groove: GROOVE_DRIVE,
+                marimba: [64, 67, 72, 74, 72, 69, 67, 71], marLvl: 0.64, piano: { 0: [60, 64, 67], 16: [62, 67, 71] } },
+    nav:      { chords: [[45, 52, 55, 59, 64], [38, 50, 53, 57, 62]], pad: 0.60, bass: 0.66, rim: 0.60, thump: 0.48, groove: GROOVE_DRIVE,
+                marimba: [64, 69, 71, 72, 71, 69, 67, 64], marLvl: 0.60, piano: { 0: [59, 64], 16: [57, 62] } },
+    navtop:   { chords: [[41, 53, 57, 60, 64], [43, 53, 57, 62]], pad: 0.58, bass: 0.64, rim: 0.58, thump: 0.46, groove: GROOVE_FLOW,
+                marimba: [67, 69, 72, 69, 67, 64, 67, 69], marLvl: 0.58, piano: { 0: [60, 64], 14: [62, 67] } },
+    severe:   { chords: [[38, 50, 53, 57, 60], [40, 52, 55, 59, 62], [45, 52, 55, 59, 60]], pad: 0.54, bass: 0.72, rim: 0.64, thump: 0.52, groove: GROOVE_TIGHT,
+                marimba: [62, 65, 69, 65, 64, 67, 71, 67], marLvl: 0.58, piano: { 0: [57, 60], 16: [59, 62] } },
+    theme:    { chords: [[41, 53, 57, 60, 64], [43, 55, 59, 62]], pad: 0.56, bass: 0.48, rim: 0.40, thump: 0.24, groove: GROOVE_LIGHT,
+                marimba: [64, 67, 71, 69, 67, 64, 62, 64], marLvl: 0.48, piano: { 0: [60, 64], 16: [59, 62] } },
+    /* 0 到 100，测一测：轻快上扬冲刺，温润红木马林巴推向高点 */
+    accel:    { chords: [[41, 53, 57, 60, 64], [43, 55, 59, 62, 64], [45, 55, 59, 64]], pad: 0.64, bass: 0.70, rim: 0.64, thump: 0.54, groove: GROOVE_DRIVE,
+                marimba: [64, 67, 69, 72, 69, 72, 74, 72], marLvl: 0.66, piano: { 0: [60, 64], 12: [62, 67], 24: [64, 69] } },
+    /* 片尾：节奏干净收停，温润电钢 Cmaj9 + 三音红木马林巴优雅落幕 */
+    outro:    { chords: [[36, 48, 55, 59, 62, 64]], pad: 0.58, bass: 0.36, rim: 0, thump: 0, groove: GROOVE_LIGHT, outro: true,
+                marimba: [72, 71, 67], marLvl: 0.52, piano: { 0: [55, 59, 62, 64] } },
+  };
+
+  let ctx = null, master = null, dryBus = null, revBus = null, noiseBuf = null;
+  let userMuted = false;
+  let unlocked = false;
+  let lastStep = -1;
+  let lastChordKey = '';
+  let activePads = [];
+
+  /* 干净紧凑的现代室内混响（1.9s，让轻快切分颗粒清晰不糊） */
+  function buildStudioRoomImpulse(audioCtx, seconds = 1.9, decay = 3.1) {
+    const sr = audioCtx.sampleRate;
+    const len = Math.floor(sr * seconds);
+    const buf = audioCtx.createBuffer(2, len, sr);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = buf.getChannelData(ch);
+      let lp1 = 0, lp2 = 0;
+      for (let i = 0; i < len; i++) {
+        const pre = i < sr * 0.015 ? 0 : Math.min(1, (i - sr * 0.015) / (sr * 0.025));
+        const env = Math.pow(1 - i / len, decay) * pre;
+        const w = Math.random() * 2 - 1;
+        lp1 = lp1 * 0.78 + w * 0.22;
+        lp2 = lp2 * 0.78 + lp1 * 0.22;
+        data[i] = lp2 * env * 1.35;
+      }
+    }
+    return buf;
+  }
+
+  function buildNoise(audioCtx) {
+    const len = Math.floor(audioCtx.sampleRate * 0.5);
+    const buf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  }
+
+  function ensureGraph() {
+    if (ctx || !AC) return !!ctx;
+    try {
+      ctx = new AC();
+
+      /* 专业混音母带塑形：主动衰减 2.4 kHz 尖刺区 + 3.2 kHz 以上柔和滚降 + 温暖底盘 */
+      const warmth = ctx.createBiquadFilter();
+      warmth.type = 'lowshelf';
+      warmth.frequency.value = 145;
+      warmth.gain.value = 2.2;
+
+      const deHarsh = ctx.createBiquadFilter();
+      deHarsh.type = 'peaking';
+      deHarsh.frequency.value = 2400;
+      deHarsh.Q.value = 0.9;
+      deHarsh.gain.value = -4.0;
+
+      const smoothTop = ctx.createBiquadFilter();
+      smoothTop.type = 'lowpass';
+      smoothTop.frequency.value = 3200;
+      smoothTop.Q.value = 0.55;
+
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -16;
+      comp.knee.value = 18;
+      comp.ratio.value = 2.6;
+      comp.attack.value = 0.012;
+      comp.release.value = 0.18;
+
+      master = ctx.createGain();
+      master.gain.value = 0.0001;
+
+      dryBus = ctx.createGain();
+      dryBus.gain.value = 0.84;
+
+      const convolver = ctx.createConvolver();
+      convolver.buffer = buildStudioRoomImpulse(ctx, 1.9, 3.1);
+      revBus = ctx.createGain();
+      revBus.gain.value = 0.36;
+
+      dryBus.connect(warmth);
+      revBus.connect(convolver);
+      convolver.connect(warmth);
+      warmth.connect(deHarsh);
+      deHarsh.connect(smoothTop);
+      smoothTop.connect(comp);
+      comp.connect(master);
+      master.connect(ctx.destination);
+
+      noiseBuf = buildNoise(ctx);
+      unlocked = ctx.state === 'running';
+      ctx.addEventListener('statechange', () => {
+        unlocked = ctx.state === 'running';
+        updateSoundUi();
+      });
+      return true;
+    } catch {
+      ctx = null;
+      return false;
+    }
+  }
+
+  function updateSoundUi() {
+    const active = unlocked && !userMuted;
+    ctl.dataset.sound = active ? 'on' : 'off';
+    const showPill = !CAPTURE && !REDUCED && !userMuted && !unlocked && playing && T < TOTAL - 1500;
+    soundPill.classList.toggle('visible', showPill);
+  }
+
+  function releasePads(fadeSec = 0.7) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const old = activePads;
+    activePads = [];
+    old.forEach(({ osc, gain }) => {
+      try {
+        gain.gain.cancelScheduledValues(now);
+        gain.gain.setTargetAtTime(0.0001, now, Math.max(0.08, fadeSec * 0.35));
+        osc.stop(now + fadeSec + 0.3);
+      } catch {}
+    });
+  }
+
+  /* 温润 Rhodes 氛围铺底（全纯正弦和声，绝不浑浊不抢节奏） */
+  function playWarmPad(notes, level, holdSec = 2.6) {
+    if (!ctx || level <= 0) return;
+    releasePads(0.75);
+    const now = ctx.currentTime;
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(760, now);
+    lp.frequency.exponentialRampToValueAtTime(1020, now + 0.9);
+
+    const bus = ctx.createGain();
+    const vg = (level * 0.085) / Math.max(1, notes.length);
+    bus.gain.setValueAtTime(0.0001, now);
+    bus.gain.linearRampToValueAtTime(1, now + 0.45);
+    bus.gain.setTargetAtTime(0.0001, now + holdSec, 0.75);
+
+    lp.connect(bus); bus.connect(dryBus); bus.connect(revBus);
+
+    notes.forEach((midi, idx) => {
+      const freq = m2f(midi);
+      [-3.2, 3.2].forEach((det, dIdx) => {
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.detune.setValueAtTime(det, now);
+        const g = ctx.createGain();
+        g.gain.value = idx === 0 ? vg * 0.75 : vg * 0.55;
+        osc.connect(g); g.connect(lp);
+        osc.start(now);
+        osc.stop(now + holdSec + 2.6);
+        activePads.push({ osc, gain: g });
+      });
+    });
+  }
+
+  /* 红木马林巴（Rosewood Marimba）：纯正弦主体 + 极短木质共鸣，圆润灵巧绝不发尖 */
+  function playMarimba(midi, velocity = 0.5, panVal = 0) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freq = m2f(midi);
+
+    const body = ctx.createOscillator();
+    body.type = 'sine';
+    body.frequency.setValueAtTime(freq, now);
+
+    /* 马林巴标志性的 4 倍频极短木槌瞬态（18ms 消逝，带来真实木质感而非塑料电子味） */
+    const wood = ctx.createOscillator();
+    wood.type = 'sine';
+    wood.frequency.setValueAtTime(Math.min(2600, freq * 3.98), now);
+
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.min(1850, freq * 3.2), now);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(420, freq * 1.15), now + 0.24);
+
+    const env = ctx.createGain();
+    const peak = 0.20 * velocity;
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.005);
+    env.gain.exponentialRampToValueAtTime(peak * 0.28, now + 0.14);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.42);
+
+    const woodEnv = ctx.createGain();
+    woodEnv.gain.setValueAtTime(0.0001, now);
+    woodEnv.gain.linearRampToValueAtTime(peak * 0.16, now + 0.003);
+    woodEnv.gain.exponentialRampToValueAtTime(0.0001, now + 0.028);
+
+    body.connect(lp);
+    wood.connect(woodEnv); woodEnv.connect(lp);
+    lp.connect(env);
+
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.setValueAtTime(panVal, now);
+      env.connect(pan); pan.connect(dryBus); pan.connect(revBus);
+    } else {
+      env.connect(dryBus); env.connect(revBus);
+    }
+
+    body.start(now); wood.start(now);
+    body.stop(now + 0.48); wood.stop(now + 0.04);
+  }
+
+  /* 温润 Rhodes 电钢和弦轻弹（极柔和钟琴质感，用于段落落点和留白） */
+  function playRhodesChord(midis, velocity = 0.45, dur = 1.9) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    midis.forEach((midi, idx) => {
+      const t0 = now + idx * 0.022;
+      const freq = m2f(midi);
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, t0);
+
+      const tine = ctx.createOscillator();
+      tine.type = 'sine';
+      tine.frequency.setValueAtTime(freq * 2, t0);
+
+      const env = ctx.createGain();
+      const peak = (0.14 * velocity) / Math.sqrt(midis.length);
+      env.gain.setValueAtTime(0.0001, t0);
+      env.gain.linearRampToValueAtTime(peak, t0 + 0.016);
+      env.gain.exponentialRampToValueAtTime(peak * 0.38, t0 + 0.36);
+      env.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+
+      const tineEnv = ctx.createGain();
+      tineEnv.gain.setValueAtTime(peak * 0.14, t0);
+      tineEnv.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.14);
+
+      osc.connect(env);
+      tine.connect(tineEnv); tineEnv.connect(env);
+
+      if (ctx.createStereoPanner) {
+        const pan = ctx.createStereoPanner();
+        pan.pan.setValueAtTime((idx - (midis.length - 1) / 2) * 0.14, t0);
+        env.connect(pan); pan.connect(dryBus); pan.connect(revBus);
+      } else {
+        env.connect(dryBus); env.connect(revBus);
+      }
+      osc.start(t0); tine.start(t0);
+      osc.stop(t0 + dur + 0.08); tine.stop(t0 + 0.18);
+    });
+  }
+
+  /* 柔和指弹闷音贝斯（短促有弹性，现代极简律动的核心高级感来源） */
+  function playPluckBass(midi, velocity = 0.55, dur = 0.34) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const freq = m2f(midi);
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+
+    const warm = ctx.createOscillator();
+    warm.type = 'triangle';
+    warm.frequency.setValueAtTime(freq, now);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(420, now);
+    lp.frequency.exponentialRampToValueAtTime(160, now + dur * 0.7);
+
+    const env = ctx.createGain();
+    const peak = 0.24 * velocity;
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.010);
+    env.gain.exponentialRampToValueAtTime(peak * 0.38, now + dur * 0.45);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+    const wg = ctx.createGain(); wg.gain.value = 0.30;
+    osc.connect(env);
+    warm.connect(lp); lp.connect(wg); wg.connect(env);
+    env.connect(dryBus);
+    osc.start(now); warm.start(now);
+    osc.stop(now + dur + 0.04); warm.stop(now + dur + 0.04);
+  }
+
+  /* 干脆低沉的声学轻拍（极短 90ms，只在切分重音轻点，绝无夜店咚咚感） */
+  function playTightThump(velocity = 0.45) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(104, now);
+    osc.frequency.exponentialRampToValueAtTime(46, now + 0.065);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.19 * velocity, now + 0.004);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.11);
+
+    osc.connect(env); env.connect(dryBus);
+    osc.start(now); osc.stop(now + 0.13);
+  }
+
+  /* 温润木质轻敲（Muted Wood Rim，中频 1.1–1.5 kHz，清脆不刺耳） */
+  function playWoodRim(velocity = 0.4, accent = false, panVal = 0) {
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    osc.type = 'sine';
+    const f = accent ? 1320 : 980;
+    osc.frequency.setValueAtTime(f, now);
+    osc.frequency.exponentialRampToValueAtTime(f * 0.72, now + 0.024);
+
+    const env = ctx.createGain();
+    env.gain.setValueAtTime(0.0001, now);
+    env.gain.linearRampToValueAtTime(0.055 * velocity, now + 0.002);
+    env.gain.exponentialRampToValueAtTime(0.0001, now + 0.032);
+
+    if (noiseBuf) {
+      const n = ctx.createBufferSource();
+      n.buffer = noiseBuf;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = accent ? 1650 : 1250;
+      bp.Q.value = 3.2;
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.028 * velocity, now);
+      ng.gain.exponentialRampToValueAtTime(0.0001, now + 0.022);
+      n.connect(bp); bp.connect(ng); ng.connect(dryBus);
+      n.start(now, Math.random() * 0.3, 0.03);
+    }
+
+    osc.connect(env);
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner();
+      pan.pan.setValueAtTime(panVal, now);
+      env.connect(pan); pan.connect(dryBus); pan.connect(revBus);
+    } else {
+      env.connect(dryBus);
+    }
+    osc.start(now); osc.stop(now + 0.04);
+  }
+
+  function triggerStep(ms) {
+    const bi = beatAt(ms);
+    const beat = BEATS[bi];
+    const sc = SCORE[beat.id] || SCORE.q1;
+    const relMs = ms - STARTS[bi];
+    const relStep = Math.floor(relMs / STEP_MS);
+    const barStep = relStep % 16;
+
+    /* 和声切换 */
+    const chIdx = Math.min(sc.chords.length - 1, Math.floor(relStep / 16));
+    const chord = sc.chords[chIdx];
+    const chordKey = `${beat.id}:${chIdx}`;
+    if (chordKey !== lastChordKey) {
+      lastChordKey = chordKey;
+      const holdSec = sc.outro ? 3.2 : Math.max(1.8, (beat.dur / 1000) / sc.chords.length);
+      playWarmPad(chord, sc.pad, holdSec);
+    }
+
+    /* Rhodes 电钢点题和弦 */
+    if (sc.piano && sc.piano[relStep]) {
+      playRhodesChord(sc.piano[relStep], sc.outro ? 0.54 : 0.46, sc.outro ? 3.6 : 2.1);
+    }
+
+    /* 片尾：仅在第 0、4、8 步轻落三颗红木马林巴收尾，随后静谧散尽 */
+    if (sc.outro) {
+      if (relStep === 0 || relStep === 4 || relStep === 8) {
+        const idx = relStep / 4;
+        playMarimba(sc.marimba[idx], 0.48 - idx * 0.06, (idx - 1) * 0.18);
+      }
+      if (relStep === 0 && sc.bass > 0) playPluckBass(chord[0], sc.bass, 1.4);
+      return;
+    }
+
+    /* 红木马林巴切分旋律：按 3+3+2 轻盈呼吸（绝非机械填满每一步） */
+    const gVel = sc.groove[barStep];
+    if (sc.marLvl > 0 && gVel > 0) {
+      const note = sc.marimba[(relStep + chIdx * 2) % sc.marimba.length];
+      const pan = ((relStep % 4) - 1.5) * 0.16;
+      playMarimba(note, sc.marLvl * gVel, pan);
+    }
+
+    /* 柔和指弹贝斯：3+3+2 现代切分重音（第 0、6、10、12 步） */
+    if (sc.bass > 0) {
+      if (barStep === 0) playPluckBass(chord[0], sc.bass, 0.40);
+      else if (barStep === 6) playPluckBass(chord[0], sc.bass * 0.72, 0.28);
+      else if (barStep === 10) playPluckBass(chord[0] + 7, sc.bass * 0.62, 0.24);
+      else if (barStep === 12) playPluckBass(chord[0], sc.bass * 0.78, 0.34);
+    }
+
+    /* 干脆低沉微拍：绝不走 0-4-8-12 舞曲四拍，而是轻巧的 0 / 6 / 10 现代切分 */
+    if (sc.thump > 0) {
+      if (barStep === 0) playTightThump(sc.thump);
+      else if (barStep === 6) playTightThump(sc.thump * 0.66);
+      else if (barStep === 10 && sc.groove !== GROOVE_LIGHT) playTightThump(sc.thump * 0.54);
+    }
+
+    /* 温润木质轻敲：轻盈反拍点缀（红灯拍改为从容每秒读秒节拍） */
+    if (sc.rim > 0) {
+      if (sc.tick) {
+        if (relStep % 8 === 0) playWoodRim(sc.rim, true, 0.12);
+        else if (relStep % 8 === 4) playWoodRim(sc.rim * 0.55, false, -0.12);
+      } else if (barStep === 4 || barStep === 12) {
+        playWoodRim(sc.rim, barStep === 12, barStep === 4 ? -0.18 : 0.18);
+      } else if (barStep === 3 || barStep === 14) {
+        playWoodRim(sc.rim * 0.45, false, barStep === 3 ? 0.22 : -0.22);
+      }
+    }
+  }
+
+  function sync(ms, isPlaying) {
+    if (!ctx || !master) { updateSoundUi(); return; }
+    const now = ctx.currentTime;
+    const audible = unlocked && !userMuted && isPlaying && !document.hidden && !CAPTURE && ms < TOTAL - 90;
+
+    const outroRemain = (TOTAL - ms) / 1000;
+    const outroGain = outroRemain < 2.4 ? clamp(outroRemain / 2.4, 0, 1) : 1;
+    const targetVol = audible ? MASTER_VOL * outroGain : 0.0001;
+    master.gain.setTargetAtTime(targetVol, now, audible ? 0.12 : 0.08);
+
+    if (audible) {
+      const step = Math.floor(ms / STEP_MS);
+      if (step !== lastStep) {
+        if (lastStep >= 0 && step - lastStep > 1 && step - lastStep <= 3) {
+          for (let s = lastStep + 1; s <= step; s++) triggerStep(s * STEP_MS);
+        } else {
+          triggerStep(ms);
+        }
+        lastStep = step;
+      }
+    }
+    updateSoundUi();
+  }
+
+  function onSeek() {
+    lastStep = -1;
+    lastChordKey = '';
+    if (ctx && unlocked && !userMuted) releasePads(0.32);
+    updateSoundUi();
+  }
+
+  function unlock(fromGesture = false) {
+    if (CAPTURE || REDUCED) return;
+    if (!ensureGraph()) return;
+    if (fromGesture && userMuted) return;
+    if (ctx.state === 'suspended') {
+      ctx.resume().then(() => {
+        unlocked = ctx.state === 'running';
+        if (unlocked && !userMuted) { lastStep = -1; lastChordKey = ''; }
+        updateSoundUi();
+      }).catch(() => {});
+    } else {
+      unlocked = ctx.state === 'running';
+      updateSoundUi();
+    }
+  }
+
+  function toggleMute() {
+    if (!ensureGraph()) return;
+    if (!unlocked) {
+      userMuted = false;
+      ctx.resume().then(() => {
+        unlocked = ctx.state === 'running';
+        lastStep = -1; lastChordKey = '';
+        updateSoundUi();
+      }).catch(() => {});
+      return;
+    }
+    userMuted = !userMuted;
+    if (userMuted) {
+      releasePads(0.25);
+    } else {
+      lastStep = -1; lastChordKey = '';
+    }
+    updateSoundUi();
+  }
+
+  return {
+    sync, onSeek, unlock, toggleMute, updateSoundUi,
+    get on() { return unlocked && !userMuted; },
+  };
+}
+
+const soundtrack = createSoundtrack();
+
 function tick(now) {
   const dt = clamp((now - lastNow) / 1000, 0.001, 0.25);
   lastNow = now;
@@ -2387,13 +2965,14 @@ function tick(now) {
     if (T >= TOTAL) { T = TOTAL; setPlaying(false); }   /* 播完停在片尾 */
   }
   render(dt, now);
+  soundtrack.sync(T, playing);
   requestAnimationFrame(tick);
 }
 
 function seek(ms) {
   const jump = Math.abs(ms - T) > 400;
   T = clamp(ms, 0, TOTAL - 1);
-  if (jump) { settleSprings(ALL_SPRINGS); rippleStart = -1; }
+  if (jump) { settleSprings(ALL_SPRINGS); rippleStart = -1; soundtrack.onSeek(T); }
   render(jump ? 10 : 0.016, performance.now());
 }
 function togglePlay() {
@@ -2403,13 +2982,24 @@ function togglePlay() {
 function setPlaying(next) {
   playing = next;
   ctl.dataset.state = next ? 'playing' : 'paused';
+  soundtrack.sync(T, playing);
 }
 
-$('ctlPlay').addEventListener('click', () => togglePlay());
-$('ctlReplay').addEventListener('click', () => { seek(0); setPlaying(true); });
-$('ctlTheme').addEventListener('click', () => {
+$('ctlPlay').addEventListener('click', (e) => { e.stopPropagation(); soundtrack.unlock(true); togglePlay(); });
+$('ctlReplay').addEventListener('click', (e) => { e.stopPropagation(); soundtrack.unlock(true); soundtrack.onSeek(0); seek(0); setPlaying(true); });
+$('ctlTheme').addEventListener('click', (e) => {
+  e.stopPropagation();
   document.documentElement.setAttribute('data-stage', stageDark() ? 'light' : 'dark');
 });
+$('ctlSound').addEventListener('click', (e) => { e.stopPropagation(); soundtrack.toggleMute(); });
+soundPill.addEventListener('click', (e) => { e.stopPropagation(); soundtrack.toggleMute(); });
+
+/* 首次点击舞台任意空白处也可静默解锁被浏览器拦截的配乐（不影响链接跳转与显式静音） */
+stage.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('.ctl, .outro-links, .sound-pill')) return;
+  soundtrack.unlock(true);
+});
+document.addEventListener('visibilitychange', () => soundtrack.sync(T, playing));
 
 function layout() {
   MACRO.forEach((g) => { g.size = 0; });
@@ -2417,18 +3007,18 @@ function layout() {
 
 window.addEventListener('resize', () => { layout(); render(0.016, performance.now()); });
 window.addEventListener('keydown', (e) => {
-  if (e.code === 'ArrowRight') { const i = Math.min(BEATS.length - 1, beatAt(T) + 1); seek(STARTS[i]); }
-  else if (e.code === 'ArrowLeft') { const i = beatAt(T); seek(i > 0 && T - STARTS[i] < 1200 ? STARTS[i - 1] : STARTS[i]); }
-  else if (e.code === 'Home') { seek(0); setPlaying(true); }
+  if (e.code === 'ArrowRight') { soundtrack.unlock(true); const i = Math.min(BEATS.length - 1, beatAt(T) + 1); seek(STARTS[i]); }
+  else if (e.code === 'ArrowLeft') { soundtrack.unlock(true); const i = beatAt(T); seek(i > 0 && T - STARTS[i] < 1200 ? STARTS[i - 1] : STARTS[i]); }
+  else if (e.code === 'Home') { soundtrack.unlock(true); soundtrack.onSeek(0); seek(0); setPlaying(true); }
+  else if (e.code === 'KeyM') { soundtrack.toggleMute(); }
 });
 
-const params = new URLSearchParams(location.search);
-const CAPTURE = params.has('capture');
 layout();
 if (params.has('t')) T = clamp(Number(params.get('t')) || 0, 0, TOTAL - 1);
 if (REDUCED && !params.has('t')) { playing = false; T = STARTS[4] + 1800; }   /* 减动效：停在产品静帧 */
 if (CAPTURE) playing = false;
 setPlaying(playing);
+soundtrack.unlock(false);
 render(0.016, performance.now());
 requestAnimationFrame(tick);
 
@@ -2439,6 +3029,8 @@ window.__film = {
   seek,
   play: () => setPlaying(true),
   pause: () => setPlaying(false),
+  toggleSound: () => soundtrack.toggleMute(),
+  get soundOn() { return soundtrack.on; },
   get time() { return T; },
 };
 })();

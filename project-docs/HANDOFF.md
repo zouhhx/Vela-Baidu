@@ -16,7 +16,7 @@ v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main` / **`v3.1.5`（44）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下保留本地未跟踪短片草稿，不推送） |
+| 分支 / 发版 tag | `main` / **`v3.1.5`（44）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
 | 历史发行 tag | `v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |

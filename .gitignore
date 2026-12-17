@@ -31,3 +31,6 @@ diag/
 *.hprof
 .DS_Store
 Thumbs.db
+# Local demo film drafts (keep locally, never commit or publish)
+docs/Velora-M4自发挥产品演示.html
+docs/film-v7.html
