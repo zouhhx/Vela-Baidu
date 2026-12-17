@@ -146,14 +146,14 @@
 
 ### 4.5 v3.1.4（versionCode 43）路线预览卡片横向滑动与预估高速过路费（2026-12-17，tag `v3.1.4`）
 
-- **状态**：`代码已修改，等待验证`（已通过双端单测、`tools/release-apk.ps1` 签名核验并发布 GitHub Release `v3.1.4`；真机视觉观感与百度服务端实发过路费数值仍为【未验证】）。
+- **状态**：`已验证解决`（已通过双端单测、`tools/release-apk.ps1` 签名核验、发布 GitHub Release `v3.1.4`，并于 2026-12-17 完成正式版签名包真机实测确认通过）。
 - **主要改动**：
   1. **百度 SDK 收费字段接入（字节码核实无小客车权限门控）**：反汇编 `carnavi:9.0.2` 确认 `BNRoutePlanItem.getToll()` 仅在货车模式（`Vehicle.TRUCK == 3`）下校验 `hasEtcPermission()`，默认小客车模式（`Vehicle.CAR == 1`）直接读取算路回包 `Cars$Content$Routes.getToll()`；`BaiduNavSource.RouteTab` 新增 `tollYuan: Int = 0`，`captureRoute()` 补充读取 `tab.toll.coerceAtLeast(0)` 并记入 `NavTrace`（`/¥${it.tollYuan}`）。
   2. **路线卡片横向滑动 + 极简方案 A 排版**：`NavSearchScreen` 抽取 `RouteTabBar` / `RouteTabCard`、`formatRouteToll` 与 `resolveRouteTabCardWidthDp`；`1–2` 条路线保持等宽 `Row`，`3` 条及以上路线切换横向 `LazyRow`（间距 `8dp`、单卡宽度按屏宽自适应 `148dp–196dp`，完整展示 2 张并露出第 3 张边缘，选中视野外卡片自动滚入）；首行左侧标签 `weight(1f)` + `8dp` 间距 + 右侧仅 `tollYuan > 0` 时展示 `¥金额`（免费路线零冗余文案），第 2 行时长与第 3 行距离/红绿灯拥有完整宽度不再截断。
 - **验证状态（严格区分证据等级）**：
   - **【单测确认】**：JVM **348 / 346 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过；`NavHudFormatTest` 新增 +2 条用例锁定 `formatRouteToll` 与 `resolveRouteTabCardWidthDp`）。
   - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.4-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `3419C4CA0D6A8C15E5C732D9FBEC5C29A4A624CB2E66349F41FB2283E2CFF333`）并上传 GitHub Release `v3.1.4`。
-  - **【未验证】**：真机长途多路线预览卡片横滑手感、长标签与 `¥金额` 视觉间距、以及百度服务端实际下发的 `tab.toll` 金额准确性均为【未验证】。
+  - **【真机实测确认（2026-12-17）】**：用户安装 `Velora-v3.1.4-public.apk` 正式版签名包真机实测路线预览页多路线横滑卡片排版与预估高速过路费展示，反馈通过、效果满意。
 
 ### 4.6 待办（截至 2026-12-17）
 
