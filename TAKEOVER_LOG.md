@@ -52,3 +52,14 @@
 - 遗留/存疑：v3.1.6 分支分色的真机观感与真实道路 `resName` 样本仍为【未验证】；截至本条尚未提交、推送或创建 GitHub Release。
 
 当前进度：`v3.1.6 / 45` 文档已同步、签名公开包已构建校验，下一步执行提交、推送与 GitHub Release 发布并追加 [005]。
+
+## [005] 提交、推送并发布 GitHub Release v3.1.6 — 2026-12-18
+
+- 动机/来源：完成用户要求的收尾流程：提交本地全部改动、推送远端并上传签名安装包到对应 Release。
+- 涉及文件：`TAKEOVER_LOG.md`（本条；其余改动见 [003]/[004] 及发版提交 `5b31133078f3e85a2e42b18809449083594e5dcd`）。
+- 改动内容：将 [003] 功能改动、[004] 版本与文档同步、`app/build.gradle`（`3.1.6 / 45`）、根 `README.md` 与 `project-docs/` 十份现行文档、本记录一并提交为 `5b31133`（`feat(nav),release: highlight compound lane recommendation branches (v3.1.6)`）；创建并推送附注 tag `v3.1.6`（tag 对象 `2863f150660e181ea9abd5342586b57d76b79fbe`）；上传 `Velora-v3.1.6-public.apk` 到 GitHub Release `v3.1.6`。
+- 发现的问题：`gh release view --json isLatest` 字段名不受当前 gh 版本支持，改用 `gh release list` 确认 `Velora v3.1.6` 为 Latest；Release 资产 SHA-256 与本地构建一致。
+- 验证：`git push origin main` 成功（`b920907..5b31133`）；`git push origin v3.1.6` 成功；Release `https://github.com/zouhhx/Velora-Baidu/releases/tag/v3.1.6` 已发布（非 Draft、非 Prerelease、Latest），资产 `Velora-v3.1.6-public.apk` `124,518,172` bytes，SHA-256 `d43e2c349e33f22dc2fd28d653e0397a3b9aade00bb5c7a0e116879a7be1a4ff`；`Velora-v3.1.6-public.apk` 由 `tools/release-apk.ps1` 构建并校验（`debuggable=false`、无 `ProbeActivity`、原签名 SHA-1 不变、16 KB zipalign）。
+- 遗留/存疑：v3.1.6 复合车道分支分色真机观感与真实道路 `resName` 样本仍为【未验证】；v3.1.5 三向箭头真机观感与 MiMo TTS 听感、v3.1.3 红队 6 项、真实道路/实车项仍为【未验证】。
+
+当前进度：`v3.1.6 / 45` 已完成文档同步、提交、签名构建、推送与 GitHub Release 发布；无进行中的代码改动。未完成事项：v3.1.6 分支分色真机观感与真实道路 `resName` 样本，以及既有真实道路/实车未验证项待真机与路试反馈。
