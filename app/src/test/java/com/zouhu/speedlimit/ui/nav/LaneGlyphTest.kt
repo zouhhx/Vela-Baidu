@@ -2,10 +2,13 @@ package com.zouhu.speedlimit.ui.nav
 
 import androidx.compose.ui.unit.dp
 import com.zouhu.speedlimit.domain.model.LaneDirection
+import com.zouhu.speedlimit.ui.component.LaneBranch
 import com.zouhu.speedlimit.ui.component.SharedLaneGlyph
 import com.zouhu.speedlimit.ui.component.laneCellMinWidthFor
 import com.zouhu.speedlimit.ui.component.laneGlyphAspectRatio
+import com.zouhu.speedlimit.ui.component.resolveHighlightedLaneBranches
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -87,5 +90,76 @@ class LaneGlyphTest {
                 assertEquals(baseEmbeddedMin, laneCellMinWidthFor(glyph, baseEmbeddedMin, embeddedIconHeight))
             }
         }
+    }
+
+    @Test
+    fun compoundLaneHighlightsOnlyRecommendedBranches() {
+        assertEquals(
+            setOf(LaneBranch.STRAIGHT),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_RIGHT, listOf(S, R), listOf(S), recommended = true),
+        )
+        assertEquals(
+            setOf(LaneBranch.LEFT),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_LEFT, listOf(S, L), listOf(L), recommended = true),
+        )
+        assertEquals(
+            setOf(LaneBranch.RIGHT),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.DOUBLE_BRANCH, listOf(L, R), listOf(R), recommended = true),
+        )
+        assertEquals(
+            setOf(LaneBranch.LEFT),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_BOTH, listOf(S, L, R), listOf(L), recommended = true),
+        )
+        assertEquals(
+            setOf(LaneBranch.STRAIGHT, LaneBranch.LEFT),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_BOTH, listOf(S, L, R), listOf(S, L), recommended = true),
+        )
+        assertEquals(
+            setOf(LaneBranch.UTURN),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.UTURN_COMBO, listOf(U, L), listOf(U), recommended = true),
+        )
+        assertEquals(
+            setOf(LaneBranch.RIGHT),
+            resolveHighlightedLaneBranches(
+                SharedLaneGlyph.UTURN_COMBO,
+                listOf(U, SR),
+                listOf(SR),
+                recommended = true,
+            ),
+        )
+        assertEquals(
+            setOf(LaneBranch.LEFT),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_BOTH, listOf(S, L, R), listOf(SL), recommended = true),
+        )
+    }
+
+    @Test
+    fun uniformHighlightFallbackAppliesWhenAllOrNoBranchesMatch() {
+        assertNull(
+            resolveHighlightedLaneBranches(SharedLaneGlyph.DOUBLE_BRANCH, listOf(L, R), listOf(L, R), recommended = true),
+        )
+        assertNull(
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_BOTH, listOf(S, L, R), listOf(S, L, R), recommended = true),
+        )
+        assertNull(
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_RIGHT, listOf(S, R), listOf(S), recommended = false),
+        )
+        assertNull(
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_RIGHT, listOf(S, R), emptyList(), recommended = true),
+        )
+        assertNull(
+            resolveHighlightedLaneBranches(SharedLaneGlyph.RIGHT, listOf(R), listOf(R), recommended = true),
+        )
+        assertNull(
+            resolveHighlightedLaneBranches(SharedLaneGlyph.FORK_RIGHT, listOf(S, R), listOf(L), recommended = true),
+        )
+        assertNull(
+            resolveHighlightedLaneBranches(
+                SharedLaneGlyph.UTURN_COMBO,
+                listOf(U, L),
+                listOf(LaneDirection.EMPTY),
+                recommended = true,
+            ),
+        )
     }
 }

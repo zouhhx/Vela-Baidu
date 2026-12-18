@@ -1,6 +1,6 @@
 # BUG_TRACKER.md — 现行已知限制、SDK 硬边界与待验证项
 
-> 基线：**v3.1.5 / versionCode 44**（发行 tag `v3.1.5` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
+> 基线：**v3.1.6 / versionCode 45**（发行 tag `v3.1.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-18 更新）。
 > 本文**只保留当前仍生效的已知限制、SDK/商务硬边界、以及待真机/真实道路验证项**。
 > 已修复并已验证的历史条目、2.9.2 时代正文与冻结期结论已冷归档至 **`archive/BUG_TRACKER_2.9.2_TO_2.9.5.md`**（完整保留，含编号历史）。
 > 状态：✅ 真机/单测确认（必注明验证方式）；🟡 代码已改/已实现、待真机或**真实道路路测**；⛔ 外部阻塞；❌ 未修/已知缺口；ℹ️ 非 Bug/架构边界；❓ 待确认；⏸ 暂缓。
@@ -65,7 +65,7 @@
 |---|---|---|
 | **NAV-14 真实左右转图标/语音误判“直行”**（`5c8d497`） | 🟡 | 字节码已定位根因（运行时 `turnIconName` 为 `turn_*.png`，旧解析器未剥离前缀导致兜底 `STRAIGHT`），已补齐 96 种映射；**待真机路试** |
 | **NAV-15 起步 >500m 播报距离失真**（`5c8d497`） | 🟡 | 550–1000m 就近百米四舍五入 + `cue.key` 去重、501–549m 并入 500 桶；**待真机路试** |
-| **NAV-16 组合车道丢方向 / 箭头造型**（`5c8d497` / v3.1.5 `8af6a35`） | 🟡 | `2cross`/`3cross` 解码与 `!isGray` 推荐态、丁字路口直角分叉箭头；v3.1.5 重绘三向 `FORK_BOTH` 为 `1.28:1` 宽画布并仅微扩三向单格宽度；**待真机路试** |
+| **NAV-16 组合车道丢方向 / 箭头造型 / 分支级高亮**（`5c8d497` / v3.1.5 `8af6a35` / v3.1.6） | 🟡 | `2cross`/`3cross` 解码与 `!isGray` 推荐态、丁字路口直角分叉箭头；v3.1.5 重绘三向 `FORK_BOTH` 为 `1.28:1` 宽画布并仅微扩三向单格宽度；v3.1.6 基于 `carnavi:9.0.2` `model.m`/`nplane` 15 位方向位掩码解析 `NavLane.recommendedDirections`，`LaneGuide` 对推荐分支真子集做双层分色（推荐分支原色，其余 `White 36%` / `tint 32%` 置灰），其余回退整支统一色；**真机导航观感与真实道路 `resName` 样本【未验证】** |
 | **NAV-13 进导航视角/比例尺顿挫跳变**（`5c8d497`） | 🟡 | 移除启动期冗余相机写入与重复主题刷新后的静止起步观感 |
 | **TTS-01 导航语音双来源 / 百度原生 4 档 / MiMo 5 音色**（v3.1.5 `8af6a35` 读音加固） | ✅(室内冒烟+单测) / 🟡(听感) | 「精简播报」↔「百度原生（详细/简洁/仅警示/静音）」与 5 音色切换：队列衔接无截断、抢占打断自然、无残留拼音/音效占位词、退出导航立即停播、锁屏/切后台继续播报；v3.1.5 新增 `米，` 停顿与转向词第三声 `zhuǎn` 发音提示待实机听感确认 |
 
@@ -98,10 +98,11 @@
 | **Q-03 / ENG-05 2.9.2 历史开发日志标注** | ✅ 已关闭 | 已在 `docs/VELORA_MAP_SPEC_2.9.2.md` 顶部补充【历史快照】声明，明确以源码和 `project-docs/` 为准。 |
 | **Q-31 统一 Release 打包与签名脚本** | ✅ 已落地 | 已新增零密钥脚本 `tools/release-apk.ps1`（单测 + `assembleRelease` + `zipalign -P 16` + `apksigner` + 安全校验），并清理过期的 `dist/Velora-preview-debug.apk` 冻结包。 |
 | **Q-32 Baseline Profile / `profileinstaller`** | ⏸ 已搁置 | B19 已解决可观测首次展开掉帧，macrobenchmark 维护成本大于收益，按用户决策暂不做。 |
-| **单测基线 353 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **353**，2026-12-17 v3.1.5 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 351 passed / 0 failures / 2 live skipped（较 v3.1.4 基线 348 新增 +5 条）。 |
+| **单测基线 358 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **358**，2026-12-18 v3.1.6 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 356 passed / 0 failures / 2 live skipped（v3.1.5 发版基线 353 / 351 passed，v3.1.6 净增 +5 条：`NavMappersTest` +3、`LaneGlyphTest` +2）。 |
 | **三向组合车道箭头重绘与 MiMo TTS 转向读音加固（v3.1.5，2026-12-17）** | ✅ 单测确认 / 🟡 真机与听感【未验证】 | ① `LaneGuide` 重绘 `FORK_BOTH`（左转+直行+右行）为 `1.28:1` 宽画布、`armY = 0.57` 平滑 90° 圆角与竖向锚定线宽 `h * 0.105f`，仅对三向单格微扩 `iconWidth + 14.dp`（嵌入式约 `50.5dp × 46dp`，托盘总高 `60dp` 与其余单格不变），消除直行与左右箭头翼片圆头粘连；② `NavVoiceText` 在 `米` 后加逗号停顿、`TtsPlayer` 对含 `左转`/`右转`/`转弯`/`转向` 的播报在 `user` 风格指令追加第三声 `zhuǎn` 发音提示（同时覆盖精简与百度原生播报）。双端单测与 `tools/release-apk.ps1` 通过，真机实景与实机听感待验证。 |
 | **路线预览横向卡片与预估过路费（v3.1.4，2026-12-17）** | ✅ 真机确认 + 单测确认 | 3+ 条路线切换横向 `LazyRow`（2 满卡 + 第 3 卡露边，消除长途时间/公里/红绿灯截断），接入 `BNRoutePlanItem.getToll()`（小客车模式无 `hasEtcPermission` 门控）于卡片首行右侧仅 `> 0` 显示 `¥金额` 并写 `NavTrace`；**2026-12-17 正式版签名包真机实测通过**。 |
 | **红队审计 6 项修补（`f1a658d`，2026-12-16）** | ✅ 单测确认 / 🟡 真机与真实道路【未验证】 | 已完成：① `RoadDataMerger` 800m 近端相机优先不让远端 Horizon 遮蔽近端 HTTP；② 主页巡航区间胶囊 `≤ 500m` 才显示「区间测速结束」并与导航 HUD/演示共享 `IntervalEngine` 纯函数；③ 超视距红绿灯缺时间戳归零不伪造本地 `now` 且不遮蔽 HTTP 动态灯回退；④ 零百 `isUsableAccelSample` 复用 `LocationQuality.canShowSpeed`（精度+新鲜度）且加速度计辅助默认关闭对齐 PRD/Web；⑤ `SecretRedaction` 运行时密钥注册覆盖全端落盘二次擦除，`DiagReportBuilder`/`DiagActivity` 导出默认脱敏精确坐标与轨迹（可选开启路测轨迹）；⑥ Android 12+ 仅大致位置主页引导卡与零百 `ACCESS_FINE_LOCATION` 判定。均已双端单测与 `assembleRelease` 通过，实机与真实道路待验证。 |
+| **复合车道推荐方向分支级高亮（v3.1.6，2026-12-18）** | ✅ 字节码核实 + 单测确认 / 🟡 真机观感【未验证】 | `carnavi:9.0.2` `model.m`/`nplane.a`/`nplane.b` 证实 `resName` 对应 15 位方向位掩码（每方向 active/bright 位）；`LaneDrawableMapper` 产出 `NavLane.recommendedDirections`（`2cross_turn_left`=左亮、`2cross_left_straight`=直亮、`3cross_turn_left/right/straight`=单支亮、`*_bright` 全亮、`*_gray`/特殊为空），`LaneGuide` 仅对推荐分支真子集双层分色（嵌入 `White 36%` / 非嵌入 `tint 32%` 置灰其余分支），单方向/非推荐/特殊/空/全覆盖/无交集回退整支统一色；`BaiduDtos.direction_highlight` 仅用于 HTTP 巡航，未切换导航车道数据源。双端单测 `358 / 356 passed / 0 failures / 2 skipped`、`tools/release-apk.ps1` 签名核验通过并发布 GitHub Release `v3.1.6`；真机导航与真实道路样本待验证。 |
 
 ---
 

@@ -74,6 +74,124 @@ class LaneDrawableMapperTest {
     }
 
     @Test
+    fun parsesPerBranchRecommendationFrom2CrossAnd3CrossVariants() {
+        val twoLeftHighlight = LaneDrawableMapper.parse("nsdk_ic_lane_2cross_turn_left")
+        assertEquals(listOf(LaneDirection.LEFT, LaneDirection.STRAIGHT), twoLeftHighlight?.directions)
+        assertEquals(listOf(LaneDirection.LEFT), twoLeftHighlight?.recommendedDirections)
+        assertTrue(twoLeftHighlight?.recommended == true)
+
+        val twoStraightHighlight = LaneDrawableMapper.parse("nsdk_ic_lane_2cross_left_straight")
+        assertEquals(listOf(LaneDirection.LEFT, LaneDirection.STRAIGHT), twoStraightHighlight?.directions)
+        assertEquals(listOf(LaneDirection.STRAIGHT), twoStraightHighlight?.recommendedDirections)
+        assertTrue(twoStraightHighlight?.recommended == true)
+
+        val twoBoth = LaneDrawableMapper.parse("nsdk_ic_lane_2cross_left_straight_bright")
+        assertEquals(listOf(LaneDirection.LEFT, LaneDirection.STRAIGHT), twoBoth?.recommendedDirections)
+
+        val twoRightHighlight = LaneDrawableMapper.parse("nsdk_ic_lane_2cross_turn_right")
+        assertEquals(listOf(LaneDirection.STRAIGHT, LaneDirection.RIGHT), twoRightHighlight?.directions)
+        assertEquals(listOf(LaneDirection.RIGHT), twoRightHighlight?.recommendedDirections)
+
+        val twoStraightRight = LaneDrawableMapper.parse("nsdk_ic_lane_2cross_right_straight")
+        assertEquals(listOf(LaneDirection.STRAIGHT), twoStraightRight?.recommendedDirections)
+
+        val twoRightBoth = LaneDrawableMapper.parse("nsdk_ic_lane_2cross_right_straight_bright")
+        assertEquals(listOf(LaneDirection.STRAIGHT, LaneDirection.RIGHT), twoRightBoth?.recommendedDirections)
+
+        val twoGray = LaneDrawableMapper.parse("nsdk_ic_lane_2cross_left_straight_gray")
+        assertFalse(twoGray?.recommended == true)
+        assertTrue(twoGray?.recommendedDirections.orEmpty().isEmpty())
+
+        assertEquals(
+            listOf(LaneDirection.LEFT),
+            LaneDrawableMapper.parse("nsdk_ic_lane_3cross_turn_left")?.recommendedDirections,
+        )
+        assertEquals(
+            listOf(LaneDirection.RIGHT),
+            LaneDrawableMapper.parse("nsdk_ic_lane_3cross_turn_right")?.recommendedDirections,
+        )
+        assertEquals(
+            listOf(LaneDirection.STRAIGHT),
+            LaneDrawableMapper.parse("nsdk_ic_lane_3cross_straight")?.recommendedDirections,
+        )
+        assertEquals(
+            listOf(LaneDirection.LEFT, LaneDirection.STRAIGHT, LaneDirection.RIGHT),
+            LaneDrawableMapper.parse("nsdk_ic_lane_3cross_bright")?.recommendedDirections,
+        )
+        val threeGray = LaneDrawableMapper.parse("nsdk_ic_lane_3cross_gray")
+        assertFalse(threeGray?.recommended == true)
+        assertTrue(threeGray?.recommendedDirections.orEmpty().isEmpty())
+    }
+
+    @Test
+    fun parsesPerBranchRecommendationFromCompoundVariantsAndPrefixes() {
+        val leftFirst = LaneDrawableMapper.parse("nsdk_ic_lane_left_and_right")
+        assertEquals(listOf(LaneDirection.LEFT, LaneDirection.RIGHT), leftFirst?.directions)
+        assertEquals(listOf(LaneDirection.LEFT), leftFirst?.recommendedDirections)
+
+        val rightFirst = LaneDrawableMapper.parse("nsdk_ic_lane_right_and_left")
+        assertEquals(listOf(LaneDirection.LEFT, LaneDirection.RIGHT), rightFirst?.directions)
+        assertEquals(listOf(LaneDirection.RIGHT), rightFirst?.recommendedDirections)
+
+        val both = LaneDrawableMapper.parse("nsdk_ic_lane_left_and_right_bright")
+        assertEquals(listOf(LaneDirection.LEFT, LaneDirection.RIGHT), both?.recommendedDirections)
+
+        val gray = LaneDrawableMapper.parse("nsdk_ic_lane_left_and_right_gray")
+        assertFalse(gray?.recommended == true)
+        assertTrue(gray?.recommendedDirections.orEmpty().isEmpty())
+
+        val aroundFirst = LaneDrawableMapper.parse("nsdk_ic_lane_around_and_left")
+        assertEquals(listOf(LaneDirection.UTURN, LaneDirection.LEFT), aroundFirst?.directions)
+        assertEquals(listOf(LaneDirection.UTURN), aroundFirst?.recommendedDirections)
+
+        val leftFirstAround = LaneDrawableMapper.parse("nsdk_ic_lane_left_and_around")
+        assertEquals(listOf(LaneDirection.LEFT), leftFirstAround?.recommendedDirections)
+
+        assertEquals(
+            listOf(LaneDirection.UTURN),
+            LaneDrawableMapper.parse("nsdk_ic_lane_around_left_and_left_front")?.recommendedDirections,
+        )
+        assertEquals(
+            listOf(LaneDirection.SLIGHT_LEFT),
+            LaneDrawableMapper.parse("nsdk_ic_lane_left_front_and_around_left")?.recommendedDirections,
+        )
+
+        assertEquals(
+            listOf(LaneDirection.LEFT),
+            LaneDrawableMapper.parse("nsdk_np_ic_lane_2cross_turn_left")?.recommendedDirections,
+        )
+        assertEquals(
+            listOf(LaneDirection.STRAIGHT),
+            LaneDrawableMapper.parse("ba_ic_lane_3cross_straight")?.recommendedDirections,
+        )
+        assertEquals(
+            listOf(LaneDirection.LEFT),
+            LaneDrawableMapper.parse("nsdk_ic_lane_2cross_turn_left_night.png")?.recommendedDirections,
+        )
+        assertEquals(
+            listOf(LaneDirection.RIGHT),
+            LaneDrawableMapper.parse("nsdk_ic_lane_turn_right_90")?.recommendedDirections,
+        )
+    }
+
+    @Test
+    fun specialAndLegacyLanesKeepUniformHighlightFallback() {
+        val variableBright = LaneDrawableMapper.parse("nsdk_ic_lane_variable_bright")
+        assertTrue(variableBright?.recommended == true)
+        assertTrue(variableBright?.recommendedDirections.orEmpty().isEmpty())
+
+        val hov = LaneDrawableMapper.parse("nsdk_ic_lane_hov")
+        assertFalse(hov?.recommended == true)
+        assertTrue(hov?.recommendedDirections.orEmpty().isEmpty())
+
+        val legacy = com.zouhu.speedlimit.domain.model.NavLane(
+            directions = listOf(LaneDirection.LEFT, LaneDirection.STRAIGHT),
+            recommended = true,
+        )
+        assertTrue(legacy.recommendedDirections.isEmpty())
+    }
+
+    @Test
     fun combinedDirectionsKeepStableOrder() {
         val lane = LaneDrawableMapper.parse("nsdk_ic_lane_straight_and_right_bright")
         assertEquals(listOf(LaneDirection.STRAIGHT, LaneDirection.RIGHT), lane?.directions)

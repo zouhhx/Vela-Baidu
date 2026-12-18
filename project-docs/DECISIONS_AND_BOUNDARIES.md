@@ -1,7 +1,7 @@
-# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.5 现行版）
+# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.6 现行版）
 
-> 基线：**v3.1.5 / versionCode 44**（发行 tag `v3.1.5` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
-> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.5 源码逐条对齐。
+> 基线：**v3.1.6 / versionCode 45**（发行 tag `v3.1.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-18 更新）。
+> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.6 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
 
@@ -82,7 +82,8 @@
 ### 2.6 车道
 
 - 巡航车道依赖百度车信 `lane_arrow`；当前账号无该能力，百度明确为商业收费；用户已决定不再讨论/不采购，**不是代码可绕过**。
-- 导航车道用 `LaneDrawableMapper`（drawable 方向），不是结构化车道；按 `carnavi:9.0.2` 字节码查表（`5c8d497`）：须先解码 `2cross_turn_left`/`2cross_turn_right`/`3cross*` 缩写，方向型车道按 `!isGray` 判推荐高亮，特殊车道（HOV/可变/潮汐/公交）按 `_bright` 判推荐高亮。
+- 导航车道仍用 `LaneDrawableMapper`（drawable 方向，不切换为结构化数据源）；按 `carnavi:9.0.2` 字节码查表（`5c8d497`）：须先解码 `2cross_turn_left`/`2cross_turn_right`/`3cross*` 缩写，方向型车道按 `!isGray` 判推荐高亮，特殊车道（HOV/可变/潮汐/公交）按 `_bright` 判推荐高亮。
+- **复合车道分支级高亮（v3.1.6，2026-12-18）**：`carnavi:9.0.2` 的 `model.m` / `nplane.a` / `nplane.b` 证实 `resName` 1:1 对应 15 位方向位掩码（每个方向含 active/bright 位），因此可解析 `NavLane.recommendedDirections`（如 `2cross_turn_left`=左亮直暗、`2cross_left_straight`=直亮左暗、`2cross_left_straight_bright`=全亮、`3cross_*` 单支/全亮、`*_gray` 无推荐；`nsdk_ic_lane_`/`nsdk_np_ic_lane_`/`ba_ic_lane_` 同名位掩码一致）。仅当推荐方向是复合箭头可见分支的真子集时，`LaneGuide` 双层分色（推荐分支原色，其余分支半透明置灰：嵌入推荐格 `White 36%`、非嵌入 `tint 32%`）；单方向、非推荐、特殊车道、空推荐、全覆盖、无交集一律回退整支统一色。`BaiduLane.direction_highlight` 仅用于 HTTP 巡航 `lane_info`，不用于导航车道回调。
 - 不要把“导航 drawable 车道可用”当成“巡航车道已解决”。
 
 ### 2.7 限速对象三分（用户已确认，B2/B3 已按此实现）
@@ -141,10 +142,10 @@
 
 ### 2.15 版本与发布节奏（2026-12-17 更新）
 
-- 当前版本基线：**3.1.5（versionCode 44）**，发行 tag `v3.1.5`（已推送 `origin` 且公开包已上传 GitHub Release `v3.1.5`）；历史 tag `v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.1.6（versionCode 45）**，发行 tag `v3.1.6`（已推送 `origin` 且公开包已上传 GitHub Release `v3.1.6`）；历史 tag `v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Velora-Baidu.git`。
-- 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.5-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.5`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.6-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.6`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）
@@ -205,7 +206,7 @@
 ## 7. 密钥与分发
 
 - `local.properties` / `keystore.properties` / `backend/.env` 均 gitignored，**严禁进 git**。
-- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Velora-v3.1.5-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
+- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Velora-v3.1.6-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
 - 地图 AK 绑定包名 + SHA1；不要改包名/签名。debug/release 签名变化需回百度控制台更新 SHA1。
 - **统一 Release 打包/签名脚本（Q-31 已关闭）**：`tools/release-apk.ps1` 负责一键执行 `testReleaseUnitTest`、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Android Debug 证书）与 `debuggable=false` / 无 `ProbeActivity` 校验。
 
@@ -214,7 +215,7 @@
 - 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
 - 改代码前先确认工作区；2.9.2 开发日志不是实现证明，遇日志/代码冲突以代码为准。
 - 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧文档在 `docs/legacy/`）。
-- 文档冷热分离：主目录为 v3.1.5 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
+- 文档冷热分离：主目录为 v3.1.6 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
 - **只读原件**：`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` 禁止修改。
 - **跨端工作区目录隔离（2026-12-15 重组）**：本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`；上级工作区根目录已新增全局 `README.md` 统筹三端总览。百度安卓端工作边界严格限定在 `Velora-Baidu/` 内，严禁触碰 `Velora-AMap/`、`Velora-Web/` 与工作区根目录 `README.md`。
 
@@ -307,7 +308,7 @@
 ### 12.7 `carnavi:9.0.2` 转向图标名、组合车道与原生 TTS 回调边界（`5c8d497`，字节码证实）
 
 - **转向图标名**：`BNaviInfo.turnIconName` 运行时下发 96 种裸文件名 `turn_<name>.png`；解析器必须剥离扩展名与 `turn_` 等前缀并按主动作优先于分支后缀匹配，否则真实左右转会兜底为 `STRAIGHT`。
-- **组合车道**：`2cross_turn_left`/`2cross_turn_right`/`3cross*` 省略未高亮方向词；全部 125 条方向型车道均以 `!isGray` 表示高亮推荐。
+- **组合车道与分支级高亮**：`2cross_turn_left`/`2cross_turn_right`/`3cross*` 等文件名对应 `model.m` 15 位方向位掩码的变体，区分复合图形内推荐哪一支（`2cross_turn_left`=左高亮、`2cross_left_straight`=直行高亮、`3cross_turn_left/right/straight`=单支高亮、`*_bright`=全亮）；全部 125 条方向型条目中 `_gray`（34/34）均无高亮位，非 `_gray` 均至少有一个高亮位。`LaneDrawableMapper` 产出 `NavLane.recommendedDirections`，`LaneGuide` 仅对真子集做分支分色，其余情况回退整支统一色。
 - **原生 TTS 回调**：`initTTS(IBNOuterTTSPlayerCallback)` 无需百度语音 AppID 即可接管文本，但 `TTSPlayerControl.commonPlayTTS` 的 4 参路径会绕过 SDK 内置多音字正则并可能下发内部音效词（`叮`/`嘀嘀嘀`/`嗒嗒嗒`/`当当`/`嘀咕`/`吁吁吁`）；必须保留 `BaiduTtsTextSanitizer` 清洗与 `getTTSState()` / `TTSPlayerControl.setTTSPlayStatus` 状态回传。
 
 ### 12.8 导航态电子眼权限边界、巡航数据透出与过点本地淘汰（`a19f41f`）

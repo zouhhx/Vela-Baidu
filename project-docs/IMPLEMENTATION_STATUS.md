@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.1.5 / versionCode 44**（发行 tag `v3.1.5`，2026-12-17，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.1.6 / versionCode 45**（发行 tag `v3.1.6`，2026-12-18，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.1.5 / 44）
+## 2. 当前发版基线事实（v3.1.6 / 45）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.1.5"` / `versionCode 44`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.1.5`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.5`）；历史 tag `v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.1.6"` / `versionCode 45`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.1.6`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.6`）；历史 tag `v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
-| 自动化基线 | JVM **353 / 351 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.5-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.5`；`124,518,172` bytes / 118.75 MiB，SHA-256 `9F45D0B914D7689D4EAFA307E02D4686B68F935CDAD34CD1B4901366CB8DEADB`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **358 / 356 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.5 基线 353 / 351 新增 +5）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.6-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.6`；`124,518,172` bytes / 118.75 MiB，SHA-256 `D43E2C349E33F22DC2FD28D653E0397A3B9AADE00BB5C7A0E116879A7BE1A4FF`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -166,6 +166,22 @@
   - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.5-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `9F45D0B914D7689D4EAFA307E02D4686B68F935CDAD34CD1B4901366CB8DEADB`）并上传 GitHub Release `v3.1.5`。
   - **【未验证】**：真机导航中单/多车道三向箭头实际显示观感，以及 MiMo TTS 实机转向播报听感均仍为【未验证】。
 
-### 4.7 待办（截至 2026-12-17）
+### 4.7 v3.1.6（versionCode 45）百度端复合车道推荐方向分支级高亮（2026-12-18，tag `v3.1.6`）
 
-- `v3.1.5` 已推送 `origin/main` 与 tag `v3.1.5`，签名公开包 `Velora-v3.1.5-public.apk` 已上传 GitHub Release `v3.1.5`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（已通过双端单测、`tools/release-apk.ps1` 签名核验并发布 GitHub Release `v3.1.6`；真机导航观感与真实道路 `resName` 样本仍为【未验证】）。
+- **背景**：高德端 M14（`eba344e`）复合车道分支级高亮已真机验收，用户要求推广到百度端；百度端需先核实 `BNavLineItem.resName` 是否编码分支推荐及 `BaiduLane.direction_highlight` 是否可用于导航态。
+- **数据条件核实（只读字节码）**：无 `adb`/连接设备，未采集新真机样本；反汇编 `carnavi:9.0.2` AAR：`BNavLineItem.resName` 来自 `model.m.a(RGLineItem)`；`model.m.b(RGLineItem)` 构建 15 位方向位掩码（bus 标志 + 左/右/直/掉头/右后掉头/左前/右前各 active/bright 位），`model.m` / `nplane.a` / `nplane.b` 将位掩码 1:1 映射为 `nsdk_ic_lane_*` / `ba_ic_lane_*` / `nsdk_np_ic_lane_*` 资源名，三前缀同名资源位掩码一致；`2cross_turn_left`=左亮直暗、`2cross_left_straight`=直亮左暗、`3cross_turn_left/right/straight`=单支亮、`*_bright`=全亮、`*_gray`=无推荐。既有真机样本见 `docs/legacy/2026-11-19/PHASE0_G0.md`。`BaiduDtos.BaiduLane.direction_highlight` 仅用于 `BaiduMappers.selectCruiseLanes` 的 HTTP 巡航 `lane_info`，不是导航 `onLaneInfoUpdate` 数据源，本次未切换。
+- **实际改动**：
+  1. `NavLane` 新增 `recommendedDirections: List<LaneDirection> = emptyList()`（默认空保持旧整格统一高亮）。
+  2. `LaneDrawableMapper` 内置 63 个普通复合资源后缀的推荐分支映射（按 `model.m`/`nplane` 位掩码核实）；`_bright` 全方向、`_gray`/非推荐/特殊为空；未列入表的推荐方向型资源默认全方向推荐；兼容三前缀与夜间后缀。
+  3. `LaneGuide` 新增 `LaneBranch` / `resolveHighlightedLaneBranches`（单方向、非推荐、特殊、空推荐、全覆盖、无交集回退 `null` 整支统一色）；复合路径支持按分支子集绘制且完整绘制几何不变；双层叠画底层置灰完整箭头 + 上层原色高亮分支，嵌入推荐格置灰 `White 36% alpha`、非嵌入 `tint 32% alpha`；胶囊/间距/宽度/高度/字体/`FORK_BOTH` 宽画布与描边均未改。
+  4. 单测新增 +5 条（`NavMappersTest` +3、`LaneGlyphTest` +2）。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **358 / 356 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 v3.1.5 发版基线 353 净增 +5）。
+  - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.6-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `D43E2C349E33F22DC2FD28D653E0397A3B9AADE00BB5C7A0E116879A7BE1A4FF`）并上传 GitHub Release `v3.1.6`；`tools/check_16kb_alignment.py` 显示 6 个 arm64 库 OK，仅已知百度导航库 `libapp_BaiduNaviApplib.so` 为 4 KB（既有 SDK 边界，未变）。
+  - **【未验证】**：真机导航中复合车道分支分色的实际观感（浅色/深色、360dp 窄屏、`FORK_BOTH` 宽画布、置灰分支强光可读性）与真实导航下新 `resName` 变体样本待真机/路试确认。
+- **发版**：版本号升至 3.1.6 / 45，已提交、推送 `main` 与 tag `v3.1.6`，公开包上传 GitHub Release `v3.1.6`。
+
+### 4.8 待办（截至 2026-12-18）
+
+- `v3.1.6` 已推送 `origin/main` 与 tag `v3.1.6`，签名公开包 `Velora-v3.1.6-public.apk` 已上传 GitHub Release `v3.1.6`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

@@ -18,11 +18,92 @@ import com.zouhu.speedlimit.domain.model.NavLane
  *   non-`_gray` directional entry (71 plain + 20 `_bright`) has at least one highlight bit set
  *   (`recommended = true`). Special non-directional lanes (`hov`/`variable`/`changable`/`tidal`)
  *   use plain vs `_bright` in `model.m.c`, so only `_bright` marks those as recommended.
+ * - Branch-level recommendation (v3.1.5+): the SDK builds a 15-bit mask in `model.m.b(RGLineItem)`
+ *   with an active + bright bit for every direction (`isLeft`/`isRight`/`isFront`/`isBack`/
+ *   `isRightBack`/`isLeftSloping`/`isRightSloping`), and maps that mask 1:1 to the drawable
+ *   resource name (`model.m` / `nplane.a` / `nplane.b` share identical masks for all three
+ *   prefixes). Compound resource variants therefore encode which branch is recommended:
+ *   e.g. `2cross_turn_left` = LEFT bright + STRAIGHT dim, `2cross_left_straight` = STRAIGHT bright
+ *   + LEFT dim, `2cross_left_straight_bright` = both bright. Only plain compound names with a
+ *   strict bright subset are listed in [PARTIAL_HIGHLIGHT_BRANCHES]; `_bright` entries highlight
+ *   all directions and `_gray` entries highlight none.
  */
 object LaneDrawableMapper {
     private const val BRIGHT = "_bright"
     private const val GRAY = "_gray"
     private val LANE_PREFIXES = listOf("nsdk_ic_lane_", "nsdk_np_ic_lane_", "ba_ic_lane_")
+
+    /**
+     * Plain compound resource suffixes whose bright mask covers a strict subset of their active
+     * directions, verified from `carnavi:9.0.2` `model.m` / `nplane.a` / `nplane.b` bytecode.
+     * Values use the fixed display order (uturn -> left -> slight left -> straight -> slight right
+     * -> right). Any recommended directional name not listed here highlights all its directions.
+     */
+    private val PARTIAL_HIGHLIGHT_BRANCHES: Map<String, List<LaneDirection>> = mapOf(
+        "2cross_left_straight" to listOf(LaneDirection.STRAIGHT),
+        "2cross_right_straight" to listOf(LaneDirection.STRAIGHT),
+        "2cross_turn_left" to listOf(LaneDirection.LEFT),
+        "2cross_turn_right" to listOf(LaneDirection.RIGHT),
+        "3cross_straight" to listOf(LaneDirection.STRAIGHT),
+        "3cross_turn_left" to listOf(LaneDirection.LEFT),
+        "3cross_turn_right" to listOf(LaneDirection.RIGHT),
+        "around_and_left" to listOf(LaneDirection.UTURN),
+        "around_and_right" to listOf(LaneDirection.UTURN),
+        "around_and_straight" to listOf(LaneDirection.UTURN),
+        "around_left_and_left_front" to listOf(LaneDirection.UTURN),
+        "around_left_and_right_front" to listOf(LaneDirection.UTURN),
+        "around_left_right" to listOf(LaneDirection.UTURN),
+        "around_left_right_straight" to listOf(LaneDirection.UTURN),
+        "around_left_straight" to listOf(LaneDirection.UTURN),
+        "around_right_and_left" to listOf(LaneDirection.UTURN),
+        "around_right_and_left_and_right" to listOf(LaneDirection.UTURN),
+        "around_right_and_left_and_straight" to listOf(LaneDirection.UTURN),
+        "around_right_and_left_front" to listOf(LaneDirection.UTURN),
+        "around_right_and_right" to listOf(LaneDirection.UTURN),
+        "around_right_and_right_front" to listOf(LaneDirection.UTURN),
+        "around_right_and_straight" to listOf(LaneDirection.UTURN),
+        "around_right_and_straight_and_right" to listOf(LaneDirection.UTURN),
+        "around_right_straight" to listOf(LaneDirection.UTURN),
+        "left_and_around" to listOf(LaneDirection.LEFT),
+        "left_and_around_right" to listOf(LaneDirection.LEFT),
+        "left_and_left_front" to listOf(LaneDirection.LEFT),
+        "left_and_right" to listOf(LaneDirection.LEFT),
+        "left_and_right_and_around_right" to listOf(LaneDirection.LEFT),
+        "left_and_right_front" to listOf(LaneDirection.LEFT),
+        "left_and_straight_and_around_right" to listOf(LaneDirection.LEFT),
+        "left_around_right" to listOf(LaneDirection.LEFT),
+        "left_around_right_straight" to listOf(LaneDirection.LEFT),
+        "left_around_straight" to listOf(LaneDirection.LEFT),
+        "left_front_and_around_left" to listOf(LaneDirection.SLIGHT_LEFT),
+        "left_front_and_around_right" to listOf(LaneDirection.SLIGHT_LEFT),
+        "left_front_and_left" to listOf(LaneDirection.SLIGHT_LEFT),
+        "left_front_and_right" to listOf(LaneDirection.SLIGHT_LEFT),
+        "left_front_and_straight" to listOf(LaneDirection.SLIGHT_LEFT),
+        "right_and_around" to listOf(LaneDirection.RIGHT),
+        "right_and_around_right" to listOf(LaneDirection.RIGHT),
+        "right_and_left" to listOf(LaneDirection.RIGHT),
+        "right_and_left_and_around_right" to listOf(LaneDirection.RIGHT),
+        "right_and_left_front" to listOf(LaneDirection.RIGHT),
+        "right_and_right_front" to listOf(LaneDirection.RIGHT),
+        "right_and_straight_and_around_right" to listOf(LaneDirection.RIGHT),
+        "right_around_left" to listOf(LaneDirection.RIGHT),
+        "right_around_left_straight" to listOf(LaneDirection.RIGHT),
+        "right_around_straight" to listOf(LaneDirection.RIGHT),
+        "right_front_and_around_left" to listOf(LaneDirection.SLIGHT_RIGHT),
+        "right_front_and_around_right" to listOf(LaneDirection.SLIGHT_RIGHT),
+        "right_front_and_left" to listOf(LaneDirection.SLIGHT_RIGHT),
+        "right_front_and_right" to listOf(LaneDirection.SLIGHT_RIGHT),
+        "right_front_and_straight" to listOf(LaneDirection.SLIGHT_RIGHT),
+        "straight_and_around" to listOf(LaneDirection.STRAIGHT),
+        "straight_and_around_right" to listOf(LaneDirection.STRAIGHT),
+        "straight_and_left_and_around_right" to listOf(LaneDirection.STRAIGHT),
+        "straight_and_left_front" to listOf(LaneDirection.STRAIGHT),
+        "straight_and_right_and_around_right" to listOf(LaneDirection.STRAIGHT),
+        "straight_and_right_front" to listOf(LaneDirection.STRAIGHT),
+        "straight_around_left_right" to listOf(LaneDirection.STRAIGHT),
+        "straight_left_around" to listOf(LaneDirection.STRAIGHT),
+        "straight_right_around" to listOf(LaneDirection.STRAIGHT),
+    )
 
     /** `resName` is a platform type from the SDK and can be null; drop it, never throw. */
     fun fromResourceNames(names: List<String?>): List<NavLane> =
@@ -98,9 +179,16 @@ object LaneDrawableMapper {
             }
         }
         val recommended = if (specialLane) isBright else !isGray
+        val recommendedDirections = when {
+            specialLane || !recommended -> emptyList()
+            isBright -> dirs.distinct().sortedBy { orderOf(it) }
+            else -> PARTIAL_HIGHLIGHT_BRANCHES[body]
+                ?.filter { it in dirs }
+                ?: dirs.distinct().sortedBy { orderOf(it) }
+        }
         // Fixed display order: uturn -> left -> straight -> right.
         val ordered = dirs.distinct().sortedBy { orderOf(it) }
-        return NavLane(ordered, recommended)
+        return NavLane(ordered, recommended, recommendedDirections)
     }
 
     private fun orderOf(d: LaneDirection): Int = when (d) {

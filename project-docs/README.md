@@ -1,7 +1,7 @@
 # Velora 项目文档
 
-> 本目录是 **Velora 项目的长期知识库（当前发行版本 v3.1.5 / versionCode 44，tag `v3.1.5`）**，面向后续开发者、模型和 Harness。
-> 最后核对时间：**2026-12-17**（2026-12-17 发布 `v3.1.5 / 44`：重绘三向组合车道箭头 `FORK_BOTH` 消除翼片粘连并仅微扩三向单格宽度，同时加固 MiMo TTS 转向词停顿与第三声 `zhuǎn` 发音提示；同日早些时候发布并真机验收 `v3.1.4 / 43`；2026-12-16 发布 `v3.1.3 / 42`；2026-12-15 同步工作区目录重组；2026-12-07 已完成文档大瘦身与冷热归档，主目录仅保留现行内容）。
+> 本目录是 **Velora 项目的长期知识库（当前发行版本 v3.1.6 / versionCode 45，tag `v3.1.6`）**，面向后续开发者、模型和 Harness。
+> 最后核对时间：**2026-12-18**（2026-12-18 发布 `v3.1.6 / 45`：百度端复合车道推荐方向分支级高亮（基于 `carnavi:9.0.2` 15 位方向位掩码字节码核实 + 单测，真机观感未验证）；2026-12-17 发布 `v3.1.5 / 44`：重绘三向组合车道箭头 `FORK_BOTH` 消除翼片粘连并仅微扩三向单格宽度，同时加固 MiMo TTS 转向词停顿与第三声 `zhuǎn` 发音提示；同日早些时候发布并真机验收 `v3.1.4 / 43`；2026-12-16 发布 `v3.1.3 / 42`；2026-12-15 同步工作区目录重组；2026-12-07 已完成文档大瘦身与冷热归档，主目录仅保留现行内容）。
 > 依据：当前工作区代码 + `git log/status` + 冷归档历史文档。
 > 原则：**代码是实现的最终依据；开发日志和旧文档只作线索。改过代码 ≠ 已验证；工作区有代码 ≠ 已进入主线。**
 
@@ -29,18 +29,18 @@ Velora（包名 `com.zouhu.speedlimit`）是一个独立 Android GPS 限速巡�
 
 | 项 | 值 |
 |---|---|
-| 当前版本 | **3.1.5 / versionCode 44**（`2.10.0` 已跳过）；发行 tag `v3.1.5` 已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.5` |
-| 历史发行 tag | `v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留；2.9.2 代码基线 commit `bbdc2a6` |
+| 当前版本 | **3.1.6 / versionCode 45**（`2.10.0` 已跳过）；发行 tag `v3.1.6` 已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.6` |
+| 历史发行 tag | `v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留；2.9.2 代码基线 commit `bbdc2a6` |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
 | 平台配置 | `compileSdk 36`、`minSdk 26`、`targetSdk 34`、`arm64-v8a` 单 ABI；`pageSizeCompat="enabled"` 兼容百度 4 KB 导航库 |
-| 自动化基线 | JVM **353 / 351 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
-| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.5-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.5`；`124,518,172` bytes / 118.75 MiB，SHA-256 `9F45D0B914D7689D4EAFA307E02D4686B68F935CDAD34CD1B4901366CB8DEADB`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，不含 `ProbeActivity`，包含 7 连点隐藏开发者选项「诊断与日志」与演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **358 / 356 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.5 发版基线 353 / 351 passed 新增 +5 条）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
+| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.6-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.6`；`124,518,172` bytes / 118.75 MiB，SHA-256 `D43E2C349E33F22DC2FD28D653E0397A3B9AADE00BB5C7A0E116879A7BE1A4FF`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，不含 `ProbeActivity`，包含 7 连点隐藏开发者选项「诊断与日志」与演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1`（输出至 `dist/Velora-preview-debug.apk`）本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `b81fd2b` 冻结包已清理 |
-| 工作区与目录 | 本地工程目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**，原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览；`main` 与 `v3.1.5` tag 已推送 `origin`（`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送）；本机保留备份分支 `backup/full-audit-20261203`、`exp/nav-activity`（已结项归档）；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
+| 工作区与目录 | 本地工程目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**，原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览；`main` 与 `v3.1.6` tag 已推送 `origin`（`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送）；本机保留备份分支 `backup/full-audit-20261203`、`exp/nav-activity`（已结项归档）；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 | 近期真机验收 | v3.1.4 路线预览页 3+ 条路线横向滑动卡片与预估高速过路费展示（2026-12-17 正式版真机实测满意通过）；v3.1.2 正式版 7 连点版本号唤出开发者选项、统一「诊断与日志」页（4 格状态卡/日志与实时双 Tab/清空二次确认/一键脱敏分享）及正式版演示与零百模拟隔离（2026-12-13 真机实测满意通过）；v3.1.1 巡航/导航电子眼限速独立标红与巡航全屏四边红光闪烁（2026-12-10 真机经演示页验收通过，已移除超速提示音及开关）；v3.1.0 零百极简界面、自动待命流程、本地 MiMo 离线 60/100 语音试听（默认冰糖）与历史单删二次确认（2026-12-10 真机经模拟面板验收通过）；B19 冷启动首次展开小地图流畅度（`00f59f7`，真机冷启动实测通过）；B18 加固（`6ccbf0c`，室内冒烟通过）；导航态与主页 UI/动效/交互（`a19f41f`，演示页真机复测通过）；零百历史/一键回正/路况开关/导航 HUD/总览相机/视角高度（`b81fd2b`）；搜索排序与终点圆点（`e2106a9`）；设置页跟手度（`a4f4f9f`） |
-| **待真实道路路测** | 巡航/导航基于电子眼/区间自身限速的实车标红与纯 HTTP 降级；零百实车 0–100 精度、100 km/h 听语音松油门/电车动能回收与 `12 km/h` 终点容差匹配、实车振动下加速度计误触率与车载蓝牙闲置唤醒播报；导航态 HTTP 巡航电子眼 / 区间测速 / `PassedCameraTracker` 过点淘汰、码值 `53` 过滤、丢星恢复重查；其余见 `BUG_TRACKER.md` §3 |
+| **待真实道路路测** | 巡航/导航基于电子眼/区间自身限速的实车标红与纯 HTTP 降级；零百实车 0–100 精度、100 km/h 听语音松油门/电车动能回收与 `12 km/h` 终点容差匹配、实车振动下加速度计误触率与车载蓝牙闲置唤醒播报；导航态 HTTP 巡航电子眼 / 区间测速 / `PassedCameraTracker` 过点淘汰、码值 `53` 过滤、丢星恢复重查；v3.1.6 复合车道分支分色真机观感与真实道路 `resName` 样本；其余见 `BUG_TRACKER.md` §3 |
 
-> 读文档先记住：**当前版本是 `v3.1.5`（versionCode 44）。** 任何“已验证”必须区分「真机演示/模拟/室内冒烟」与「真实道路路测」。
+> 读文档先记住：**当前版本是 `v3.1.6`（versionCode 45）。** 任何“已验证”必须区分「真机演示/模拟/室内冒烟」与「真实道路路测」。
 
 ### 2.1 历史沿革（冷归档）
 
@@ -103,16 +103,16 @@ mimo.api.key=...      # 小米 MiMo TTS
 
 ## 7. 本目录文档职责（冷热分离）
 
-### 主目录（v3.1.5 现行热文档，新会话直接全读）
+### 主目录（v3.1.6 现行热文档，新会话直接全读）
 
 | 文件 | 只负责 |
 |---|---|
 | `README.md` | 项目简介、版本状态、技术栈、环境、构建运行、目录、文档索引、证据等级 |
 | `HANDOFF.md` | 交接基线、当前事实快照、待办与待验证清单、关键边界、关键代码入口 |
-| `IMPLEMENTATION_STATUS.md` | v3.1.5 基线事实、v3.0.0 组成摘要、**历史归档索引**、v3.0.0+ 实施记录区 |
+| `IMPLEMENTATION_STATUS.md` | v3.1.6 基线事实、v3.0.0 组成摘要、**历史归档索引**、v3.0.0+ 实施记录区 |
 | `PRODUCT_REQUIREMENTS.md` | 产品定位、核心功能、预期行为、当前验收状态 |
 | `ARCHITECTURE.md` | 真实架构、模块、依赖、数据流、关键实现、架构边界 |
-| `DECISIONS_AND_BOUNDARIES.md` | 仍生效的技术/产品决策、边界、禁止事项（已与 v3.1.5 源码逐条对齐） |
+| `DECISIONS_AND_BOUNDARIES.md` | 仍生效的技术/产品决策、边界、禁止事项（已与 v3.1.6 源码逐条对齐） |
 | `BUG_TRACKER.md` | 现行已知限制、SDK/商务硬边界、待真机/真实道路验证项、文档与代码一致性复核 |
 | `OPEN_QUESTIONS.md` | 仍未解决 / 待真实道路验证 / 待决策事项 + 已关闭问题极简索引 |
 | `DESIGN_SYSTEM.md` | 现行设计 Token、同心圆角、弹簧动效、自绘组件、页面级硬约束、避坑教训 |
@@ -136,7 +136,7 @@ mimo.api.key=...      # 小米 MiMo TTS
 ## 8. 证据等级（全文统一）
 
 - **【代码确认】**：当前工作区源码直接可见，未依赖运行。
-- **【单测确认】**：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端覆盖；当前 **353 tests / 351 passed / 0 failures / 2 live skipped**（v3.1.4 为 348，v3.1.3 为 346，v3.1.2 为 338，3.1.1 为 332，3.1.0 为 320，3.0.0 为 308，2.9.5 为 193，2.9.4 封版时为 166）。**单测绿 ≠ 功能验收。**
+- **【单测确认】**：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端覆盖；当前 **358 tests / 356 passed / 0 failures / 2 live skipped**（v3.1.5 为 353，v3.1.4 为 348，v3.1.3 为 346，v3.1.2 为 338，3.1.1 为 332，3.1.0 为 320，3.0.0 为 308，2.9.5 为 193，2.9.4 封版时为 166）。**单测绿 ≠ 功能验收。**
 - **【真机确认】**：有用户/真机反馈或日志；文档会注明版本/日期，并区分「真机演示/室内冒烟」与「真实道路路测」。
 - **【未验证】**：代码存在，但没有真机/独立运行证据。
 - **【阻塞】**：依赖百度授权/工单/外部条件。

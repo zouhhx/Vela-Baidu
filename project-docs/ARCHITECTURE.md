@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Velora 真实技术架构
 
-> 基线：**v3.1.5 / versionCode 44**（发行 tag `v3.1.5` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
+> 基线：**v3.1.6 / versionCode 45**（发行 tag `v3.1.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-18 更新）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
@@ -154,9 +154,9 @@ providerFlow.flatMapLatest { observeRoadData() }
    - `manager.onCreate(activity, config)` → guideView；
    - `NavTrace.arm()` 多次抢回 crash handler；
    - guideView 可见、放在 `NaviGuideHost`（地图下方）；
-   - 等待布局后 `onStart/onResume`；引导回调中 `parseNavManeuver` 解析全部 96 种 `turn_*.png`，`LaneDrawableMapper` 解码 `2cross`/`3cross` 与 `!isGray` 推荐态。
+   - 等待布局后 `onStart/onResume`；引导回调中 `parseNavManeuver` 解析全部 96 种 `turn_*.png`，`LaneDrawableMapper` 解码 `2cross`/`3cross`、`!isGray` 推荐态与基于 `model.m` 位掩码的 `NavLane.recommendedDirections`（分支级推荐）。
 3. 回调：`IBNaviListener`/`TrafficLightListener` 全部包 `guardedActive()`，异常只记 `[CALLBACK]`，避免 SDK 线程杀进程；`IBNTTSManager.IBNOuterTTSPlayerCallback` 接管百度原生播报文本（含 `getTTSState()` 与 `TTSPlayerControl.setTTSPlayStatus`），通过 `NativeTtsDispatcher` 顺序调度至 `TtsPlayer.speakAndWait()`。
-4. HUD：`NavHud` 读 `NavUiState` 与 `NavAlertResolver` 产出的 `NavAlertState`，展示顶部全宽一体化转向 + 嵌入式高对比车道 + 条件平滑收展第 3 行 `60dp` 红底电子眼/区间提醒栏、左下角 `80dp` 等宽纯竖向三卡（**当前道路限速 → 区间均速 → 实时车速**）、条件显隐「回正」胶囊（`shouldShowNavRecenter`）、ETA、总览/淡红警示退出（配 `SlmDialog` 二次确认），以及 `SEVERE` 态同步呼吸的 100% 触摸穿透全屏四边红光 `SevereEdgeGlow`；在 `CruiseScreen` 中外包 `SpeedLimitMeterTheme(darkTheme = resolvedTheme.navDark)` 以支持导航夜间防眩目。
+4. HUD：`NavHud` 读 `NavUiState` 与 `NavAlertResolver` 产出的 `NavAlertState`，展示顶部全宽一体化转向 + 嵌入式高对比车道（复合箭头按 `recommendedDirections` 仅对推荐分支分色：推荐分支原色、其余分支半透明置灰，单方向/非推荐/特殊/空/全覆盖/无交集回退整支统一色）+ 条件平滑收展第 3 行 `60dp` 红底电子眼/区间提醒栏、左下角 `80dp` 等宽纯竖向三卡（**当前道路限速 → 区间均速 → 实时车速**）、条件显隐「回正」胶囊（`shouldShowNavRecenter`）、ETA、总览/淡红警示退出（配 `SlmDialog` 二次确认），以及 `SEVERE` 态同步呼吸的 100% 触摸穿透全屏四边红光 `SevereEdgeGlow`；在 `CruiseScreen` 中外包 `SpeedLimitMeterTheme(darkTheme = resolvedTheme.navDark)` 以支持导航夜间防眩目。
 5. 退出：`stop()` 主线程化、重入保护；`pre-destroy` 清场景 → `onPause/onStop/onDestroy(false)` → 移除 guideView → `applyNaviDisplaySettings(false)` → `post-destroy` 清场景（传 `dark = appDark`、浏览态参数 `0`、`removeNaviMapListener`、`restoreMapMode`）+ `sceneRevision++`（驱动 `MapScreen` 执行 `restoreTextureMapController(view, dark)` + `applyMapTheme`）→ 600ms verify。
 6. 日夜：`ThemePolicy.resolve` 统一裁决 `appDark`/`navDark`/`naviAutoMode`/`mapDark`；`MapSceneController.applyNaviDayNight` 调用官方 `getProfessionalNaviSettingManager().setDayNightMode(AUTO=1 / DAY=2 / NIGHT=3, 0)` + `BNMapController.setNightMode` + `setDayNightMode`；`onDayNightChanged` 在 `naviAutoMode=true` 时把 SDK 昼夜回传到 `sdkNightMode` 驱动 `TextureMapView` 与 `NavHud`，强制深色模式下重申锁定夜间。
 
@@ -232,8 +232,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
 - `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；公开 Release 包经 `tools/release-apk.ps1` 一键执行单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与安全校验。
 - `build.ps1` → `dist/Velora-preview-debug.apk`（本地调试预览包）；`test.ps1` → `testDebugUnitTest`；`tools/release-apk.ps1` → `Velora-v<version>-public.apk`。
-- 当前版本基线：**3.1.5 / 44**（发行 tag `v3.1.5` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
-- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，v3.1.3 以 `v3.1.3`（`bf93a8a`）为准，v3.1.4 以 `v3.1.4`（`7a42824`）为准，当前以 `v3.1.5` 为准。
+- 当前版本基线：**3.1.6 / 45**（发行 tag `v3.1.6` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
+- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，v3.1.3 以 `v3.1.3`（`bf93a8a`）为准，v3.1.4 以 `v3.1.4`（`7a42824`）为准，v3.1.5 以 `v3.1.5`（`8af6a35`）为准，当前以 `v3.1.6` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
 

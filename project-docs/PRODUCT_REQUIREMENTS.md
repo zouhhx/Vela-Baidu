@@ -1,6 +1,6 @@
 # PRODUCT_REQUIREMENTS.md — 产品定位、功能需求与当前验收状态
 
-> 版本基线：**v3.1.5 / versionCode 44**（发行 tag `v3.1.5` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-17 更新）。
+> 版本基线：**v3.1.6 / versionCode 45**（发行 tag `v3.1.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-18 更新）。
 > 本文只写“产品要什么/现在做到什么”；技术实现见 `ARCHITECTURE.md`，Bug 见 `BUG_TRACKER.md`，未决问题见 `OPEN_QUESTIONS.md`。
 
 ---
@@ -52,8 +52,8 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 ### 2.4 车道
 
 - 巡航态：需要百度车信 `lane_arrow`；百度明确为商业收费，用户已决定不再讨论/不采购；**巡航车道不显示是外部能力缺失，不是解析漏读**。
-- 导航态：使用百度 Navi SDK 的 `BNavLineItem.resName` → `LaneDrawableMapper`（含 `2cross`/`3cross` 复合缩写解码），仅“可用 drawable 方向”，不是结构化车道；方向型车道非 `_gray` 即推荐高亮，特殊车道以 `_bright` 为准。
-- 车道组合图标与主转向箭头采用圆角极简矢量绘制（丁字路口左+右为直角分叉；v3.1.5 重绘三向组合 `FORK_BOTH` 为 `1.28:1` 宽画布并仅微扩三向单格宽度，保持 `60dp` 托盘高度与统一物理线宽），2.9.0 起有纯函数 + 单测锁定，`5c8d497` 补齐 96 种 `turn_*.png` 与组合车道映射。
+- 导航态：使用百度 Navi SDK 的 `BNavLineItem.resName` → `LaneDrawableMapper`（含 `2cross`/`3cross` 复合缩写解码），仅“可用 drawable 方向”，不是结构化车道；方向型车道非 `_gray` 即推荐高亮，特殊车道以 `_bright` 为准；`resName` 同时 1:1 编码 `carnavi:9.0.2` 的 15 位方向位掩码，复合车道可解析 `NavLane.recommendedDirections` 供 `LaneGuide` 做推荐分支分色（`_bright` 全亮、`_gray` 无推荐，其余仅真子集分支分色）。
+- 车道组合图标与主转向箭头采用圆角极简矢量绘制（丁字路口左+右为直角分叉；v3.1.5 重绘三向组合 `FORK_BOTH` 为 `1.28:1` 宽画布并仅微扩三向单格宽度，保持 `60dp` 托盘高度与统一物理线宽；v3.1.6 支持复合车道推荐方向真子集的分支级双层分色），2.9.0 起有纯函数 + 单测锁定，`5c8d497` 补齐 96 种 `turn_*.png` 与组合车道映射。
 
 ### 2.5 地图
 
@@ -126,7 +126,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 - 加速度计辅助是可选开关（默认关闭，持久化）；只在 `AccelActivity` 前台且存在准备/测试会话时注册，退出或退后台立即注销；候选必须由 GNSS 速度确认，不参与终点判定，不把传感器值当成绩。无 GPS/信号弱时只显示等待/无效，不伪造时间。
 - 性能测试页随全局「外观模式」在 `LightSlmColors` / `DarkSlmColors` 间自动切换（保持 Velora 极简卡片风格，不堆叠赛车元素与冗余文案）。
 
-## 3. 当前验收状态（2026-12-17，v3.1.5 / 44）
+## 3. 当前验收状态（2026-12-18，v3.1.6 / 45）
 
 > 状态：✅ 真机/单测确认；🟡 代码完成、未真机或待真实道路路测；⛔ 外部阻塞；❌ 未实现/已知缺口；❓ 待确认。
 
@@ -141,7 +141,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 | 巡航红绿灯显示 | `LampDynamicClient` + `TrafficLightCapsule` | ✅/🟡 | 2.3.8 用户确认三色+倒计时；2.3.9/2.9.2 稳定性/两行视觉未确认 |
 | 红绿灯多方向 | `TrafficLightInfo.directions` | 🟡 | 代码/第一版两行 UI；最终视觉未确认 |
 | 巡航车道 | 依赖车信 | ⛔/关闭 | 百度明确商业收费；用户不再讨论/不采购 |
-| 导航车道与转向图标 | `parseNavManeuver` + `LaneDrawableMapper` + `LaneGuide` + `NavHud` | ✅(单测)/🟡 | `5c8d497` 修复 96 种 `turn_*.png` 映射、`2cross`/`3cross` 组合车道与圆角矢量重绘；v3.1.5（`8af6a35`）重绘三向 `FORK_BOTH` 宽画布与微扩单格宽度；**待真机路试确认** |
+| 导航车道与转向图标 | `parseNavManeuver` + `LaneDrawableMapper` + `LaneGuide` + `NavHud` | ✅(单测)/🟡 | `5c8d497` 修复 96 种 `turn_*.png` 映射、`2cross`/`3cross` 组合车道与圆角矢量重绘；v3.1.5（`8af6a35`）重绘三向 `FORK_BOTH` 宽画布与微扩单格宽度；v3.1.6 新增复合车道推荐方向分支级高亮（`NavLane.recommendedDirections` + 双层分色，字节码核实 + 单测）；**真机实景/路试确认仍待验证** |
 | 主页/展开地图 | 同 View 缩放位移 + 预热/延后导航初始化 | ✅ | 2026-12-06 真机冷启动实测通过（B19 `00f59f7`，+4 单测）：冷启动首次展开动画流畅无卡顿，防重影快照与柔缓弹簧保持完好 |
 | 跨城搜索 | `NavSearchScreen` | ✅ | 2026-11-19 用户确认“可以” |
 | 搜索排序/子POI/交互体验 | `NavSearchScreen` + `SearchRanking` + `SearchHistoryStore` | ✅ 真机 + 18 JVM | 2026-12-05 真机实测通过（`e2106a9`）：地标缩写主站居首、子 POI 芯片切换、历史实时距离与单条删除、预览顶栏返回流 |
@@ -165,7 +165,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 | 路线预览横滑卡片与预估高速过路费 | `NavSearchScreen` + `BaiduNavSource` | ✅(真机实测) | 2026-12-17 v3.1.4（`7a42824`）正式版签名包真机实测通过：3+ 路线横向 `LazyRow`（2 满卡 + 露边）与 `BNRoutePlanItem.getToll()` 预估过路费极简展示 |
 | 红队审计 6 项修补（近端相机优先/区间文案/红绿灯缺戳/零百门控/脱敏/大致位置） | `MergedBaiduProvider` / `IntervalEngine` / `BaiduHorizonProvider` / `AccelViewModel` / `DiagReportBuilder` / `MainActivity` | ✅(单测)/🟡 | 2026-12-16 v3.1.3（`f1a658d`）完成代码与单测覆盖；真机交互与真实道路表现待验证 |
 
-> **2026-12-17 状态结论（v3.1.5 / versionCode 44）**：`app/build.gradle` = **v3.1.5（versionCode 44）**，`main` 与 tag `v3.1.5` 已推送 `origin` 且公开包已上传 GitHub Release `v3.1.5`；在 v3.1.4（路线预览横滑卡片与过路费已于 2026-12-17 真机验收）基础上，完成三向组合车道箭头 `FORK_BOTH` 重绘与 MiMo TTS 转向词停顿及第三声 `zhuǎn` 发音加固（两项目前为【单测确认 / 真机与听感未验证】）；公开包 `<工作区>/Velora-Baidu/Velora-v3.1.5-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `9F45D0B914D7689D4EAFA307E02D4686B68F935CDAD34CD1B4901366CB8DEADB`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍待实车路测（未验证）**；全量单测 **353** 条（debug/release 双端 351 通过 / 2 真网跳过 / 0 失败）。
+> **2026-12-18 状态结论（v3.1.6 / versionCode 45）**：`app/build.gradle` = **v3.1.6（versionCode 45）**，`main` 与 tag `v3.1.6` 已推送 `origin` 且公开包已上传 GitHub Release `v3.1.6`；在 v3.1.5（三向组合车道箭头 `FORK_BOTH` 重绘与 MiMo TTS 转向词停顿/第三声 `zhuǎn` 加固，仍为【单测确认 / 真机与听感未验证】）基础上，完成百度端复合车道推荐方向分支级高亮（`carnavi:9.0.2` 15 位方向位掩码字节码核实 + 单测；真机观感与真实道路 `resName` 样本【未验证】）；公开包 `<工作区>/Velora-Baidu/Velora-v3.1.6-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `D43E2C349E33F22DC2FD28D653E0397A3B9AADE00BB5C7A0E116879A7BE1A4FF`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍待实车路测（未验证）**；全量单测 **358** 条（debug/release 双端 356 通过 / 2 真网跳过 / 0 失败，较 v3.1.5 基线 353 净增 +5）。
 
 ## 4. 非目标 / 明确不做
 
