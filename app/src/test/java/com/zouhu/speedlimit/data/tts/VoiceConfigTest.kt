@@ -88,4 +88,20 @@ class VoiceConfigTest {
         assertEquals("叮咚买菜附近右转", realWord.text)
         assertFalse(realWord.playBeep)
     }
+
+    @Test
+    fun sanitizerRewritesArriveEnterDestinationCopyWithoutTouchingNormalTurns() {
+        val fixed = BaiduTtsTextSanitizer.sanitize("前方50米，到达进入目的地")
+        assertEquals("前方50米，到达目的地", fixed.text)
+        assertFalse(fixed.playBeep)
+
+        val standalone = BaiduTtsTextSanitizer.sanitize("到达进入目的地")
+        assertEquals("到达目的地", standalone.text)
+
+        val normalTurn = BaiduTtsTextSanitizer.sanitize("前方500米，右转进入仙林大道")
+        assertEquals("前方500米，右转进入仙林大道", normalTurn.text)
+
+        val alreadyArrived = BaiduTtsTextSanitizer.sanitize("已到达目的地")
+        assertEquals("已到达目的地", alreadyArrived.text)
+    }
 }

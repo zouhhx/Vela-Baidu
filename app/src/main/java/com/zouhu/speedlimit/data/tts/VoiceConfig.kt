@@ -162,6 +162,7 @@ object BaiduTtsTextSanitizer {
 
         text = POLYPHONIC_PINYIN.replace(text, "")
             .replace(MULTI_SPACE, " ")
+            .replace("到达进入目的地", "到达目的地")
             .trim()
 
         if (text.length > 500) {

@@ -63,3 +63,31 @@
 - 遗留/存疑：v3.1.6 复合车道分支分色真机观感与真实道路 `resName` 样本仍为【未验证】；v3.1.5 三向箭头真机观感与 MiMo TTS 听感、v3.1.3 红队 6 项、真实道路/实车项仍为【未验证】。
 
 当前进度：`v3.1.6 / 45` 已完成文档同步、提交、签名构建、推送与 GitHub Release 发布；无进行中的代码改动。未完成事项：v3.1.6 分支分色真机观感与真实道路 `resName` 样本，以及既有真实道路/实车未验证项待真机与路试反馈。
+
+## [006] 修复「到达进入目的地」错误播报文案（精简 + 原生 TTS 清洗） — 2026-12-19
+
+- 动机/来源：用户反馈高德端已修复「到达进入目的地」错误播报文案，按选择 A 向高德端确认 5 点做法后，用户确认按方案执行并一并纳入百度原生 TTS 清洗。
+- 涉及文件：`app/src/main/java/com/zouhu/speedlimit/data/tts/NavVoiceText.kt`、`app/src/main/java/com/zouhu/speedlimit/data/tts/VoiceConfig.kt`、`app/src/test/java/com/zouhu/speedlimit/data/tts/NavVoiceTextTest.kt`、`app/src/test/java/com/zouhu/speedlimit/data/tts/VoiceConfigTest.kt`；同步 `project-docs/`（`DECISIONS_AND_BOUNDARIES.md`、`ARCHITECTURE.md`、`PRODUCT_REQUIREMENTS.md`、`BUG_TRACKER.md`、`HANDOFF.md`、`README.md`、`OPEN_QUESTIONS.md`、`IMPLEMENTATION_STATUS.md`）与本记录。
+- 改动内容：
+  1. **精简播报**：`NavVoiceText.navVoiceCue()` 在通用「`maneuverText` + 进入 + `roadName`」模板前特判 `turn.maneuver == NavManeuver.ARRIVE`，固定 `road = "目的地"`、文案 `前方${spokenM}米，到达目的地`、去重 key `turn|ARRIVE|目的地|${node}`；保留 `nav.arrived > nav.reroute > turn` 优先级、`nav.arrived` 的「已到达目的地」分支、`resolveVoiceDistance` 1000/500/300/100/50 节点与 `maneuverText(ARRIVE) == "到达"`；不改 `BaiduNavSource.compactVoiceCueFlow` 的 `distinctUntilChangedBy { it?.key }` 顺序与 UI 文案。
+  2. **百度原生 TTS 清洗**：`VoiceConfig.BaiduTtsTextSanitizer.sanitize()` 增加精确短语替换「到达进入目的地」→「到达目的地」，覆盖 `IBNOuterTTSPlayerCallback` → `NativeTtsDispatcher` 链路，不影响普通「进入{道路名}」「到达目的地」「已到达目的地」。
+  3. **单测 +3 条**：`NavVoiceTextTest` +2（`ARRIVE` 带/不带 `roadName`、550–1000m 就近百米与 key；`arrived=true` 且存在 stale `ARRIVE` turn 仍返回「已到达目的地」），`VoiceConfigTest` +1（原生清洗含正常转向/已到达不变）。
+- 发现的问题：百度精简播报根因是通用模板把 `ARRIVE` 的「到达」与 `roadName=目的地` 拼成「到达进入目的地」；百度原生 SDK 是否实际下发该错误短语无真机样本，已按高德端建议做低风险防御性精确清洗；`maneuverText(ARRIVE)` 未改，避免影响既有复用与单测。
+- 验证：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端 **361 total / 359 passed / 0 failures / 2 live skipped**（较 v3.1.6 发版基线 358 / 356 新增 +3 条）；未升版本号（仍 `3.1.6 / 45`），未提交、未推送、未打 Release。
+- 遗留/存疑：真机导航到达播报实际听感与百度原生模式实机表现【未验证】；到达前「前方X米，到达目的地」与到达后「已到达目的地」按高德端做法正常顺序衔接，未额外压制前一句。
+
+当前进度：已完成「到达进入目的地」文案修复（精简播报 `ARRIVE` 固定文案 + 原生 TTS 精确清洗）与双端单测（361 / 359 passed / 2 skipped），并同步项目文档与本记录；未升版本、未提交/推送/发版。未完成事项：真机/实机听感与百度原生模式实际下发样本待验证，以及既有真实道路/实车未验证项待反馈。
+
+## [007] 版本号升至 3.1.7 / 46、同步发布文档并用 release-apk.ps1 构建签名包 — 2026-12-19
+
+- 动机/来源：用户要求提交 commit、构建 Release 包、推送并把 APK 上传到 Release；核对仓库现状：`v3.1.6 / 45` 已发布且 `main`/`origin/main` 位于 `e8d4767`，到达播报文案修复为 v3.1.6 之后的新增量，按既有 patch 递增习惯定为 `v3.1.7 / versionCode 46`（`2.10.0` 仍跳过）。
+- 涉及文件：`app/build.gradle`、根 `README.md`、`project-docs/README.md`、`project-docs/HANDOFF.md`、`project-docs/IMPLEMENTATION_STATUS.md`、`project-docs/PRODUCT_REQUIREMENTS.md`、`project-docs/DECISIONS_AND_BOUNDARIES.md`、`project-docs/BUG_TRACKER.md`、`project-docs/OPEN_QUESTIONS.md`、`project-docs/DESIGN_SYSTEM.md`、`project-docs/ARCHITECTURE.md`、`project-docs/VA_C01_CAMERA_CAPTURE_FORMAT.md`、`TAKEOVER_LOG.md`。
+- 改动内容：
+  1. `app/build.gradle` 升至 `versionCode 46` / `versionName "3.1.7"`；根 `README.md` 的「直接安装」版本改为 `v3.1.7`（在线演示链接 `?v=3.1.5` 保持不变）。
+  2. 将 `project-docs/` 十份现行热文档的版本基线、当前版本表、历史 tag 列表、发布包信息与验收状态同步至 `v3.1.7 / 46`；`IMPLEMENTATION_STATUS.md` §4.8 从「v3.1.6 后未发版增量」转正为 `v3.1.7` 实施记录并补充签名构建/发布核验；未改冷归档与只读文件。
+  3. 本记录追加 [007]，待后续提交/推送/发布结果另记 [008]。
+- 发现的问题：`processReleaseResources` 仍有 SDK 既有告警 `removing resource com.zouhu.speedlimit:string/nsdk_string_rg_fuzzy_panel_prefix without required default value`（非本次引入，构建成功）；16 KB 对齐仍仅百度导航库 `libapp_BaiduNaviApplib.so` 为 4 KB（既有 SDK 边界）。
+- 验证：`tools/release-apk.ps1` 端到端成功（`testReleaseUnitTest` 361 total / 359 passed / 0 failures / 2 live skipped、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 `bb2723230a06555df9512fd4f2fe0726cc9fd15e` 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.7-public.apk`：`124,518,172` bytes / 118.75 MiB，SHA-256 `9E3524ADD06E8416F5717428F6EDD82C110DBD72130F5FD171789E2C8573194D`；`aapt2 dump badging` 确认 `versionCode='46' versionName='3.1.7'`；`tools/check_16kb_alignment.py Velora-v3.1.7-public.apk` 6 个 arm64 库 OK、仅已知 `libapp_BaiduNaviApplib.so` 4 KB。
+- 遗留/存疑：v3.1.7 到达播报文案修复的真机/实机听感与百度原生模式实际下发样本仍为【未验证】；截至本条尚未提交、推送或创建 GitHub Release。
+
+当前进度：`v3.1.7 / 46` 文档已同步、签名公开包已构建校验，下一步执行提交、推送与 GitHub Release 发布并追加 [008]。

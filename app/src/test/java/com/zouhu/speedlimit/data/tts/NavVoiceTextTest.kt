@@ -20,6 +20,36 @@ class NavVoiceTextTest {
     }
 
     @Test
+    fun `arrive turn uses fixed destination copy and key`() {
+        val withRoad = navVoiceCue(
+            NavUiState().copy(turn = NavTurn(90, "目的地", NavManeuver.ARRIVE)),
+        )
+        assertEquals("前方100米，到达目的地", withRoad?.text)
+        assertEquals("turn|ARRIVE|目的地|100", withRoad?.key)
+
+        val withoutRoad = navVoiceCue(
+            NavUiState().copy(turn = NavTurn(40, "", NavManeuver.ARRIVE)),
+        )
+        assertEquals("前方50米，到达目的地", withoutRoad?.text)
+        assertEquals("turn|ARRIVE|目的地|50", withoutRoad?.key)
+
+        val rounded = navVoiceCue(
+            NavUiState().copy(turn = NavTurn(620, "任意终点名", NavManeuver.ARRIVE)),
+        )
+        assertEquals("前方600米，到达目的地", rounded?.text)
+        assertEquals("turn|ARRIVE|目的地|1000", rounded?.key)
+    }
+
+    @Test
+    fun `arrived wins over a stale arrive turn`() {
+        val nav = NavUiState().copy(
+            arrived = true,
+            turn = NavTurn(90, "目的地", NavManeuver.ARRIVE),
+        )
+        assertEquals("已到达目的地", navVoiceCue(nav)?.text)
+    }
+
+    @Test
     fun `reroute is spoken without distances`() {
         assertEquals("偏航，正在重新规划路线", navVoiceCue(NavUiState().copy(reroute = true))?.text)
     }

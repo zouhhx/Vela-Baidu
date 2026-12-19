@@ -52,11 +52,12 @@ fun navVoiceCue(nav: NavUiState): NavVoiceCue? {
     if (nav.reroute) return NavVoiceCue("reroute", "偏航，正在重新规划路线")
     val turn = nav.turn ?: return null
     val (node, spokenM) = resolveVoiceDistance(turn.distanceM) ?: return null
-    val road = turn.roadName.trim()
-    val text = if (road.isNotEmpty()) {
-        "前方${spokenM}米，${maneuverText(turn.maneuver)}进入$road"
-    } else {
-        "前方${spokenM}米，${maneuverText(turn.maneuver)}"
+    val isArrive = turn.maneuver == NavManeuver.ARRIVE
+    val road = if (isArrive) "目的地" else turn.roadName.trim()
+    val text = when {
+        isArrive -> "前方${spokenM}米，到达目的地"
+        road.isNotEmpty() -> "前方${spokenM}米，${maneuverText(turn.maneuver)}进入$road"
+        else -> "前方${spokenM}米，${maneuverText(turn.maneuver)}"
     }
     return NavVoiceCue(
         key = "turn|${turn.maneuver}|$road|$node",
