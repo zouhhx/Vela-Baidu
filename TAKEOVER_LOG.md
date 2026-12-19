@@ -91,3 +91,14 @@
 - 遗留/存疑：v3.1.7 到达播报文案修复的真机/实机听感与百度原生模式实际下发样本仍为【未验证】；截至本条尚未提交、推送或创建 GitHub Release。
 
 当前进度：`v3.1.7 / 46` 文档已同步、签名公开包已构建校验，下一步执行提交、推送与 GitHub Release 发布并追加 [008]。
+
+## [008] 提交、推送并发布 GitHub Release v3.1.7 — 2026-12-19
+
+- 动机/来源：完成用户要求的提交 commit、构建 Release 包、git push 与上传 APK 到 Release。
+- 涉及文件：`TAKEOVER_LOG.md`（本条；其余改动见 [006]/[007] 及发版提交 `6850a1b9cef4c56b810ec38b414532f2519548fb`）。
+- 改动内容：将到达播报文案修复、单测、版本号 `3.1.7 / 46` 与项目文档同步一并提交为 `6850a1b`（`fix(tts),release: fix arrival guidance copy and sanitize native TTS (v3.1.7)`）；创建并推送附注 tag `v3.1.7`（tag 对象 `e2f5b1409424dafaf77fbc831a35c8acd9f820a3`）；上传 `Velora-v3.1.7-public.apk` 到 GitHub Release `v3.1.7`。
+- 发现的问题：无新增阻塞；SDK 既有 `processReleaseResources` 告警与 4 KB 导航库边界不变。
+- 验证：`git push origin main` 成功（`e8d4767..6850a1b`）；`git push origin v3.1.7` 成功；Release `https://github.com/zouhhx/Velora-Baidu/releases/tag/v3.1.7` 已发布（非 Draft、非 Prerelease、Latest），资产 `Velora-v3.1.7-public.apk` `124,518,172` bytes，SHA-256 `9e3524add06e8416f5717428f6edd82c110dbd72130f5fd171789e2c8573194d`；APK 由 `tools/release-apk.ps1` 构建并校验（`testReleaseUnitTest` 361 / 359 passed / 2 skipped、`debuggable=false`、无 `ProbeActivity`、原签名 SHA-1 不变、16 KB zipalign）。
+- 遗留/存疑：v3.1.7 到达播报文案修复真机/实机听感与百度原生模式实际下发样本仍为【未验证】；v3.1.6 复合车道分支分色真机观感、v3.1.5 三向箭头与 MiMo TTS 听感、v3.1.3 红队 6 项、真实道路/实车项仍为【未验证】。
+
+当前进度：`v3.1.7 / 46` 已完成文档同步、提交、签名构建、推送与 GitHub Release 发布；无进行中的代码改动。未完成事项：v3.1.7 到达播报实机听感与百度原生样本、v3.1.6 分支分色真机观感，以及既有真实道路/实车未验证项待真机与路试反馈。
