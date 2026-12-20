@@ -70,6 +70,22 @@ private fun LaneDirection.toLaneBranch(): LaneBranch? = when (this) {
 }
 
 /**
+ * Select the companion direction rendered alongside U-turn in [SharedLaneGlyph.UTURN_COMBO].
+ * When a 3+ direction U-turn lane carries a non-UTURN recommendation (e.g. `straight_left_around`
+ * recommending STRAIGHT), prefer that recommended direction so the drawn glyph never drops the
+ * driver's active maneuver.
+ */
+internal fun resolveUturnCompanionDirection(
+    dirs: Collection<LaneDirection>,
+    recommendedDirections: Collection<LaneDirection> = emptyList(),
+): LaneDirection? {
+    val allowed = dirs.filter { it != LaneDirection.UTURN && it != LaneDirection.EMPTY && !it.isSpecial }
+    if (allowed.isEmpty()) return null
+    return recommendedDirections.firstOrNull { it != LaneDirection.UTURN && it in allowed }
+        ?: allowed.first()
+}
+
+/**
  * Resolve which sub-branches of a compound lane should be highlighted in bright foreground color
  * while the remaining non-recommended branches stay dimmed.
  *
@@ -89,9 +105,7 @@ internal fun resolveHighlightedLaneBranches(
         SharedLaneGlyph.FORK_BOTH -> setOf(LaneBranch.STRAIGHT, LaneBranch.LEFT, LaneBranch.RIGHT)
         SharedLaneGlyph.DOUBLE_BRANCH -> setOf(LaneBranch.LEFT, LaneBranch.RIGHT)
         SharedLaneGlyph.UTURN_COMBO -> {
-            val second = dirs.firstOrNull {
-                it != LaneDirection.UTURN && it != LaneDirection.EMPTY && !it.isSpecial
-            }
+            val second = resolveUturnCompanionDirection(dirs, recommendedDirections)
             val secondBranch = when (second) {
                 LaneDirection.LEFT, LaneDirection.SLIGHT_LEFT -> LaneBranch.LEFT
                 LaneDirection.RIGHT, LaneDirection.SLIGHT_RIGHT -> LaneBranch.RIGHT
@@ -444,12 +458,13 @@ private fun LaneVectorIcon(
     color: Color,
     size: Dp,
     glyph: SharedLaneGlyph = resolveSharedLaneGlyph(dirs),
+    recommendedDirections: Collection<LaneDirection> = emptyList(),
     highlightedBranches: Set<LaneBranch>? = null,
     dimmedColor: Color = color.copy(alpha = 0.36f),
 ) {
     val iconWidth = size * laneGlyphAspectRatio(glyph)
     val secondForUturn = if (glyph == SharedLaneGlyph.UTURN_COMBO) {
-        dirs.firstOrNull { it != LaneDirection.UTURN && it != LaneDirection.EMPTY && !it.isSpecial }
+        resolveUturnCompanionDirection(dirs, recommendedDirections)
     } else {
         null
     }
@@ -686,6 +701,7 @@ private fun UnifiedLaneCell(
                 color = tint,
                 size = iconSize,
                 glyph = glyph,
+                recommendedDirections = item.recommendedDirections,
                 highlightedBranches = highlightedBranches,
                 dimmedColor = dimmedTint,
             )

@@ -7,6 +7,7 @@ import com.zouhu.speedlimit.ui.component.SharedLaneGlyph
 import com.zouhu.speedlimit.ui.component.laneCellMinWidthFor
 import com.zouhu.speedlimit.ui.component.laneGlyphAspectRatio
 import com.zouhu.speedlimit.ui.component.resolveHighlightedLaneBranches
+import com.zouhu.speedlimit.ui.component.resolveUturnCompanionDirection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -161,5 +162,25 @@ class LaneGlyphTest {
                 recommended = true,
             ),
         )
+    }
+
+    @Test
+    fun uturnComboPrefersRecommendedCompanionOnThreeWayLanes() {
+        // e.g. straight_left_around (dirs=[UTURN, LEFT, STRAIGHT], recommended=[STRAIGHT]):
+        // must draw STRAIGHT alongside UTURN and highlight STRAIGHT instead of dropping it for LEFT.
+        assertEquals(S, resolveUturnCompanionDirection(listOf(U, L, S), listOf(S)))
+        assertEquals(
+            setOf(LaneBranch.STRAIGHT),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.UTURN_COMBO, listOf(U, L, S), listOf(S), recommended = true),
+        )
+        // e.g. right_around_left (dirs=[UTURN, LEFT, RIGHT], recommended=[RIGHT]):
+        assertEquals(R, resolveUturnCompanionDirection(listOf(U, L, R), listOf(R)))
+        assertEquals(
+            setOf(LaneBranch.RIGHT),
+            resolveHighlightedLaneBranches(SharedLaneGlyph.UTURN_COMBO, listOf(U, L, R), listOf(R), recommended = true),
+        )
+        // Without a non-UTURN recommendation, preserve legacy first-direction fallback.
+        assertEquals(L, resolveUturnCompanionDirection(listOf(U, L, S), listOf(U)))
+        assertEquals(L, resolveUturnCompanionDirection(listOf(U, L, S), emptyList()))
     }
 }

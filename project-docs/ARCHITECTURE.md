@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Velora 真实技术架构
 
-> 基线：**v3.1.7 / versionCode 46**（发行 tag `v3.1.7` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-19 更新）。
+> 基线：**v3.1.8 / versionCode 47**（发行 tag `v3.1.8` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-20 更新）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
@@ -232,8 +232,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
 - `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；公开 Release 包经 `tools/release-apk.ps1` 一键执行单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与安全校验。
 - `build.ps1` → `dist/Velora-preview-debug.apk`（本地调试预览包）；`test.ps1` → `testDebugUnitTest`；`tools/release-apk.ps1` → `Velora-v<version>-public.apk`。
-- 当前版本基线：**3.1.7 / 46**（发行 tag `v3.1.7` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
-- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，v3.1.3 以 `v3.1.3`（`bf93a8a`）为准，v3.1.4 以 `v3.1.4`（`7a42824`）为准，v3.1.5 以 `v3.1.5`（`8af6a35`）为准，v3.1.6 以 `v3.1.6`（`5b31133`）为准，当前以 `v3.1.7` 为准。
+- 当前版本基线：**3.1.8 / 47**（发行 tag `v3.1.8` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；本地工程目录已由 `SpeedLimitMeter/` 更名为 `Velora-Baidu/`（原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览）。
+- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，v3.1.3 以 `v3.1.3`（`bf93a8a`）为准，v3.1.4 以 `v3.1.4`（`7a42824`）为准，v3.1.5 以 `v3.1.5`（`8af6a35`）为准，v3.1.6 以 `v3.1.6`（`5b31133`）为准，v3.1.7 以 `v3.1.7`（`6850a1b`）为准，当前以 `v3.1.8` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
 

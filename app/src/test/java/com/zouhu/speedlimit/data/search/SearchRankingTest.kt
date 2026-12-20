@@ -195,4 +195,62 @@ class SearchRankingTest {
         assertFalse(SearchRanking.isCategoryQuery("上海外滩"))
         assertFalse(SearchRanking.isCategoryQuery("昆山南站停车场"))
     }
+
+    @Test
+    fun `punctuation differences do not hide main place from compact matching`() {
+        val candidates = listOf(
+            place("羊山公园公交站", 300, tag = "交通设施;公交站"),
+            place("羊山公园", 800),
+            place("中医药大学·羊山公园(地铁站)", 1_200, tag = "交通设施;地铁站"),
+        )
+        val ranked = SearchRanking.rank("羊山公园地铁站", candidates, emptyList())
+        assertEquals("中医药大学·羊山公园(地铁站)", ranked.first().name)
+        assertTrue(ranked.drop(1).any { it.name == "羊山公园" })
+    }
+
+    @Test
+    fun `bus stops and numbered exits are demoted unless explicitly requested`() {
+        assertTrue(SearchRanking.isAuxiliarySubPlace("羊山公园公交站", "交通设施;公交站", "羊山公园地铁站"))
+        assertTrue(SearchRanking.isAuxiliarySubPlace("羊山公园地铁站-1号口", "交通设施;出入口", "羊山公园地铁站"))
+        assertTrue(SearchRanking.isAuxiliarySubPlace("羊山公园地铁站(2口)", "", "羊山公园地铁站"))
+        assertTrue(SearchRanking.isAuxiliarySubPlace("羊山公园地铁站-A口", "", "羊山公园地铁站"))
+        assertTrue(SearchRanking.isAuxiliarySubPlace("羊山公园地铁站-1号出入口", "", "羊山公园地铁站"))
+
+        // Explicit entrance / bus-station intent keeps the candidate un-demoted.
+        assertFalse(SearchRanking.isAuxiliarySubPlace("羊山公园地铁站-1号口", "交通设施;出入口", "羊山公园地铁站1号口"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("羊山公园地铁站-A口", "", "羊山公园地铁站A口"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("羊山公园地铁站-B1口", "", "羊山公园地铁站B1口"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("羊山公园公交站", "交通设施;公交站", "羊山公园公交站"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("机场巴士站", "交通设施;巴士", "机场巴士"))
+
+        // City / landmark / normal venue names containing 门/口 must not be caught by the entrance regex.
+        assertFalse(SearchRanking.isAuxiliarySubPlace("厦门北站", "交通设施;火车站", "厦门"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("汉口站", "交通设施;火车站", "汉口"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("3M口腔诊所", "医疗;诊所", "3M口腔"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("360口腔医院", "医疗;医院", "360口腔"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("Nike口碑店", "购物", "Nike"))
+        assertFalse(SearchRanking.isAuxiliarySubPlace("e口岸大厦", "写字楼", "e口岸"))
+        // Pure punctuation query must not demote hyphenated venues via empty compact(query).
+        assertFalse(SearchRanking.isAuxiliarySubPlace("昆山南站-南广场", "", "—"))
+    }
+
+    @Test
+    fun `transit mode mismatch is demoted in specific and category ranking`() {
+        val specific = listOf(
+            place("羊山公园公交站", 200, tag = "交通设施;公交站"),
+            place("羊山公园地铁站", 800, tag = "交通设施;地铁站"),
+        )
+        val rankedSpecific = SearchRanking.rank("羊山公园地铁站", specific, emptyList())
+        assertEquals("羊山公园地铁站", rankedSpecific.first().name)
+
+        val category = listOf(
+            place("人民广场公交站", 100, tag = "交通设施;公交站"),
+            place("人民广场地铁站", 900, tag = "交通设施;地铁站"),
+        )
+        val rankedSubway = SearchRanking.rank("地铁站", category, emptyList())
+        assertEquals("人民广场地铁站", rankedSubway.first().name)
+
+        val rankedBus = SearchRanking.rank("公交站", category, emptyList())
+        assertEquals("人民广场公交站", rankedBus.first().name)
+    }
 }

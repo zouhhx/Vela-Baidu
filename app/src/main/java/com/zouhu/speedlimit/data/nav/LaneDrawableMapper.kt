@@ -18,7 +18,7 @@ import com.zouhu.speedlimit.domain.model.NavLane
  *   non-`_gray` directional entry (71 plain + 20 `_bright`) has at least one highlight bit set
  *   (`recommended = true`). Special non-directional lanes (`hov`/`variable`/`changable`/`tidal`)
  *   use plain vs `_bright` in `model.m.c`, so only `_bright` marks those as recommended.
- * - Branch-level recommendation (v3.1.5+): the SDK builds a 15-bit mask in `model.m.b(RGLineItem)`
+ * - Branch-level recommendation (v3.1.6+): the SDK builds a 15-bit mask in `model.m.b(RGLineItem)`
  *   with an active + bright bit for every direction (`isLeft`/`isRight`/`isFront`/`isBack`/
  *   `isRightBack`/`isLeftSloping`/`isRightSloping`), and maps that mask 1:1 to the drawable
  *   resource name (`model.m` / `nplane.a` / `nplane.b` share identical masks for all three

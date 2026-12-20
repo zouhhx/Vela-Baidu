@@ -102,3 +102,48 @@
 - 遗留/存疑：v3.1.7 到达播报文案修复真机/实机听感与百度原生模式实际下发样本仍为【未验证】；v3.1.6 复合车道分支分色真机观感、v3.1.5 三向箭头与 MiMo TTS 听感、v3.1.3 红队 6 项、真实道路/实车项仍为【未验证】。
 
 当前进度：`v3.1.7 / 46` 已完成文档同步、提交、签名构建、推送与 GitHub Release 发布；无进行中的代码改动。未完成事项：v3.1.7 到达播报实机听感与百度原生样本、v3.1.6 分支分色真机观感，以及既有真实道路/实车未验证项待真机与路试反馈。
+
+## [009] 建立跨端问题台账 CROSS_END_REGISTRY.md 并更新边界说明 — 2026-12-19
+
+- 动机/来源：用户讨论跨端问题同步效率后，同意在工作区根目录建立轻量跨端问题台账，并确认：① 允许 `CROSS_END_REGISTRY.md` 作为唯一跨端白名单文件；② 各端各自更新自己的状态列。
+- 涉及文件：`<工作区>/CROSS_END_REGISTRY.md`（新建，位于 `Velora-Baidu` 仓库之外）；`project-docs/DECISIONS_AND_BOUNDARIES.md`（§8 新增白名单边界）；`project-docs/HANDOFF.md`（§4 新增跨端台账提示）；`TAKEOVER_LOG.md`（本条）。未改动其他端目录与源码。
+- 改动内容：
+  1. 新建工作区根目录 `CROSS_END_REGISTRY.md`，定义状态枚举（`待查` / `待修` / `已修(单测)` / `已修(真机)` / `不适用` 需写原因）、各端只更新自己列的规则、根因+修复要点+排查线索+各端状态+关联提交+日期的最小字段。
+  2. 回填 4 条已知跨端根因级记录：CE-001 到达播报「到达进入目的地」文案修复（Baidu 已修(单测) v3.1.7 `6850a1b`）、CE-002 复合车道推荐方向分支级高亮（Baidu 已修(单测) v3.1.6 `5b31133`，参考高德 M14 `eba344e`）、CE-003 导航语音「米」后停顿与转向词第三声 `zhuǎn`（Baidu 已修(单测) v3.1.5 `8af6a35`）、CE-004 三向组合车道箭头 `FORK_BOTH` 重绘（Baidu 已修(单测) v3.1.5 `8af6a35`）。AMap / Web 列按「各自更新」规则统一初始化为 `待查`，未代填。
+  3. 在 `DECISIONS_AND_BOUNDARIES.md` §8 与 `HANDOFF.md` §4 明确：工作区根目录 `CROSS_END_REGISTRY.md` 是唯一允许跨端读写的白名单文件，各端只更新自己的状态列，不读其他端源码目录；接手/发版前批量核对 `待查` 项。
+- 发现的问题：`CROSS_END_REGISTRY.md` 位于工作区根目录，不属于 `Velora-Baidu` Git 仓库跟踪范围；各端后续需按约定自行更新本端列，避免长期停留在 `待查`。
+- 验证：文件已创建并核对内容；`git status` 仅显示 `Velora-Baidu` 内 `DECISIONS_AND_BOUNDARIES.md`、`HANDOFF.md`、`TAKEOVER_LOG.md` 变更；未改代码、未跑单测（无代码变更）、未提交/推送/发版。
+- 遗留/存疑：AMap / Web 列需由对应端自行更新；后续跨端可复用修复需继续登记。
+
+当前进度：跨端问题台账已建立并同步百度端边界说明；工作区仅新增/修改台账与 `project-docs/`、`TAKEOVER_LOG.md`，未提交/推送。未完成事项：AMap / Web 端补全各自列状态，后续跨端修复按台账登记与核对。
+
+## [010] 落地跨端台账 CE-006：搜索排序标点/公交站/编号出入口/地铁公交错配加固 — 2026-12-19
+
+- 动机/来源：高德端在 `CROSS_END_REGISTRY.md` 新增 CE-005～CE-008 四条后，用户要求只读分析百度端是否受影响；分析确认 CE-006 受影响、CE-005 已有并行 nearby + 距离排序、CE-007/CE-008 百度端不适用；用户确认只做 CE-006。
+- 涉及文件：`app/src/main/java/com/zouhu/speedlimit/data/search/SearchRanking.kt`、`app/src/test/java/com/zouhu/speedlimit/data/search/SearchRankingTest.kt`；`<工作区>/CROSS_END_REGISTRY.md`（仅更新 CE-006 Baidu 列）；`project-docs/DECISIONS_AND_BOUNDARIES.md`、`BUG_TRACKER.md`、`HANDOFF.md`、`README.md`、`OPEN_QUESTIONS.md`、`PRODUCT_REQUIREMENTS.md`、`IMPLEMENTATION_STATUS.md`；本记录。
+- 改动内容：
+  1. `SearchRanking` 新增 `compact()` 标点无关匹配（忽略 `\p{Punct}` 与 `·•。，、；：！？（）【】《》“”‘’` 等），用于 `categoryTier`、`specificBucket`、`tightnessGroup` 与连字符子点判断；显示名与 `normalize()` 意图词判断不变。
+  2. 附属设施识别补强：`AUXILIARY_NAME_CONTAINS` 增加「公交站」，`AUXILIARY_TAG_KEYWORDS` 增加「公交站/公交/巴士」；新增 `NUMBERED_ENTRANCE_INTENT`（`\d+`/字母 + 可选「号」+ `口`/`出入口`，不误伤「厦门」「汉口」），显式查询含该意图或「公交」时豁免降权。
+  3. 新增 `TransitMode`（地铁/轨道 vs 公交/巴士）错配判断：具体查询 `specificBucket` 错配落第 5 档；分类排序在 `categoryTier` 后、距离前加错配惩罚；候选名称与标签分别识别，避免拼接误判。
+  4. 单测 +3 条（`SearchRankingTest`）：标点差异匹配、公交站/编号与字母出入口降权及显式意图豁免、地铁↔公交错配降权；既有 Q-30/昆山南/厦门北站/澳门等测试不回归。
+  5. 跨端台账 CE-006 Baidu 列更新为 `已修(单测) — 工作区未提交（待提交）；真机搜索复测【未验证】`；CE-005/CE-007/CE-008 保持原样未改。
+- 发现的问题：百度端搜索已并行 `PoiNearbySearch(5km)` + `SearchRanking` 距离分层，CE-005 根因不直接成立（未改）；百度端无到达后 4 秒自动退出、无预览透明遮罩 `pointerInput` 拦截层，CE-007/CE-008 不适用（未改）。
+- 验证：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端 **364 total / 362 passed / 0 failures / 2 live skipped**（较 v3.1.7 发版基线 361 / 359 新增 +3 条）；未升版本号（仍 `3.1.7 / 46`），未提交、未推送、未打 Release。
+- 遗留/存疑：CE-006 真机搜索复测（标点名称、公交站/编号出入口、地铁/公交错配）【未验证】；台账关联提交待提交后补。
+
+当前进度：已完成 CE-006 搜索排序加固与双端单测（364 / 362 passed / 2 skipped），并更新台账 CE-006 Baidu 列与项目文档；未升版本、未提交/推送/发版。未完成事项：CE-006 真机搜索复测，以及既有真实道路/实车未验证项待反馈。
+
+
+## [011] 主开发回归复核、CE-006/UTURN_COMBO 边界加固与 v3.1.8 发版 — 2026-12-20
+
+- 动机/来源：原主开发者回归接管并完成 `b920907..HEAD` 及工作区 CE-006 独立复核（含 `carnavi:9.0.2` `model.m` 146 条目字节码交叉核验，63/63 零错漏），经用户拍板按步骤 1+2+3 收口并直接发版 `v3.1.8 / 47`。
+- 涉及文件：`app/src/main/java/com/zouhu/speedlimit/data/search/SearchRanking.kt`、`app/src/test/java/com/zouhu/speedlimit/data/search/SearchRankingTest.kt`、`app/src/main/java/com/zouhu/speedlimit/ui/component/LaneGuide.kt`、`app/src/test/java/com/zouhu/speedlimit/ui/nav/LaneGlyphTest.kt`、`app/src/main/java/com/zouhu/speedlimit/data/nav/LaneDrawableMapper.kt`、`app/build.gradle`、根 `README.md`、`project-docs/` 十份现行热文档、`<工作区>/CROSS_END_REGISTRY.md`（仅更新 Baidu 列）与本记录。
+- 改动内容：
+  1. **CE-006 搜索排序边界加固**（`SearchRanking.kt`、`SearchRankingTest.kt`）：收紧 `NUMBERED_ENTRANCE_INTENT` 正则左右边界，防止误伤「3M口腔诊所」「360口腔医院」「Nike口碑店」「e口岸大厦」等正常医疗/商业地标；`AUXILIARY_INTENT_TOKENS` 补齐「巴士」豁免；连字符子点判断增加 `compactQ.isNotEmpty()` 避免纯标点查询误判。
+  2. **三向掉头车道伴随分支优选**（`LaneGuide.kt`、`LaneGlyphTest.kt`、`LaneDrawableMapper.kt`）：抽取 `resolveUturnCompanionDirection` 供 `resolveHighlightedLaneBranches` 与 `LaneVectorIcon` 共享，在 3+ 方向掉头车道（如 `straight_left_around` 推荐 `STRAIGHT`、`right_around_left` 推荐 `RIGHT`）优先选取被推荐的非掉头方向作为伴随分支；修正 `LaneDrawableMapper.kt` 注释 `(v3.1.6+)`；新增 +1 单测。
+  3. **发版与台账收口**：`app/build.gradle` 升至 `3.1.8 / 47`；同步 `project-docs/`（含补注 `BUG_TRACKER.md` §3.2 `TTS-01` v3.1.7 追踪）与根 `README.md`；`CROSS_END_REGISTRY.md` 将 `CE-005` / `CE-007` / `CE-008` Baidu 列从 `待查` 更新为 `不适用（附源码核实原因）`，`CE-006` 更新为 `v3.1.8` 提交。
+- 发现的问题：SDK 既有 `processReleaseResources` 告警与 `libapp_BaiduNaviApplib.so` 4 KB 边界未变。
+- 验证：`tools/release-apk.ps1` 与 `testDebugUnitTest` 双端通过（**365 total / 363 passed / 0 failures / 2 live skipped**，`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 `bb2723230a06555df9512fd4f2fe0726cc9fd15e` 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.8-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `E3DF1076A8CD6BB0577C2C2B201B8C333DE555D60887B0B0206CB06E21419F08`）。
+- 遗留/存疑：v3.1.8 CE-006 真机搜索复测、三向掉头车道观感，以及 v3.1.5–v3.1.7 与既有真实道路/实车项均仍为【未验证】。
+
+当前进度：`v3.1.8 / 47` 已完成边界修补、双端单测、签名构建与文档同步，准备提交、打 tag `v3.1.8`、推送并发布 GitHub Release `v3.1.8`。

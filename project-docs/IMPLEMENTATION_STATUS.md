@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.1.7 / versionCode 46**（发行 tag `v3.1.7`，2026-12-19，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.1.8 / versionCode 47**（发行 tag `v3.1.8`，2026-12-20，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.1.7 / 46）
+## 2. 当前发版基线事实（v3.1.8 / 47）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.1.7"` / `versionCode 46`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.1.7`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.7`）；历史 tag `v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.1.8"` / `versionCode 47`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.1.8`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.8`）；历史 tag `v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
-| 自动化基线 | JVM **361 / 359 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.6 发版基线 358 / 356 新增 +3）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.7-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.7`；`124,518,172` bytes / 118.75 MiB，SHA-256 `9E3524ADD06E8416F5717428F6EDD82C110DBD72130F5FD171789E2C8573194D`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **365 / 363 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.7 发版基线 361 / 359 净增 +4）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.8-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.8`；`124,518,172` bytes / 118.75 MiB，SHA-256 `E3DF1076A8CD6BB0577C2C2B201B8C333DE555D60887B0B0206CB06E21419F08`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -196,6 +196,25 @@
   - **【未验证】**：真机导航到达播报听感与百度原生模式下 SDK 实际是否下发「到达进入目的地」待真机确认。
 - **发版**：版本号升至 3.1.7 / 46，已提交、推送 `main` 与 tag `v3.1.7`，公开包上传 GitHub Release `v3.1.7`。
 
-### 4.9 待办（截至 2026-12-19）
+### 4.9 v3.1.8（versionCode 47）搜索排序 CE-006 加固与三向掉头车道伴随分支优选（2026-12-20，tag `v3.1.8`）
 
-- `v3.1.7` 已推送 `origin/main` 与 tag `v3.1.7`，签名公开包 `Velora-v3.1.7-public.apk` 已上传 GitHub Release `v3.1.7`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（已通过双端单测、`tools/release-apk.ps1` 签名核验并发布 GitHub Release `v3.1.8`；真机搜索复测与三向掉头车道实景【未验证】）。
+- **背景**：跨端台账 CE-006（高德 M16 `251b83c`）记录搜索排序被同名公交站/编号出入口与标点差异干扰；主开发回归复核临时接手期改动时，进一步发现 `NUMBERED_ENTRANCE_INTENT` 正则缺左右边界会误伤「3M口腔诊所」「360口腔医院」「Nike口碑店」「e口岸大厦」、`AUXILIARY_INTENT_TOKENS` 缺「巴士」、连字符子点判断未判 `compact(q).isNotEmpty()`，以及 `LaneGuide` 三向掉头车道 `UTURN_COMBO` 机械取首个非掉头方向可能丢弃推荐分支，遂一并修补发版。
+- **实际改动**：
+  1. **搜索排序 CE-006 加固与边界收口**（`data/search/SearchRanking.kt`、`SearchRankingTest.kt`）：
+     - 新增 `compact()` 标点无关匹配，用于 `categoryTier` / `specificBucket` / `tightnessGroup` 与连字符子点判断（并补 `compactQ.isNotEmpty()` 防纯标点查询误判，显示名不变）；
+     - `AUXILIARY_NAME_CONTAINS` 增加「公交站」、`AUXILIARY_TAG_KEYWORDS` 增加「公交站/公交/巴士」、`AUXILIARY_INTENT_TOKENS` 补齐「巴士」豁免；
+     - `NUMBERED_ENTRANCE_INTENT` 收紧为带左右边界的 `(?<![a-z])(?:\d+[a-z]?|[a-z]\d*)(?:号)?(?:出入口|口)(?=$|[()（）\[\]【】\-－—·•、/\s东南西北])`，覆盖 `1号口`/`2口`/`A口`/`B1口`/`1号出入口` 同时不误伤「厦门」「汉口」「3M口腔诊所」「360口腔医院」「Nike口碑店」「e口岸大厦」；
+     - 新增 `TransitMode`（地铁/轨道 vs 公交/巴士）错配降权（具体查询第 5 档 + 分类排序在距离前惩罚）；
+     - 单测 +3（含医疗/商业地标防误伤与「巴士」/纯标点边界断言），既有 Q-30/昆山南/厦门北站/澳门测试不回归。
+  2. **三向掉头组合车道伴随分支优选**（`ui/component/LaneGuide.kt`、`LaneGlyphTest.kt`、`LaneDrawableMapper.kt`）：
+     - 新增 `resolveUturnCompanionDirection(dirs, recommendedDirections)` 供 `resolveHighlightedLaneBranches` 与 `LaneVectorIcon` 共享：在 `UTURN_COMBO` 含 3+ 方向（如 `straight_left_around` 推荐 `STRAIGHT`、`right_around_left` 推荐 `RIGHT`）时优先选取非 `UTURN` 的推荐方向作为伴随分支，避免丢弃主推荐方向；无推荐时回退既有首个方向。同步修正 `LaneDrawableMapper.kt` 注释 `(v3.1.6+)` 并新增 +1 单测。
+  3. **跨端台账与文档收口**：`CROSS_END_REGISTRY.md` 更新 Baidu 列（`CE-005` / `CE-007` / `CE-008` 标为 `不适用` 并注明代码核实原因，`CE-006` 更新为 `v3.1.8` 提交）。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **365 / 363 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 v3.1.7 发版基线 361 净增 +4：`SearchRankingTest` +3、`LaneGlyphTest` +1）。
+  - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.8-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `E3DF1076A8CD6BB0577C2C2B201B8C333DE555D60887B0B0206CB06E21419F08`）并上传 GitHub Release `v3.1.8`。
+  - **【未验证】**：真机搜索排序复测（标点、公交站、编号出入口、地铁/公交错配与商业地标样本）与真机导航三向掉头车道观感均仍为【未验证】。
+
+### 4.10 待办（截至 2026-12-20）
+
+- `v3.1.8` 已推送 `origin/main` 与 tag `v3.1.8`，签名公开包 `Velora-v3.1.8-public.apk` 已上传 GitHub Release `v3.1.8`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

@@ -1,6 +1,6 @@
 # PRODUCT_REQUIREMENTS.md — 产品定位、功能需求与当前验收状态
 
-> 版本基线：**v3.1.7 / versionCode 46**（发行 tag `v3.1.7` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-19 更新）。
+> 版本基线：**v3.1.8 / versionCode 47**（发行 tag `v3.1.8` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-20 更新）。
 > 本文只写“产品要什么/现在做到什么”；技术实现见 `ARCHITECTURE.md`，Bug 见 `BUG_TRACKER.md`，未决问题见 `OPEN_QUESTIONS.md`。
 
 ---
@@ -126,7 +126,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 - 加速度计辅助是可选开关（默认关闭，持久化）；只在 `AccelActivity` 前台且存在准备/测试会话时注册，退出或退后台立即注销；候选必须由 GNSS 速度确认，不参与终点判定，不把传感器值当成绩。无 GPS/信号弱时只显示等待/无效，不伪造时间。
 - 性能测试页随全局「外观模式」在 `LightSlmColors` / `DarkSlmColors` 间自动切换（保持 Velora 极简卡片风格，不堆叠赛车元素与冗余文案）。
 
-## 3. 当前验收状态（2026-12-19，v3.1.7 / 46）
+## 3. 当前验收状态（2026-12-20，v3.1.8 / 47）
 
 > 状态：✅ 真机/单测确认；🟡 代码完成、未真机或待真实道路路测；⛔ 外部阻塞；❌ 未实现/已知缺口；❓ 待确认。
 
@@ -141,10 +141,10 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 | 巡航红绿灯显示 | `LampDynamicClient` + `TrafficLightCapsule` | ✅/🟡 | 2.3.8 用户确认三色+倒计时；2.3.9/2.9.2 稳定性/两行视觉未确认 |
 | 红绿灯多方向 | `TrafficLightInfo.directions` | 🟡 | 代码/第一版两行 UI；最终视觉未确认 |
 | 巡航车道 | 依赖车信 | ⛔/关闭 | 百度明确商业收费；用户不再讨论/不采购 |
-| 导航车道与转向图标 | `parseNavManeuver` + `LaneDrawableMapper` + `LaneGuide` + `NavHud` | ✅(单测)/🟡 | `5c8d497` 修复 96 种 `turn_*.png` 映射、`2cross`/`3cross` 组合车道与圆角矢量重绘；v3.1.5（`8af6a35`）重绘三向 `FORK_BOTH` 宽画布与微扩单格宽度；v3.1.6 新增复合车道推荐方向分支级高亮（`NavLane.recommendedDirections` + 双层分色，字节码核实 + 单测）；**真机实景/路试确认仍待验证** |
+| 导航车道与转向图标 | `parseNavManeuver` + `LaneDrawableMapper` + `LaneGuide` + `NavHud` | ✅(单测)/🟡 | `5c8d497` 修复 96 种 `turn_*.png` 映射、`2cross`/`3cross` 组合车道与圆角矢量重绘；v3.1.5（`8af6a35`）重绘三向 `FORK_BOTH` 宽画布与微扩单格宽度；v3.1.6 新增复合车道推荐方向分支级高亮（`NavLane.recommendedDirections` + 双层分色，字节码核实 + 单测）；v3.1.8 新增 `resolveUturnCompanionDirection` 使三向掉头车道优先绘制推荐伴随分支；**真机实景/路试确认仍待验证** |
 | 主页/展开地图 | 同 View 缩放位移 + 预热/延后导航初始化 | ✅ | 2026-12-06 真机冷启动实测通过（B19 `00f59f7`，+4 单测）：冷启动首次展开动画流畅无卡顿，防重影快照与柔缓弹簧保持完好 |
 | 跨城搜索 | `NavSearchScreen` | ✅ | 2026-11-19 用户确认“可以” |
-| 搜索排序/子POI/交互体验 | `NavSearchScreen` + `SearchRanking` + `SearchHistoryStore` | ✅ 真机 + 18 JVM | 2026-12-05 真机实测通过（`e2106a9`）：地标缩写主站居首、子 POI 芯片切换、历史实时距离与单条删除、预览顶栏返回流 |
+| 搜索排序/子POI/交互体验 | `NavSearchScreen` + `SearchRanking` + `SearchHistoryStore` | ✅ 真机 + JVM / 🟡(CE-006) | 2026-12-05 真机实测通过（`e2106a9`）：地标缩写主站居首、子 POI 芯片切换、历史实时距离与单条删除、预览顶栏返回流；v3.1.8 落地 CE-006（`compact()` 标点无关匹配、公交站/带边界出入口降权、地铁↔公交错配降权），真机复测待验证 |
 | 路线预览 fit 与终点圆点 | `MapScreen` | ✅ | 2026-12-05 真机实测通过（`e2106a9`）：蓝线收尾处渲染红色 `destinationDot` 并随子 POI 重算同步更新 |
 | 导航启动/引导 | `BaiduNavSource` + `GuideStartGate` | ✅/🟡 | 2.9.4 正常路径装机通过；F10 极窄后台窗口顺路观察 |
 | 连续第二次导航 | 同一 App 会话内再次导航 | ✅/🟡 | 2.9.4 短时二次导航冒烟正常；长时连续压测未做（O02） |
@@ -160,12 +160,12 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 | 导航地图原生红绿灯 | `setMapTrafficLightEnable(true)` | ℹ️/接受 | 无原生红绿灯；用户接受现状，不修 |
 | 只显主路线 | — | ⛔(SDK) | `carnavi:9.0.2` 缺 JNI；调用已移除，接受现状 |
 | 定位 2.8.0 多源/三级 | `LocationRepository`/`LocationQuality` | 🟡 | 单测有；`6ccbf0c` 补齐 `LocationOwnerGate` 共享生命周期引用计数；2.9.4 正常路径冒烟通过，极端场景未测 |
-| 设置/TTS 与多模式播报 | DataStore + MiMo + `IBNOuterTTSPlayerCallback` | ✅(室内+单测)/🟡 | `5c8d497` 新增精简/百度原生（4 档）切换、MiMo 5 音色、清洗与顺序队列单测；`6ccbf0c` 将 `MediaPlayer.prepare()` 移出主线程并补齐孤儿 WAV 清理及 `SecretStore`/`CruiseUiState` 脱敏保盘（2026-12-06 室内冒烟通过）；v3.1.5（`8af6a35`）补充 `米，` 停顿与转向词第三声 `zhuǎn` 发音提示（长时路试与转向听感待实测） |
+| 设置/TTS 与多模式播报 | DataStore + MiMo + `IBNOuterTTSPlayerCallback` | ✅(室内+单测)/🟡 | `5c8d497` 新增精简/百度原生（4 档）切换、MiMo 5 音色、清洗与顺序队列单测；`6ccbf0c` 将 `MediaPlayer.prepare()` 移出主线程并补齐孤儿 WAV 清理及 `SecretStore`/`CruiseUiState` 脱敏保盘（2026-12-06 室内冒烟通过）；v3.1.5（`8af6a35`）补充 `米，` 停顿与转向词第三声 `zhuǎn` 发音提示；v3.1.7（`6850a1b`）修复「到达进入目的地」文案与原生清洗（长时路试与实机听感待实测） |
 | 诊断与日志 & 正式版开发者入口 | `DiagActivity` + `DiagReportBuilder` + `NavTrace`/`CameraTrace` | ✅(真机实测) | 2026-12-13 v3.1.2 正式版签名包真机实测通过：7 连点版本号唤出 4 项开发者选项、统一「诊断与日志」页（4 格状态卡/日志与实时双 Tab/清空二次确认/一键脱敏分享）、正式版演示与零百模拟隔离 |
 | 路线预览横滑卡片与预估高速过路费 | `NavSearchScreen` + `BaiduNavSource` | ✅(真机实测) | 2026-12-17 v3.1.4（`7a42824`）正式版签名包真机实测通过：3+ 路线横向 `LazyRow`（2 满卡 + 露边）与 `BNRoutePlanItem.getToll()` 预估过路费极简展示 |
 | 红队审计 6 项修补（近端相机优先/区间文案/红绿灯缺戳/零百门控/脱敏/大致位置） | `MergedBaiduProvider` / `IntervalEngine` / `BaiduHorizonProvider` / `AccelViewModel` / `DiagReportBuilder` / `MainActivity` | ✅(单测)/🟡 | 2026-12-16 v3.1.3（`f1a658d`）完成代码与单测覆盖；真机交互与真实道路表现待验证 |
 
-> **2026-12-19 状态结论（v3.1.7 / versionCode 46）**：`app/build.gradle` = **v3.1.7（versionCode 46）**，`main` 与 tag `v3.1.7` 已推送 `origin` 且公开包已上传 GitHub Release `v3.1.7`；在 v3.1.6（复合车道推荐方向分支级高亮，真机观感与真实道路 `resName` 样本【未验证】）基础上，修复「到达进入目的地」错误播报文案（精简播报 `ARRIVE` 固定「前方X米，到达目的地」+ 百度原生 TTS 精确清洗「到达进入目的地」→「到达目的地」；真机/实机听感【未验证】）；公开包 `<工作区>/Velora-Baidu/Velora-v3.1.7-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `9E3524ADD06E8416F5717428F6EDD82C110DBD72130F5FD171789E2C8573194D`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍待实车路测（未验证）**；全量单测 **361** 条（debug/release 双端 359 通过 / 2 真网跳过 / 0 失败，较 v3.1.6 基线 358 净增 +3）。
+> **2026-12-20 状态结论（v3.1.8 / versionCode 47）**：`app/build.gradle` = **v3.1.8（versionCode 47）**，`main` 与 tag `v3.1.8` 已推送 `origin` 且公开包已上传 GitHub Release `v3.1.8`；在 v3.1.7 基础上完成 CE-006 搜索排序加固与边界收口（标点无关匹配、公交站/带左右边界的编号与字母出入口降权、「巴士」意图豁免、地铁↔公交错配降权）及 `LaneGuide` 三向掉头车道伴随分支优选（均【单测确认 / 真机未验证】）；公开包 `<工作区>/Velora-Baidu/Velora-v3.1.8-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `E3DF1076A8CD6BB0577C2C2B201B8C333DE555D60887B0B0206CB06E21419F08`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍待实车路测（未验证）**；全量单测 **365** 条（debug/release 双端 363 通过 / 2 真网跳过 / 0 失败）。
 
 ## 4. 非目标 / 明确不做
 

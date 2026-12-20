@@ -1,27 +1,27 @@
-# HANDOFF.md — Velora 开发交接基线（v3.1.7 / versionCode 46）
+# HANDOFF.md — Velora 开发交接基线（v3.1.8 / versionCode 47）
 
-> 版本：`app/build.gradle` = **3.1.7 / versionCode 46**；发行 tag **`v3.1.7`**（已推送 `origin` 并发布 GitHub Release `v3.1.7`），在 `v3.1.6`（45）基础上修复「到达进入目的地」错误播报文案：精简播报 `NavVoiceText` 对 `NavManeuver.ARRIVE` 固定播报「前方X米，到达目的地」（key `turn|ARRIVE|目的地|${node}`），`BaiduTtsTextSanitizer` 对百度原生 TTS 精确清洗「到达进入目的地」→「到达目的地」；真机/实机听感【未验证】；`2.10.0` 按既定规则跳过。
-> 产物：公开发布包 `<工作区>/Velora-Baidu/Velora-v3.1.7-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.7`；`124,518,172` bytes / 118.75 MiB，SHA-256 `9E3524ADD06E8416F5717428F6EDD82C110DBD72130F5FD171789E2C8573194D`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
-> 自动化：JVM **361 / 359 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.6 发版基线 358 / 356 新增 +3 条）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
+> 版本：`app/build.gradle` = **3.1.8 / versionCode 47**；发行 tag **`v3.1.8`**（已推送 `origin` 并发布 GitHub Release `v3.1.8`），在 `v3.1.7`（46）基础上完成 CE-006 搜索排序加固（`compact()` 标点无关匹配、公交站/带左右边界的编号与字母出入口降权、「公交/巴士」意图豁免、地铁↔公交错配降权、空 `compact(q)` 防护）与 `LaneGuide` 三向掉头组合车道 `UTURN_COMBO` 伴随分支优选（优先保留推荐分支避免丢弃主推荐方向）；真机搜索与导航实景均【未验证】；`2.10.0` 按既定规则跳过。
+> 产物：公开发布包 `<工作区>/Velora-Baidu/Velora-v3.1.8-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.8`；`124,518,172` bytes / 118.75 MiB，SHA-256 `E3DF1076A8CD6BB0577C2C2B201B8C333DE555D60887B0B0206CB06E21419F08`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
+> 自动化：JVM **365 / 363 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.7 发版基线 361 / 359 净增 +4 条）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
 ---
 
 ## 1. 一句话现状
 
-v3.1.7 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.1.7` 已推送 `origin`，`Velora-v3.1.7-public.apk` 已上传 GitHub Release `v3.1.7`）。本版在 v3.1.6（45）基础上修复「到达进入目的地」错误播报文案：精简播报 `NavVoiceText` 对 `NavManeuver.ARRIVE` 固定播报「前方X米，到达目的地」（key `turn|ARRIVE|目的地|${node}`，不拼接终点 `roadName`），`BaiduTtsTextSanitizer` 对百度原生 TTS 精确清洗「到达进入目的地」→「到达目的地」；**v3.1.7 到达播报真机/实机听感与原生模式样本【未验证】**；**v3.1.6 分支分色真机观感与真实道路 `resName` 样本【未验证】**；**v3.1.5 三向车道箭头重绘与 MiMo TTS 转向读音加固为【单测确认 / 真机与听感未验证】**；v3.1.4 路线卡片横滑排版与预估高速过路费展示已于 2026-12-17 通过正式版签名包真机实测确认满意；v3.1.2 诊断与模拟入口变动已于 2026-12-13 真机实测确认满意；**v3.1.3 的 6 项修补目前为【单测确认 / 真机与真实道路未验证】，`Q-30` 在线搜索排序与所有涉及真实道路/实车行驶的部分（含纯 HTTP 巡航实车降级、实车警示与零百实车精度）仍为【未验证】**。
-v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.7 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
+v3.1.8 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.1.8` 已推送 `origin`，`Velora-v3.1.8-public.apk` 已上传 GitHub Release `v3.1.8`）。本版在 v3.1.7（46）基础上完成：① 跨端台账 CE-006 搜索排序加固与边界修补（`SearchRanking` 增加 `compact()` 标点无关匹配、公交站/带左右边界的编号与字母出入口降权防误伤「3M口腔/360口腔/Nike口碑/e口岸」、补齐「巴士」意图豁免、纯标点查询 `compact(q)` 空值防护、地铁↔公交错配降权）；② `LaneGuide` 抽取 `resolveUturnCompanionDirection`，三向掉头组合车道 `UTURN_COMBO` 优先渲染被推荐伴随分支（避免 `straight_left_around` 等丢弃推荐分支）；**v3.1.8 真机搜索排序复测与三向掉头车道观感【未验证】**；**v3.1.7 到达播报真机/实机听感与原生模式样本【未验证】**；**v3.1.6 分支分色真机观感与真实道路 `resName` 样本【未验证】**；**v3.1.5 三向车道箭头重绘与 MiMo TTS 转向读音加固为【单测确认 / 真机与听感未验证】**；v3.1.4 路线卡片横滑排版与预估高速过路费展示已于 2026-12-17 通过正式版签名包真机实测确认满意；v3.1.2 诊断与模拟入口变动已于 2026-12-13 真机实测确认满意；**v3.1.3 的 6 项修补目前为【单测确认 / 真机与真实道路未验证】，`Q-30` 在线搜索排序与所有涉及真实道路/实车行驶的部分（含纯 HTTP 巡航实车降级、实车警示与零百实车精度）仍为【未验证】**。
+v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.8 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main` / **`v3.1.7`（46）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送） |
+| 分支 / 发版 tag | `main` / **`v3.1.8`（47）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
-| 历史发行 tag | `v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 历史发行 tag | `v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
-| 自动化验证 | JVM **361 / 359 passed / 0 failures / 2 live skipped**（debug + release 双端；v3.1.6 基线 358 / 356，v3.1.7 +3）；`assembleRelease` 通过 |
+| 自动化验证 | JVM **365 / 363 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.1.7 基线 361 / 359 净增 +4）；`assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
 | 发布包签名 | `tools/release-apk.ps1` 一键完成 `zipalign -P 16` + `apksigner` 签名与安全核验（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Debug 证书，仓库零密钥） |
 
@@ -54,6 +54,7 @@ v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md
 - **不要**在首次展开弹簧窗口内触发百度导航 SDK 初始化（`shouldTriggerNaviInit` 门控，见 `DECISIONS_AND_BOUNDARIES.md` §12.11）；注意 `ensureInit()` 仍在主线程同步执行，只是**延后触发**。
 - **不要**把调试包（`debuggable=true`，含 `ProbeActivity`）外发；**不要**修改 `applicationId`/`namespace`/签名；**不要**修改只读文件 `archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md`；**不要**跑在线百度 API 测试。
 - **不要**在文档中写入真实密钥、签名密码或个人绝对路径。
+- **跨端问题台账**：工作区根目录 `CROSS_END_REGISTRY.md` 是唯一允许跨端读写的白名单文件；各端只更新自己的状态列（百度端只更新 Baidu 列），不读其他端源码目录；接手/发版前批量核对 `待查` 项。
 
 ## 5. 关键代码入口
 
