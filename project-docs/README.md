@@ -132,6 +132,7 @@ mimo.api.key=...      # 小米 MiMo TTS
 | `EXP_NAV_ACTIVITY.md` | 独立 NavActivity 实验失败结项归档 |
 | `MAP_RESTORE_ACCEPTANCE.md` | 2.9.3/2.9.4 地图恢复专项验收记录 |
 | `DEVELOPMENT_HISTORY.md` | 早期版本演进、失败尝试与历史经验 |
+| `TAKEOVER_LOG.md` | 临时接手期开发与复核收口日志（v3.1.6–v3.1.8，主开发已重新接手并结项归档） |
 
 ## 8. 证据等级（全文统一）
 
