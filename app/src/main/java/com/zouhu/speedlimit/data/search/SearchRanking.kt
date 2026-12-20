@@ -18,6 +18,8 @@ package com.zouhu.speedlimit.data.search
  */
 object SearchRanking {
     const val LIMIT = 30
+    /** Category nearby search radius (50 km) so highway service areas / suburban hubs are recalled. */
+    const val NEARBY_CATEGORY_RADIUS_M = 50_000
 
     /** Generic service/category terms where drivers expect nearest-first ordering. */
     private val CATEGORY_EXACT_TERMS = setOf(
@@ -165,9 +167,12 @@ object SearchRanking {
         if (merged.isEmpty()) return emptyList()
 
         val comparator = if (isCategoryQuery(q)) {
-            // Generic category query (e.g. "健身房", "充电"): relevance tier first, then nearest first.
-            compareBy<Candidate> { categoryTier(it.place.name, q) }
-                .thenBy { if (isTransitModeMismatch(it.place, q)) 1 else 0 }
+            // Generic category query (e.g. "健身房", "充电", "地铁站"):
+            // demote transit-mode mismatches and subway sub-facilities (numbered exits),
+            // then sort by relevance tier and nearest distance first.
+            compareBy<Candidate> { if (isTransitModeMismatch(it.place, q)) 1 else 0 }
+                .thenBy { if (isCategorySubFacility(it.place, q)) 1 else 0 }
+                .thenBy { categoryTier(it.place.name, q) }
                 .thenBy { distanceKey(it.place) }
                 .thenBy { it.sourcePriority }
                 .thenBy { it.primaryRank }
@@ -301,6 +306,16 @@ object SearchRanking {
         }
         if (q.isNotEmpty() && n.contains(q)) return 2
         return 3
+    }
+
+    /**
+     * Demotes auxiliary sub-facilities (e.g. numbered exits like "1号口" / "1号口(暂未开放)", gates,
+     * attached bus stops) during subway category searches ("地铁站" / "附近地铁站") without touching
+     * other categories such as "充电" where underground-parking chargers are primary results.
+     */
+    internal fun isCategorySubFacility(place: SearchPlace, query: String): Boolean {
+        if (transitModeOf(query) != TransitMode.SUBWAY) return false
+        return isAuxiliarySubPlace(place.name, place.tag, query)
     }
 
     private fun isTransitModeMismatch(place: SearchPlace, query: String): Boolean {

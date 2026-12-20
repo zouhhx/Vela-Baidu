@@ -1,7 +1,7 @@
 # Velora 项目文档
 
-> 本目录是 **Velora 项目的长期知识库（当前发行版本 v3.1.8 / versionCode 47，tag `v3.1.8`）**，面向后续开发者、模型和 Harness。
-> 最后核对时间：**2026-12-20**（2026-12-20 发布 `v3.1.8 / 47`：CE-006 搜索排序加固与正则/巴士/空串边界收口 + `LaneGuide` 三向掉头组合车道伴随分支优选，并收口 `CROSS_END_REGISTRY.md` Baidu 列；2026-12-19 发布 `v3.1.7 / 46`：修复到达播报「到达进入目的地」文案；2026-12-18 发布 `v3.1.6 / 45`：百度端复合车道推荐方向分支级高亮；2026-12-17 发布 `v3.1.5 / 44` 与真机验收 `v3.1.4 / 43`；2026-12-16 发布 `v3.1.3 / 42`；2026-12-15 同步工作区目录重组；2026-12-07 已完成文档大瘦身与冷热归档，主目录仅保留现行内容）。
+> 本目录是 **Velora 项目的长期知识库（当前发行版本 v3.1.9 / versionCode 48，tag `v3.1.9`）**，面向后续开发者、模型和 Harness。
+> 最后核对时间：**2026-12-20**（2026-12-20 发布 `v3.1.9 / 48`：CE-009 地铁分类出入口降权与 50 km 附近分类半径、CE-010 核销、清理仓库废弃目录/旧分支/旧 tag 并销账真机已验项；同日早前发布 `v3.1.8 / 47`：CE-006 搜索排序加固 + `LaneGuide` 三向掉头组合车道伴随分支优选；2026-12-19 发布 `v3.1.7 / 46`；2026-12-18 发布 `v3.1.6 / 45`；2026-12-17 发布 `v3.1.5 / 44` 与 `v3.1.4 / 43`；2026-12-16 发布 `v3.1.3 / 42`）。
 > 依据：当前工作区代码 + `git log/status` + 冷归档历史文档。
 > 原则：**代码是实现的最终依据；开发日志和旧文档只作线索。改过代码 ≠ 已验证；工作区有代码 ≠ 已进入主线。**
 
@@ -29,18 +29,18 @@ Velora（包名 `com.zouhu.speedlimit`）是一个独立 Android GPS 限速巡�
 
 | 项 | 值 |
 |---|---|
-| 当前版本 | **3.1.8 / versionCode 47**（`2.10.0` 已跳过）；发行 tag `v3.1.8` 已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.8` |
-| 历史发行 tag | `v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留；2.9.2 代码基线 commit `bbdc2a6` |
+| 当前版本 | **3.1.9 / versionCode 48**（`2.10.0` 已跳过）；发行 tag `v3.1.9` 已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.9` |
+| 历史发行 tag | `v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留；2.9.2 代码基线 commit `bbdc2a6` |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
 | 平台配置 | `compileSdk 36`、`minSdk 26`、`targetSdk 34`、`arm64-v8a` 单 ABI；`pageSizeCompat="enabled"` 兼容百度 4 KB 导航库 |
-| 自动化基线 | JVM **365 / 363 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.7 发版基线 361 / 359 净增 +4 条）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
-| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.8-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.8`；`124,518,172` bytes / 118.75 MiB，SHA-256 `E3DF1076A8CD6BB0577C2C2B201B8C333DE555D60887B0B0206CB06E21419F08`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，不含 `ProbeActivity`，包含 7 连点隐藏开发者选项「诊断与日志」与演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **367 / 365 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.8 发版基线 365 / 363 净增 +2 条）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4） |
+| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.9-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.9`；`124,518,172` bytes / 118.75 MiB，SHA-256 `22017594B4F85DD0659A2F93D244B5416CC0FA8D0A5B3E89D371E78819287C76`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，不含 `ProbeActivity`，包含 7 连点隐藏开发者选项「诊断与日志」与演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1`（输出至 `dist/Velora-preview-debug.apk`）本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `b81fd2b` 冻结包已清理 |
-| 工作区与目录 | 本地工程目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**，原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览；`main` 与 `v3.1.8` tag 已推送 `origin`（`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送）；本机保留备份分支 `backup/full-audit-20261203`、`exp/nav-activity`（已结项归档）；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
-| 近期真机验收 | v3.1.4 路线预览页 3+ 条路线横向滑动卡片与预估高速过路费展示（2026-12-17 正式版真机实测满意通过）；v3.1.2 正式版 7 连点版本号唤出开发者选项、统一「诊断与日志」页（4 格状态卡/日志与实时双 Tab/清空二次确认/一键脱敏分享）及正式版演示与零百模拟隔离（2026-12-13 真机实测满意通过）；v3.1.1 巡航/导航电子眼限速独立标红与巡航全屏四边红光闪烁（2026-12-10 真机经演示页验收通过，已移除超速提示音及开关）；v3.1.0 零百极简界面、自动待命流程、本地 MiMo 离线 60/100 语音试听（默认冰糖）与历史单删二次确认（2026-12-10 真机经模拟面板验收通过）；B19 冷启动首次展开小地图流畅度（`00f59f7`，真机冷启动实测通过）；B18 加固（`6ccbf0c`，室内冒烟通过）；导航态与主页 UI/动效/交互（`a19f41f`，演示页真机复测通过）；零百历史/一键回正/路况开关/导航 HUD/总览相机/视角高度（`b81fd2b`）；搜索排序与终点圆点（`e2106a9`）；设置页跟手度（`a4f4f9f`） |
-| **待真实道路路测** | 巡航/导航基于电子眼/区间自身限速的实车标红与纯 HTTP 降级；零百实车 0–100 精度、100 km/h 听语音松油门/电车动能回收与 `12 km/h` 终点容差匹配、实车振动下加速度计误触率与车载蓝牙闲置唤醒播报；导航态 HTTP 巡航电子眼 / 区间测速 / `PassedCameraTracker` 过点淘汰、码值 `53` 过滤、丢星恢复重查；v3.1.6/v3.1.8 复合车道分支分色与三向掉头伴随分支观感及真实道路 `resName` 样本；v3.1.7 到达播报文案修复实机听感与原生模式样本；v3.1.8 搜索排序 CE-006 真机复测；其余见 `BUG_TRACKER.md` §3 |
+| 工作区与目录 | 本地工程目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**，原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`，上级工作区根目录已新增全局 `README.md` 统筹三端总览；`main` 与 `v3.1.9` tag 已推送 `origin`（`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送）；本地仅保留 `main` 分支（旧 `backup/full-audit-20261203`、`exp/nav-activity` 与 `public-main` 均已清理） |
+| 近期真机验收 | 2026-12-20 用户真机确认通过：复合车道分支级高亮（v3.1.6）、到达播报文案修复（v3.1.7）、导航深色与全局主题（`THEME-01/02`）、退出导航恢复 POI/单指拖动（`MAP-01`）、导航闲置防闪退（`NAV-10`）、左右转图标与起步距离播报（`NAV-13/14/15`）、设置页与关于页（`UI-01/02`）及连续二次导航不再卡顿（`O02` 关闭）；v3.1.4 路线预览横向滑动卡片与预估高速过路费（2026-12-17）；v3.1.2 隐藏开发者选项与统一「诊断与日志」页（2026-12-13）；v3.1.1 巡航/导航电子眼限速独立标红与巡航全屏红光演示（2026-12-10）；v3.1.0 零百桌面模拟与离线语音试听（2026-12-10）；B19 冷启动展开流畅度、B18 加固、单指拖动回正与搜索排序基础体验 |
+| **待真实道路路测** | 巡航/导航基于电子眼/区间自身限速的实车标红、纯 HTTP 降级、HTTP 巡航电子眼 / 区间测速 / `PassedCameraTracker` 过点淘汰 / 码值 `53` 过滤 / 丢星恢复重查；零百实车 0–100 精度、100 km/h 听语音松油门/电车动能回收与 `12 km/h` 终点容差匹配、实车振动下加速度计误触率与车载蓝牙闲置唤醒播报；搜索排序 `Q-30` / `CE-006` / `CE-009` 真机复测；其余见 `BUG_TRACKER.md` §3 |
 
-> 读文档先记住：**当前版本是 `v3.1.8`（versionCode 47）。** 任何“已验证”必须区分「真机演示/模拟/室内冒烟」与「真实道路路测」。
+> 读文档先记住：**当前版本是 `v3.1.9`（versionCode 48）。** 任何“已验证”必须区分「真机演示/模拟/室内冒烟」与「真实道路路测」。
 
 ### 2.1 历史沿革（冷归档）
 
@@ -57,7 +57,7 @@ Velora（包名 `com.zouhu.speedlimit`）是一个独立 Android GPS 限速巡�
 - 导航防闪退必需依赖：`io.reactivex:rxjava:1.3.8` 与 `com.github.bumptech.glide:glide:4.16.0`（由 `NaviSdkDependencyTest` 守护，**不得移除**）。
 - 网络 OkHttp 4.12；JSON kotlinx.serialization；设置 DataStore Preferences + EncryptedSharedPreferences；音频 `MediaPlayer` + 小米 MiMo TTS（直连，无网关）。
 - 构建：Gradle wrapper；`build.ps1` / `test.ps1`（PowerShell，内部调用 `gradlew.bat`）。
-- 后端：`backend/` 仅为已废弃历史资产（`DEPRECATED.md`），**当前 App 直连百度，不走网关**。
+- 后端：无自有后端（早期废弃 `backend/` 已于 2026-12-20 清理），**当前 App 直连百度，不走网关**。
 
 ## 4. 开发环境与本地密钥
 
@@ -99,20 +99,20 @@ mimo.api.key=...      # 小米 MiMo TTS
 - 导航：`data/nav/BaiduNavSource.kt` + `ui/nav/NavHud.kt` + `ui/nav/NavSearchScreen.kt`；数据：`provider/baidu/*`、`data/location/*`、`domain/*`。
 - 设计系统：`ui/theme/*`、`ui/component/Slm*.kt`（规范见 `DESIGN_SYSTEM.md`）。
 - 隐藏开发者工具（正式版与调试版均经设置 → 关于 → 连点版本号 7 次唤出，均 `exported="false"`）：`diag/`（`DiagActivity`、`DiagReportBuilder`、`DiagFileProvider`、`NavAlertDemoActivity`、`CruiseDemoActivity`）与 `feature/accel/`（`AccelDebugSimulator`、`AccelDebugControls`，仅在 Debug 构建或从开发者选项「零百加速模拟」带 `EXTRA_ENABLE_SIMULATOR` 进入时显示）；Debug 专属：`app/src/debug/.../probe/`（`ProbeActivity` / `ProbeLog`）。
-- 关键历史文档：`docs/VELORA_MAP_SPEC_2.9.2.md`（2.9.2 地图开发日志，**与当前代码冲突处以代码为准**）；旧文档在 `docs/legacy/`。
+- 文档与展示：`project-docs/` 为唯一维护文档，`docs/` 仅保留 GitHub Pages 展示页（`index.html` / `interactive.html` / `images/`）与 `BAIDU_AK_GUIDE.md`（早期旧草稿与原型已于 2026-12-20 清理）。
 
 ## 7. 本目录文档职责（冷热分离）
 
-### 主目录（v3.1.8 现行热文档，新会话直接全读）
+### 主目录（v3.1.9 现行热文档，新会话直接全读）
 
 | 文件 | 只负责 |
 |---|---|
 | `README.md` | 项目简介、版本状态、技术栈、环境、构建运行、目录、文档索引、证据等级 |
 | `HANDOFF.md` | 交接基线、当前事实快照、待办与待验证清单、关键边界、关键代码入口 |
-| `IMPLEMENTATION_STATUS.md` | v3.1.8 基线事实、v3.0.0 组成摘要、**历史归档索引**、v3.0.0+ 实施记录区 |
+| `IMPLEMENTATION_STATUS.md` | v3.1.9 基线事实、v3.0.0 组成摘要、**历史归档索引**、v3.0.0+ 实施记录区 |
 | `PRODUCT_REQUIREMENTS.md` | 产品定位、核心功能、预期行为、当前验收状态 |
 | `ARCHITECTURE.md` | 真实架构、模块、依赖、数据流、关键实现、架构边界 |
-| `DECISIONS_AND_BOUNDARIES.md` | 仍生效的技术/产品决策、边界、禁止事项（已与 v3.1.8 源码逐条对齐） |
+| `DECISIONS_AND_BOUNDARIES.md` | 仍生效的技术/产品决策、边界、禁止事项（已与 v3.1.9 源码逐条对齐） |
 | `BUG_TRACKER.md` | 现行已知限制、SDK/商务硬边界、待真机/真实道路验证项、文档与代码一致性复核 |
 | `OPEN_QUESTIONS.md` | 仍未解决 / 待真实道路验证 / 待决策事项 + 已关闭问题极简索引 |
 | `DESIGN_SYSTEM.md` | 现行设计 Token、同心圆角、弹簧动效、自绘组件、页面级硬约束、避坑教训 |
@@ -129,7 +129,6 @@ mimo.api.key=...      # 小米 MiMo TTS
 | `BUG_TRACKER_2.9.2_TO_2.9.5.md` | 2.9.2 时代 Bug 正文、冻结期结论、编号历史 |
 | `OPEN_QUESTIONS_2.9.2_TO_2.9.5.md` | Q-01～Q-28 全部历史问题（含已关闭项原始论证） |
 | `DECISIONS_2.9.2_TO_2.9.5.md` | 已被推翻的历史阶段性决策（含 2.9.2 冻结期规则 §9） |
-| `EXP_NAV_ACTIVITY.md` | 独立 NavActivity 实验失败结项归档 |
 | `MAP_RESTORE_ACCEPTANCE.md` | 2.9.3/2.9.4 地图恢复专项验收记录 |
 | `DEVELOPMENT_HISTORY.md` | 早期版本演进、失败尝试与历史经验 |
 | `TAKEOVER_LOG.md` | 临时接手期开发与复核收口日志（v3.1.6–v3.1.8，主开发已重新接手并结项归档） |
@@ -137,7 +136,7 @@ mimo.api.key=...      # 小米 MiMo TTS
 ## 8. 证据等级（全文统一）
 
 - **【代码确认】**：当前工作区源码直接可见，未依赖运行。
-- **【单测确认】**：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端覆盖；当前 **365 tests / 363 passed / 0 failures / 2 live skipped**（v3.1.7 为 361，v3.1.6 为 358，v3.1.5 为 353，v3.1.4 为 348，v3.1.3 为 346，v3.1.2 为 338，3.1.1 为 332，3.1.0 为 320，3.0.0 为 308，2.9.5 为 193，2.9.4 封版时为 166）。**单测绿 ≠ 功能验收。**
+- **【单测确认】**：`testDebugUnitTest` 与 `testReleaseUnitTest` 双端覆盖；当前 **367 tests / 365 passed / 0 failures / 2 live skipped**（v3.1.8 为 365，v3.1.7 为 361，v3.1.6 为 358，v3.1.5 为 353，v3.1.4 为 348，v3.1.3 为 346，v3.1.2 为 338，3.1.1 为 332，3.1.0 为 320，3.0.0 为 308，2.9.5 为 193，2.9.4 封版时为 166）。**单测绿 ≠ 功能验收。**
 - **【真机确认】**：有用户/真机反馈或日志；文档会注明版本/日期，并区分「真机演示/室内冒烟」与「真实道路路测」。
 - **【未验证】**：代码存在，但没有真机/独立运行证据。
 - **【阻塞】**：依赖百度授权/工单/外部条件。
@@ -145,10 +144,9 @@ mimo.api.key=...      # 小米 MiMo TTS
 
 ## 9. 重要提醒
 
-1. **不要把 2.9.2 开发日志当成“全部已实现”**：`docs/VELORA_MAP_SPEC_2.9.2.md`（顶部已标注【历史快照】）至少有两处与当前代码不一致（导航地图红绿灯开关、备选路线开关、AK 读取位置），见 `OPEN_QUESTIONS.md` Q-03。
-2. **不要把“代码能编译 / 单测绿”当成“功能已验证”**；未验证项见 `BUG_TRACKER.md` §3 与 `HANDOFF.md` §3。
-3. **不要改包名/签名**：百度 AK 绑定 `com.zouhu.speedlimit` + SHA1。
-4. **不要把调试 APK 外发**：`BuildConfig` 内含 `HORIZON_AK` / `MIMO_API_KEY`。
-5. **不要修改只读原件** `archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md`。
-6. **不要在文档中写入真实密钥、签名密码或个人绝对路径**；产物路径统一用 `<工作区>/…` 或仅写文件名。
-7. **开源历史已清理（2026-12-01）**：Git 历史已用 `git filter-repo` 重写（全部 refs/tags），密钥与身份信息已从历史移除；当前策略为 Git 源码严格零密钥、公开发行 Release 包统一内置全部体验密钥（见 `DECISIONS_AND_BOUNDARIES.md` §2.16）。
+1. **不要把“代码能编译 / 单测绿”当成“功能已验证”**；未验证项见 `BUG_TRACKER.md` §3 与 `HANDOFF.md` §3。
+2. **不要改包名/签名**：百度 AK 绑定 `com.zouhu.speedlimit` + SHA1。
+3. **不要把调试 APK 外发**：`BuildConfig` 内含 `HORIZON_AK` / `MIMO_API_KEY`。
+4. **不要修改只读原件** `archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md`。
+5. **不要在文档中写入真实密钥、签名密码或个人绝对路径**；产物路径统一用 `<工作区>/…` 或仅写文件名。
+6. **开源历史已清理（2026-12-01）**：Git 历史已用 `git filter-repo` 重写（全部 refs/tags），密钥与身份信息已从历史移除；当前策略为 Git 源码严格零密钥、公开发行 Release 包统一内置全部体验密钥（见 `DECISIONS_AND_BOUNDARIES.md` §2.16）。

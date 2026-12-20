@@ -253,4 +253,51 @@ class SearchRankingTest {
         val rankedBus = SearchRanking.rank("公交站", category, emptyList())
         assertEquals("人民广场公交站", rankedBus.first().name)
     }
+
+    @Test
+    fun `transit mode mismatch still demotes when query carries auxiliary intent tokens`() {
+        // Explicit "公交" or "1号口" exempts auxiliary demotion, but must NOT mask transit-mode mismatch.
+        val busQueryCandidates = listOf(
+            place("羊山公园地铁站", 150, tag = "交通设施;地铁站"),
+            place("羊山公园公交站", 600, tag = "交通设施;公交站"),
+        )
+        val rankedBus = SearchRanking.rank("羊山公园公交站", busQueryCandidates, emptyList())
+        assertEquals("羊山公园公交站", rankedBus.first().name)
+
+        val exitQueryCandidates = listOf(
+            place("羊山公园公交站", 100, tag = "交通设施;公交站"),
+            place("羊山公园地铁站-1号口", 400, tag = "交通设施;出入口"),
+        )
+        val rankedExit = SearchRanking.rank("羊山公园地铁站1号口", exitQueryCandidates, emptyList())
+        assertEquals("羊山公园地铁站-1号口", rankedExit.first().name)
+    }
+
+    @Test
+    fun `subway category search demotes numbered exits including trailing status without hurting chargers`() {
+        val subwayCandidates = listOf(
+            place("羊山公园地铁站-1号口", 80, tag = "交通设施;出入口"),
+            place("羊山公园地铁站1号口(暂未开放)", 100, tag = ""),
+            place("羊山公园地铁站(A口)", 120, tag = ""),
+            place("羊山公园公交站", 60, tag = "交通设施;公交站"),
+            place("中医药大学·羊山公园(地铁站)", 450, tag = "交通设施;地铁站"),
+            place("新街口地铁站", 900, tag = "交通设施;地铁站"),
+        )
+        val rankedSubway = SearchRanking.rank("地铁站", subwayCandidates, emptyList())
+        assertEquals("中医药大学·羊山公园(地铁站)", rankedSubway[0].name)
+        assertEquals("新街口地铁站", rankedSubway[1].name)
+        assertEquals("羊山公园公交站", rankedSubway.last().name)
+
+        val nearbySubway = SearchRanking.rank("附近地铁站", subwayCandidates, emptyList())
+        assertEquals("中医药大学·羊山公园(地铁站)", nearbySubway[0].name)
+        assertEquals("新街口地铁站", nearbySubway[1].name)
+
+        // Non-subway category searches must not demote underground-parking chargers.
+        val chargerCandidates = listOf(
+            place("万达地下停车场充电站", 300, tag = "汽车服务;停车场"),
+            place("路边快充充电站", 1_200, tag = "汽车服务;充电站"),
+        )
+        val rankedChargers = SearchRanking.rank("充电", chargerCandidates, emptyList())
+        assertEquals("万达地下停车场充电站", rankedChargers.first().name)
+        assertEquals(50_000, SearchRanking.NEARBY_CATEGORY_RADIUS_M)
+    }
 }

@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.1.8 / versionCode 47**（发行 tag `v3.1.8`，2026-12-20，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.1.9 / versionCode 48**（发行 tag `v3.1.9`，2026-12-20，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,17 +16,17 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.1.8 / 47）
+## 2. 当前发版基线事实（v3.1.9 / 48）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.1.8"` / `versionCode 47`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.1.8`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.8`）；历史 tag `v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.1.9"` / `versionCode 48`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.1.9`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.1.9`）；历史 tag `v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
-| 自动化基线 | JVM **365 / 363 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.7 发版基线 361 / 359 净增 +4）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.8-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.8`；`124,518,172` bytes / 118.75 MiB，SHA-256 `E3DF1076A8CD6BB0577C2C2B201B8C333DE555D60887B0B0206CB06E21419F08`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **367 / 365 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.1.8 发版基线 365 / 363 净增 +2）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Velora-v3.1.9-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.1.9`；`124,518,172` bytes / 118.75 MiB，SHA-256 `22017594B4F85DD0659A2F93D244B5416CC0FA8D0A5B3E89D371E78819287C76`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
-| 备份分支 | `backup/full-audit-20261203`（本机留存，未合入）；`exp/nav-activity` 已结项归档；旧公开快照分支 `public-main` 已于 2026-12-09 删除 |
+| 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
 
 ### 2.1 v3.0.0 由哪些批次组成（摘要，明细见归档）
@@ -48,7 +48,7 @@
 | v2.9.2 → v2.9.5 封版前实施详情（B1–B8、§3–§31） | `archive/IMPLEMENTATION_STATUS_2.9.2_TO_2.9.5.md` |
 | v2.9.5 → v3.0.0 累计实施明细（B9–B19、§32–§42，含批次总览表） | `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md` |
 | UI 重构阶段 0–4 施工总纲与逐阶段交接日志 | `archive/UI_REFACTOR_PLAN.md`（现行规范见 `DESIGN_SYSTEM.md`） |
-| 独立 NavActivity 实验失败结项 | `archive/EXP_NAV_ACTIVITY.md` |
+| 独立 NavActivity 实验失败结项 | 已按 Q-14 清理（2026-12-20 删除分支与归档文档） |
 | 2.9.3/2.9.4 地图恢复专项验收 | `archive/MAP_RESTORE_ACCEPTANCE.md` |
 | 早期版本演进与失败尝试 | `archive/DEVELOPMENT_HISTORY.md` |
 | 2.9.2 时代 Bug 正文 / 冻结期结论 / 编号历史 | `archive/BUG_TRACKER_2.9.2_TO_2.9.5.md` |
@@ -215,6 +215,21 @@
   - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.8-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `E3DF1076A8CD6BB0577C2C2B201B8C333DE555D60887B0B0206CB06E21419F08`）并上传 GitHub Release `v3.1.8`。
   - **【未验证】**：真机搜索排序复测（标点、公交站、编号出入口、地铁/公交错配与商业地标样本）与真机导航三向掉头车道观感均仍为【未验证】。
 
-### 4.10 待办（截至 2026-12-20）
+### 4.10 v3.1.9（versionCode 48）搜索排序 CE-009 加固、CE-010 核销与仓库旧账清仓（2026-12-20，tag `v3.1.9`）
 
-- `v3.1.8` 已推送 `origin/main` 与 tag `v3.1.8`，签名公开包 `Velora-v3.1.8-public.apk` 已上传 GitHub Release `v3.1.8`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（CE-009 已通过双端单测、`tools/release-apk.ps1` 签名核验并发布 GitHub Release `v3.1.9`；搜索排序真机复测【未验证】；同期用户真机确认通过复合车道分支高亮、到达播报与 12 月初 5 组老项）。
+- **背景**：跨端台账新增 `CE-009`（分类排序未降权地铁编号出入口、附近分类半径 5 km 过窄）与 `CE-010`（到达后 4 秒硬计时掐断播报）；核对百度源码发现 `specificBucket` 已先判错配，但分类排序确需补地铁出入口降权与 50 km 附近半径，`CE-010` 因百度无到达后自动退出定时器而不适用。同时经用户批准集中清理废弃旧目录/旧分支/旧 tag 并销账过时文档条目。
+- **实际改动**：
+  1. **搜索排序 CE-009 加固**（`data/search/SearchRanking.kt`、`ui/nav/NavSearchScreen.kt`、`SearchRankingTest.kt`）：
+     - 新增 `SearchRanking.NEARBY_CATEGORY_RADIUS_M = 50_000` 并替换 `NavSearchScreen` 原 5 km 附近分类半径，兼顾高速「服务区/收费站」与郊区「换电站/地铁站」召回；
+     - 新增 `isCategorySubFacility` 仅对地铁分类（「地铁站」「附近地铁站」）降权编号出入口（含 `1号口(暂未开放)` 等尾括号状态）与附属设施，不误伤「充电」等其他分类下的地库充电站；分类排序前置错配与地铁子设施降权；
+     - 新增 +2 条回归单测锁定意图词豁免不遮蔽错配降权、地铁分类压出入口不伤地库充电站与 50 km 常量。
+  2. **仓库与历史旧账清理**：删除 `docs/legacy/`、`docs/evidence/`、11 篇 11 月旧分析稿、`backend/`、`prototype/`、`project-docs/archive/EXP_NAV_ACTIVITY.md`、本地旧分支 `exp/nav-activity` 与 `backup/full-audit-20261203`、以及本地临时 tag `v2.9.4-public`；关闭 `Q-11`/`Q-14`/`Q-15`/`O02`，按用户真机反馈销账 `CE-001`/`CE-002` 及 12 月初 5 组老项，并在 `CROSS_END_REGISTRY.md` 更新 Baidu 列。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **367 / 365 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 v3.1.8 发版基线 365 净增 +2：`SearchRankingTest` +2）。
+  - **【构建与安全核验确认】**：`tools/release-apk.ps1` 端到端通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Velora-v3.1.9-public.apk`（`124,518,172` bytes / 118.75 MiB，SHA-256 `22017594B4F85DD0659A2F93D244B5416CC0FA8D0A5B3E89D371E78819287C76`）并上传 GitHub Release `v3.1.9`。
+  - **【未验证】**：真机搜索排序复测（`Q-30` / `CE-006` / `CE-009`）与全部真实道路/实车项仍为【未验证】。
+
+### 4.11 待办（截至 2026-12-20）
+
+- `v3.1.9` 已推送 `origin/main` 与 tag `v3.1.9`，签名公开包 `Velora-v3.1.9-public.apk` 已上传 GitHub Release `v3.1.9`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

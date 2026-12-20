@@ -1,7 +1,7 @@
-# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.8 现行版）
+# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.9 现行版）
 
-> 基线：**v3.1.8 / versionCode 47**（发行 tag `v3.1.8` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-20 更新）。
-> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.8 源码逐条对齐。
+> 基线：**v3.1.9 / versionCode 48**（发行 tag `v3.1.9` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-20 更新）。
+> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.9 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
 
@@ -18,13 +18,13 @@
 
 - `AppGraph` 的活动路径是 direct-only：`MergedBaiduProvider(BaiduCruiseProvider, BaiduHorizonProvider)`。
 - 网关实现已按 Q-26 决策 A **删除**（`GatewayApi`/`GatewayDtos`/`RemoteProvider` 及其测试）；**`useRemote()` 已不存在**；仅保留 `GatewaySettingsMigration` 与兼容字段。
-- `backend/` 仅历史资产（已标 `DEPRECATED.md`），不部署、不扩展；设置页没有网关入口。
+- 原废弃 `backend/` 目录已于 2026-12-20 彻底删除；设置页没有网关入口。
 - 新增数据能力时优先在手机直连百度；不要恢复网关作为默认路径，除非重新决策。
 
 ### 1.3 导航采用 B 方案（ADD_MAP=false）
 
 - 百度导航只跑算路/引导/回调；我们保留自己的 `TextureMapView` + `NavHud`。
-- 不使用百度默认导航 UI；不另开独立导航页（2.9.3/2.10.0 实验已失败并归档，见 `archive/EXP_NAV_ACTIVITY.md`）。
+- 不使用百度默认导航 UI；不另开独立导航页（2.9.3/2.10.0 实验已失败结项，分支与旧实验文档已按 Q-14 清理）。
 - 导航中相机归百度引擎；`navActive` 阻止我们的相机写入。
 
 ### 1.4 导航中单指拖动：共享引擎边界与 `yOffset` 保护（`b81fd2b` 已真机复测通过）
@@ -137,16 +137,16 @@
 - 字节码核查 `BaiduMapSDK_Search:9.0.0`：`PoiNearbySearchOption.sortType` 从未写入请求；`SuggestionSearchOption` 支持 `city + location + citylimit(false)` 并返回 `address`/`tag`/`poiChildrenInfoList`；`PoiCitySearchOption`/`PoiNearbySearchOption` 开 `scope(2)` + `setExtendChildPoi(true)` 可返回 `naviLocation` 与带坐标子 POI。
 - **现行策略**：打字联想（260ms 防抖）单走带 `city + location + citylimit(false)` 的 `SuggestionSearch`（泛品类并行 `PoiNearbySearch(scope=2)`）；点键盘「搜索」主走 `PoiCitySearch(scope=2, setCenter, extendChildPoi=true)` 并融合联想结果。
 - **双模式排序（`SearchRanking`）**：特定地名/缩写尊重百度综合顺位、主实体优先、紧密前缀优先，并在用户未请求停车/出入口/门意图时降权附属子设施；泛品类词按相关度分层（T0–T3）+ 层内距离优先；上限 30，2.5s 超时兜底。
-- **搜索排序加固（CE-006，v3.1.8，2026-12-20）**：`compact()` 做标点无关匹配（不改显示名，连字符子点判断防护空 `compact(q)`）；公交站（名称/标签含公交站或公交/巴士）与带左右边界的编号/字母出入口（`1号口`/`2口`/`A口`/`B1口`/`1号出入口`）在无明确意图时降权；新增地铁↔公交类型错配降权（具体查询第 5 档 + 分类排序惩罚）；显式「1号口」「公交」「巴士」等意图词豁免；出入口正则带边界约束，不误伤「厦门」「汉口」「3M口腔诊所」「360口腔医院」「Nike口碑店」「e口岸大厦」，既有 Q-30 门规则不变。
+- **搜索排序加固（CE-006 / CE-009，2026-12-20）**：`compact()` 做标点无关匹配（不改显示名，连字符子点判断防护空 `compact(q)`）；公交站（名称/标签含公交站或公交/巴士）与带左右边界的编号/字母出入口（`1号口`/`2口`/`A口`/`B1口`/`1号出入口`，含去尾括号状态如 `1号口(暂未开放)`）在无明确意图时降权；新增地铁↔公交类型错配降权（`specificBucket` 先于豁免判定 + 分类排序前置惩罚）；地铁分类搜索（「地铁站」「附近地铁站」）经 `isCategorySubFacility` 降权编号出入口等子设施且不对「充电」等其他分类误伤地库充电站；分类附近搜索半径 `NEARBY_CATEGORY_RADIUS_M` 放宽至 50 km；显式「1号口」「公交」「巴士」等意图词豁免；出入口正则带边界约束，不误伤「厦门」「汉口」「3M口腔诊所」「360口腔医院」「Nike口碑店」「e口岸大厦」，既有 Q-30 门规则不变。
 - 子 POI 芯片（最多 4 个）、无坐标子点按需 `searchPoiDetail(uid)`（1.8s 超时回退父坐标）、算路优先 `naviLocation` 与真实终点名、路线预览终点红色 `destinationDot`；路线预览底部 3+ 条路线采用横向 `LazyRow`（2 满卡 + 露边）并接入 `BNRoutePlanItem.getToll()`（字节码核实小客车模式 `Vehicle.CAR=1` 无 `hasEtcPermission` 门控，仅 `tollYuan > 0` 于首行右侧显示 `¥金额`）。
 - **Q-30 已修复（2026-12-13）**：`AUXILIARY_INTENT_TOKENS` 已移除裸字符 `"门"`，改为具体方位/类型门词（`东门/西门/南门/北门/东南门/东北门/西南门/西北门/正门/侧门/大门/后门/小门/校门/门岗`）并补充数字门牌正则 `NUMBERED_GATE_INTENT`（`1号门`/`东2门`），确保「厦门北站」「澳门」等含“门”地名查询仍正确降权外围停车场，同时显式搜门入口不受影响（`SearchRankingTest` +2 单测锁定）。
 
 ### 2.15 版本与发布节奏（2026-12-20 更新）
 
-- 当前版本基线：**3.1.8（versionCode 47）**，发行 tag `v3.1.8`（已推送 `origin` 且公开包已上传 GitHub Release `v3.1.8`）；历史 tag `v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.1.9（versionCode 48）**，发行 tag `v3.1.9`（已推送 `origin` 且公开包已上传 GitHub Release `v3.1.9`）；历史 tag `v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Velora-Baidu.git`。
-- 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.8-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.8`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.9-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.9`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）
@@ -160,7 +160,7 @@
 ### 2.18 `RoadData.confidence` 暂不做展示门控（Q-29 已结案，2026-12-13）
 
 - `BaiduHorizonProvider` 由 `pos.probability` 产出 `RoadData.confidence` 并经 `MergedBaiduProvider` 透传，目前**刻意不将其作为隐藏限速/电子眼的展示门控**，避免在缺乏真实高架/主辅路对照数据时因拍脑袋定阈值而误隐藏正常测速提醒。
-- 后续待实车收集 `VA-G01` 原始绑路概率与道路对照日志后，再决定是否引入概率阈值门控。
+- 后续待实车高架/主辅路对照数据齐备后，再决定是否引入概率阈值门控。
 
 ### 2.17 零百性能测试（v3.1.0 更新）
 
@@ -206,8 +206,8 @@
 
 ## 7. 密钥与分发
 
-- `local.properties` / `keystore.properties` / `backend/.env` 均 gitignored，**严禁进 git**。
-- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Velora-v3.1.8-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
+- `local.properties` / `keystore.properties` 均 gitignored，**严禁进 git**。
+- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Velora-v3.1.9-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
 - 地图 AK 绑定包名 + SHA1；不要改包名/签名。debug/release 签名变化需回百度控制台更新 SHA1。
 - **统一 Release 打包/签名脚本（Q-31 已关闭）**：`tools/release-apk.ps1` 负责一键执行 `testReleaseUnitTest`、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Android Debug 证书）与 `debuggable=false` / 无 `ProbeActivity` 校验。
 
@@ -215,8 +215,8 @@
 
 - 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
 - 改代码前先确认工作区；2.9.2 开发日志不是实现证明，遇日志/代码冲突以代码为准。
-- 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧文档在 `docs/legacy/`）。
-- 文档冷热分离：主目录为 v3.1.8 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
+- 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧 `docs/legacy/` 已于 2026-12-20 清理）。
+- 文档冷热分离：主目录为 v3.1.9 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
 - **只读原件**：`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` 禁止修改。
 - **跨端工作区目录隔离（2026-12-15 重组）**：本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`；上级工作区根目录已新增全局 `README.md` 统筹三端总览。百度安卓端工作边界严格限定在 `Velora-Baidu/` 内，严禁触碰 `Velora-AMap/`、`Velora-Web/` 与工作区根目录 `README.md`。
 - **跨端问题台账白名单（2026-12-19 用户批准）**：工作区根目录 `CROSS_END_REGISTRY.md` 是唯一允许跨端读写的白名单文件；各端只更新自己那一列（Baidu / AMap / Web），不得读其他端源码目录；其余隔离规则不变。百度端修复跨端可复用根因级问题时须登记并把其他端标为 `待查`。
@@ -241,7 +241,7 @@
 
 - `BaiduMapSDK_Map-Navi:9.0.2` + `ADD_MAP=false` 共享引擎下，`setNaviMapMode(NORMAL)`、`handleMapThemeAndScene(1)`、`resetMapOverlays()`、`setMapPoiScene(true)` 均返回成功但 POI 与手势不恢复。
 - 决策：**接受为 SDK 硬边界**；按总报告 §12.2 **不重建 TextureMapView**。
-- `09d23d3` 已把退出参数纠偏为浏览态 `0`（详见 §12.3），**是否彻底恢复 POI 与单指拖动仍待真机验证**。
+- `09d23d3` 已把退出参数纠偏为浏览态 `0`（详见 §12.3），2026-12-20 已由用户真机确认退出导航后 POI 与单指拖动恢复正常（仍严禁重建 `TextureMapView`）。
 
 ### 11.2 导航中只显主路线（MAP-04）
 
@@ -282,7 +282,7 @@
 ### 12.3 退出导航浏览态参数纠偏（`09d23d3`，待真机复核 MAP-01）
 
 - `NavMapManager.handleMapThemeAndScene(1)` / `setNaviMapMode(1)` 中的 `1` 是专业导航态（`mapToNav=true`），普通浏览态参数应为 **`0`**（`NAVI_MAP_MODE_BROWSE`）。
-- 退出导航现改为 `handleMapThemeAndScene(0, 0)`、`setNaviMapMode(0)`、`removeNaviMapListener()`、`handleRoadCondition(0)`、`NavMapModeManager.restoreMapMode()`、`BNRouteGuider.setBrowseStatus(true)` 及 `MapController.forceSetMapThemeScene(themeId, 0, Bundle)` + `setMapControlMode(DEFAULT)`。仍严禁重建 `TextureMapView`；**是否彻底恢复 POI 与单指拖动待真机验证**。
+- 退出导航现改为 `handleMapThemeAndScene(0, 0)`、`setNaviMapMode(0)`、`removeNaviMapListener()`、`handleRoadCondition(0)`、`NavMapModeManager.restoreMapMode()`、`BNRouteGuider.setBrowseStatus(true)` 及 `MapController.forceSetMapThemeScene(themeId, 0, Bundle)` + `setMapControlMode(DEFAULT)`。仍严禁重建 `TextureMapView`；2026-12-20 用户真机确认恢复正常。
 
 ### 12.4 设置页与数据服务页独立 Activity 化（`c6b614b`）
 

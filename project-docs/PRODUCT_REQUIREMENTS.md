@@ -1,6 +1,6 @@
 # PRODUCT_REQUIREMENTS.md — 产品定位、功能需求与当前验收状态
 
-> 版本基线：**v3.1.8 / versionCode 47**（发行 tag `v3.1.8` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-20 更新）。
+> 版本基线：**v3.1.9 / versionCode 48**（发行 tag `v3.1.9` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-20 更新）。
 > 本文只写“产品要什么/现在做到什么”；技术实现见 `ARCHITECTURE.md`，Bug 见 `BUG_TRACKER.md`，未决问题见 `OPEN_QUESTIONS.md`。
 
 ---
@@ -79,7 +79,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 - 导航相机与视角高度（`b81fd2b`，✅ 已真机复测通过）：设置页「显示 → 导航视角高度」提供 4 档持久化配置——**自动（默认，百度原生随速/路口自动缩放）** / **高视角 (`16.8`)** / **标准 (`18.2`)** / **近景 (`20.0`，稳定展示百度标准底图沥青路面与地面车道线)**；`navActive` 门控巡航相机写入。
 - 导航中单指拖动与总览恢复（`b81fd2b`，✅ 已真机复测通过）：同宿主通过 `ensureNavBrowseUnlocked` 核对 C++ `isNavBrowseStatus()` 并取消退出总览 250ms 延迟 pin 后解锁平移，以 `MapController.mapStatus` 保留 `yOffset`；手动「回正」、6 秒自动回正与取消「总览」统一平滑滑回设定/原始行车高度，彻底消除高度漂移与拖图失灵；不立项独立导航页。
 - 退出导航：`stop()` 无条件清理 + `MapSceneController.restoreCruiseScene(..., dark = appDark)`（pre-destroy/post-destroy/600ms verify，使用浏览态 `0`）+ `restoreTextureMapController(view, dark = appDark)`，复位图层模式/路线层/终点图钉/2D/车标与当前外观模式对应的底图主题。
-- 连续导航：退出导航但不退出 App 后，再次搜索/导航应保持与第一次同等的流畅度；短时二次导航冒烟正常，长时连续导航仍待观察（NAV-09/O02）。
+- 连续导航：退出导航但不退出 App 后，再次搜索/导航保持同等流畅度（早期 `O02` 已于 2026-12-20 经用户确认不再复现并关闭）。
 - 外观模式与导航夜间防眩目（`9db33d5`）：
   - **深色模式**：全天强制全局 UI 深色 + 巡航/导航百度底图深色。
   - **浅色模式**：全局 UI 与巡航底图保持浅色；进入导航时白天保持浅色，夜晚（百度 SDK 自动昼夜 `onDayNightChanged` 优先，兜底 `18:00–06:00`）自动切换导航底图与 `NavHud` 为深色，退出导航恢复浅色。
@@ -126,7 +126,7 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 - 加速度计辅助是可选开关（默认关闭，持久化）；只在 `AccelActivity` 前台且存在准备/测试会话时注册，退出或退后台立即注销；候选必须由 GNSS 速度确认，不参与终点判定，不把传感器值当成绩。无 GPS/信号弱时只显示等待/无效，不伪造时间。
 - 性能测试页随全局「外观模式」在 `LightSlmColors` / `DarkSlmColors` 间自动切换（保持 Velora 极简卡片风格，不堆叠赛车元素与冗余文案）。
 
-## 3. 当前验收状态（2026-12-20，v3.1.8 / 47）
+## 3. 当前验收状态（2026-12-20，v3.1.9 / 48）
 
 > 状态：✅ 真机/单测确认；🟡 代码完成、未真机或待真实道路路测；⛔ 外部阻塞；❌ 未实现/已知缺口；❓ 待确认。
 
@@ -141,20 +141,20 @@ Velora 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地�
 | 巡航红绿灯显示 | `LampDynamicClient` + `TrafficLightCapsule` | ✅/🟡 | 2.3.8 用户确认三色+倒计时；2.3.9/2.9.2 稳定性/两行视觉未确认 |
 | 红绿灯多方向 | `TrafficLightInfo.directions` | 🟡 | 代码/第一版两行 UI；最终视觉未确认 |
 | 巡航车道 | 依赖车信 | ⛔/关闭 | 百度明确商业收费；用户不再讨论/不采购 |
-| 导航车道与转向图标 | `parseNavManeuver` + `LaneDrawableMapper` + `LaneGuide` + `NavHud` | ✅(单测)/🟡 | `5c8d497` 修复 96 种 `turn_*.png` 映射、`2cross`/`3cross` 组合车道与圆角矢量重绘；v3.1.5（`8af6a35`）重绘三向 `FORK_BOTH` 宽画布与微扩单格宽度；v3.1.6 新增复合车道推荐方向分支级高亮（`NavLane.recommendedDirections` + 双层分色，字节码核实 + 单测）；v3.1.8 新增 `resolveUturnCompanionDirection` 使三向掉头车道优先绘制推荐伴随分支；**真机实景/路试确认仍待验证** |
+| 导航车道与转向图标 | `parseNavManeuver` + `LaneDrawableMapper` + `LaneGuide` + `NavHud` | ✅ | 96 种 `turn_*.png` 映射、组合车道、三向 `FORK_BOTH` 宽画布、复合车道推荐方向分支级高亮（v3.1.6）与三向掉头伴随分支优选（v3.1.8）；2026-12-20 用户真机实测确认通过 |
 | 主页/展开地图 | 同 View 缩放位移 + 预热/延后导航初始化 | ✅ | 2026-12-06 真机冷启动实测通过（B19 `00f59f7`，+4 单测）：冷启动首次展开动画流畅无卡顿，防重影快照与柔缓弹簧保持完好 |
 | 跨城搜索 | `NavSearchScreen` | ✅ | 2026-11-19 用户确认“可以” |
-| 搜索排序/子POI/交互体验 | `NavSearchScreen` + `SearchRanking` + `SearchHistoryStore` | ✅ 真机 + JVM / 🟡(CE-006) | 2026-12-05 真机实测通过（`e2106a9`）：地标缩写主站居首、子 POI 芯片切换、历史实时距离与单条删除、预览顶栏返回流；v3.1.8 落地 CE-006（`compact()` 标点无关匹配、公交站/带边界出入口降权、地铁↔公交错配降权），真机复测待验证 |
+| 搜索排序/子POI/交互体验 | `NavSearchScreen` + `SearchRanking` + `SearchHistoryStore` | ✅ 真机 + JVM / 🟡(CE-006/CE-009) | 2026-12-05 真机实测通过（`e2106a9`）：地标缩写主站居首、子 POI 芯片切换、历史实时距离与单条删除、预览顶栏返回流；v3.1.8+ 落地 CE-006/CE-009（`compact()` 标点无关匹配、公交站/带边界出入口降权、地铁↔公交错配降权、地铁分类出入口降权、分类附近半径 50 km），真机复测待验证 |
 | 路线预览 fit 与终点圆点 | `MapScreen` | ✅ | 2026-12-05 真机实测通过（`e2106a9`）：蓝线收尾处渲染红色 `destinationDot` 并随子 POI 重算同步更新 |
 | 导航启动/引导 | `BaiduNavSource` + `GuideStartGate` | ✅/🟡 | 2.9.4 正常路径装机通过；F10 极窄后台窗口顺路观察 |
-| 连续第二次导航 | 同一 App 会话内再次导航 | ✅/🟡 | 2.9.4 短时二次导航冒烟正常；长时连续压测未做（O02） |
+| 连续第二次导航 | 同一 App 会话内再次导航 | ✅ | 2026-12-20 用户确认现版不再复现卡顿（`O02` 已关闭） |
 | 导航中单指拖动与一键回正 | `MapScreen` + `NavHud` + `BaiduNavSource` | ✅ | 2026-12-05 真机复测通过（`b81fd2b`）：保留 `yOffset` 平移、消除取消总览后 250ms 延迟锁死竞态、脱离跟随浮现「回正」按钮、手动与 6 秒自动回正平滑归位 |
-| 退出导航复位 | `MapSceneController` + `stop()` | 🟡 | 绿边/路线/气泡 2.9.4 已验；`09d23d3` 修正浏览态参数 `0` 与 `TextureMapView` 复位，POI/单指拖动恢复**待真机复验** |
+| 退出导航复位 | `MapSceneController` + `stop()` | ✅ | 2026-12-20 用户真机确认退出后底图 POI、单指拖动与场景复位恢复正常（仍严禁重建 `TextureMapView`） |
 | 导航视角高度与总览高度稳定性 | `NavCameraConfig` + `MapSceneController` + `MapScreen` | ✅ | 2026-12-05 真机复测通过（`b81fd2b`）：新增自动/高视角/标准/近景 4 档设置，消除总览返回高度漂移与快照污染（+6 JVM 单测） |
 | 导航 HUD 尺寸与排版 | `NavHud` + `LaneGuide` | ✅ | 2026-12-05 真机复测通过（`b81fd2b`）：顶部一体化转向+嵌入式车道卡紧凑上移、放大车速卡、淡红「退出」+ 二次确认（+4 JVM 单测）；夜间防眩目深色主题待复验 |
 | 展开地图实时路况开关 | `MapScreen` + `CruiseScreen` + `SettingsRepository` | ✅ | 2026-12-05 真机复测通过（`b81fd2b`）：默认关闭持久化，仅展开浏览地图右下角归中上方提供独立 `48dp` 开关 |
-| 全局外观模式 & 导航夜间防眩目 | `ThemePolicy` + `MapSceneController` + `MapScreen` | ✅(单测)/🟡 | `9db33d5` 落地三模式 + 夜间防眩目 + 6 条 `ThemePolicyTest`；**待真机白天/夜间实测** |
-| 设置页 & 原生转场 & GitHub 链接 | `SettingsActivity` / `DataServicesActivity` / `SettingsScreen` | ✅/🟡 | 平台默认转场与设置页跟手度已真机复测通过（`a4f4f9f`）；「导航视角高度」已真机通过（`b81fd2b`）；GitHub 链接待复验 |
+| 全局外观模式 & 导航夜间防眩目 | `ThemePolicy` + `MapSceneController` + `MapScreen` | ✅ | `9db33d5` 落地三模式 + 夜间防眩目 + 6 条 `ThemePolicyTest`；2026-12-20 用户真机确认通过 |
+| 设置页 & 原生转场 & GitHub 链接 | `SettingsActivity` / `DataServicesActivity` / `SettingsScreen` | ✅ | 独立原生 Activity、平台默认转场、跟手度、「导航视角高度」与 GitHub 链接均已真机确认通过（2026-12-20） |
 | 零百加速与历史记录 | `AccelActivity` / `AccelViewModel` / `AccelScreen` / `AccelVoiceCuePlayer` | ✅(真机模拟)/🟡(实车未验证) | 2026-12-10 v3.1.0 重做为与主页统一的极简表盘与自动待命流程，新增本地预制 MiMo 离线 60/100 语音播报（默认冰糖）、历史单删二次确认与去 `1.0 Hz` 小字，经真机 Debug 桌面模拟验收；**实车 0–100 精度、终点 `12 km/h` 减速容差、实车振动与车载蓝牙播报均未实车验证** |
 | 导航红绿灯（HUD） | `NavHud` + `TrafficLightListener` | 🟡/接受 | 巡航灯已正常；导航灯不作为 2.9.4 承诺 |
 | 导航地图原生红绿灯 | `setMapTrafficLightEnable(true)` | ℹ️/接受 | 无原生红绿灯；用户接受现状，不修 |

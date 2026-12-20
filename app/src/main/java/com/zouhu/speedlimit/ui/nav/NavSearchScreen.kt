@@ -146,7 +146,6 @@ private val SearchPlaceSaver: Saver<SearchPlace?, String> = Saver(
 /** One page is 20 POIs; scope = 2 returns `naviLocation`, tags, and child POIs. */
 private const val POI_PAGE_SIZE = 20
 private const val POI_DETAIL_SCOPE = 2
-private const val NEARBY_RADIUS_M = 5_000
 private const val MAX_CHILDREN_CHIPS = 4
 private const val SUGGEST_DEBOUNCE_MS = 260L
 /** Safety net: publish whatever arrived if one API never calls back. */
@@ -374,7 +373,7 @@ fun NavSearchScreen(
      * - Passes current `city` + `location` with `citylimit(false)` so Baidu's backend can rank
      *   by intent + popularity + proximity while still allowing cross-city landmarks.
      * - Only pairs `searchNearby` for explicit nearby category queries (e.g. "充电", "健身房")
-     *   so landmark abbreviations like "昆山南" are not polluted by 5 km local sub-points.
+     *   so landmark abbreviations like "昆山南" are not polluted by local nearby sub-points.
      */
     fun runSuggest(q: String, center: LatLng?, inCity: String, seq: Int) {
         if (disposed.get() || seq != searchSeq) return
@@ -440,7 +439,7 @@ fun NavSearchScreen(
             val nearbyOpt = PoiNearbySearchOption()
                 .keyword(q)
                 .location(nearbyCenter)
-                .radius(NEARBY_RADIUS_M)
+                .radius(SearchRanking.NEARBY_CATEGORY_RADIUS_M)
                 .scope(POI_DETAIL_SCOPE)
                 .setExtendChildPoi(true)
                 .pageNum(0)
@@ -504,7 +503,7 @@ fun NavSearchScreen(
                     PoiNearbySearchOption()
                         .keyword(q)
                         .location(center)
-                        .radius(NEARBY_RADIUS_M)
+                        .radius(SearchRanking.NEARBY_CATEGORY_RADIUS_M)
                         .scope(POI_DETAIL_SCOPE)
                         .setExtendChildPoi(true)
                         .pageNum(0)
