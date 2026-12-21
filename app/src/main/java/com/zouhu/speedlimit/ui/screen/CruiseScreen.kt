@@ -355,6 +355,7 @@ fun CruiseScreen(
             onFinishExitFullView = onFinishExitFullView,
             onNavUserGesture = onNavUserGesture,
             darkMap = resolvedTheme.mapDark,
+            mapStyle = shellSettings.mapStyle,
             trafficEnabled = shellSettings.mapTrafficEnabled,
             recenterKey = recenterKey,
             recenterZoomReset = true,
@@ -493,6 +494,10 @@ fun CruiseScreen(
                     trafficEnabled = shellSettings.mapTrafficEnabled,
                     onToggleTraffic = {
                         viewModel.setMapTrafficEnabled(!shellSettings.mapTrafficEnabled)
+                    },
+                    mapStyle = shellSettings.mapStyle,
+                    onSelectMapStyle = { style ->
+                        viewModel.setMapStyle(style)
                     },
                     navDetached = navDetached,
                     onNavRecenter = {
@@ -664,6 +669,7 @@ private fun MapTransitionLayer(
     onFinishExitFullView: () -> Unit = {},
     onNavUserGesture: () -> Unit = {},
     darkMap: Boolean = false,
+    mapStyle: String = com.zouhu.speedlimit.data.map.baidu.BaiduMapStyle.STYLE_CUSTOM,
     trafficEnabled: Boolean = false,
     recenterKey: Int = 0,
     recenterZoomReset: Boolean = true,
@@ -701,6 +707,7 @@ private fun MapTransitionLayer(
             onFinishExitFullView = onFinishExitFullView,
             onNavUserGesture = onNavUserGesture,
             darkMap = darkMap,
+            mapStyle = mapStyle,
             trafficEnabled = trafficEnabled,
             recenterKey = recenterKey,
             recenterZoomReset = recenterZoomReset,
@@ -861,6 +868,7 @@ internal data class CruiseShellSettings(
     val baiduVoiceMode: String,
     val navCameraHeight: String,
     val mapTrafficEnabled: Boolean,
+    val mapStyle: String,
 ) {
     companion object {
         fun from(state: CruiseUiState): CruiseShellSettings = CruiseShellSettings(
@@ -870,6 +878,7 @@ internal data class CruiseShellSettings(
             baiduVoiceMode = state.baiduVoiceMode,
             navCameraHeight = state.navCameraHeight,
             mapTrafficEnabled = state.mapTrafficEnabled,
+            mapStyle = state.mapStyle,
         )
     }
 }
@@ -931,6 +940,7 @@ private fun MapLayerHost(
     onFinishExitFullView: () -> Unit = {},
     onNavUserGesture: () -> Unit = {},
     darkMap: Boolean = false,
+    mapStyle: String = com.zouhu.speedlimit.data.map.baidu.BaiduMapStyle.STYLE_CUSTOM,
     trafficEnabled: Boolean = false,
     recenterKey: Int = 0,
     recenterZoomReset: Boolean = true,
@@ -967,6 +977,7 @@ private fun MapLayerHost(
         onFinishExitFullView = onFinishExitFullView,
         onNavUserGesture = onNavUserGesture,
         darkMap = darkMap,
+        mapStyle = mapStyle,
         trafficEnabled = trafficEnabled,
         recenterKey = recenterKey,
         recenterZoomReset = recenterZoomReset,
@@ -992,6 +1003,8 @@ private fun MapChromeHost(
     onRecenter: () -> Unit,
     trafficEnabled: Boolean,
     onToggleTraffic: () -> Unit,
+    mapStyle: String,
+    onSelectMapStyle: (String) -> Unit,
     navDetached: Boolean,
     onNavRecenter: () -> Unit,
     navSource: BaiduNavSource,
@@ -1076,6 +1089,9 @@ private fun MapChromeHost(
                 onOpenSettings = onOpenSettings,
                 onOpenSearch = onOpenSearch,
                 onRecenter = onRecenter,
+                chromeActive = visible && showMapChrome && !showSearch,
+                mapStyle = mapStyle,
+                onSelectMapStyle = onSelectMapStyle,
                 modifier = Modifier.fillMaxSize(),
             )
         }

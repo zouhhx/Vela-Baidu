@@ -1,27 +1,27 @@
-# HANDOFF.md — Vela 开发交接基线（v3.2.1 / versionCode 50）
+# HANDOFF.md — Vela 开发交接基线（v3.2.2 / versionCode 51）
 
-> 版本：`app/build.gradle` = **3.2.1 / versionCode 50**；发行 tag **`v3.2.1`**（已推送 `origin` 并发布 GitHub Release `v3.2.1`），在 `v3.2.0`（49）基础上完成「首页小地图 ↔ 全屏大地图」零重绘平滑过渡改造（统一 `MAP_DEFAULT_ZOOM = 16.8f` + 1:1 纯 GPU 平移 + 零离屏 `MapFeatherCurtains` 幕布揭示 + `shouldRestoreHomeCamera` 脏相机按需归位 + `resolveDesiredTraffic` 双向过渡锁路况 + `CruiseLayer` 离布局常驻，彻底移除双 Zoom 补偿与 `MapEdgeBlur`/`snapshot()`）；真机展开/收回实测观感【未验证】；`2.10.0` 按既定规则跳过。
-> 产物：公开发布包 `<工作区>/Velora-Baidu/Vela-v3.2.1-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.1`；`124,518,286` bytes / 118.75 MiB，SHA-256 `35451888C9F23C81BB6D43A4791329BEF2D3B409D467F4E875E22CC04CF9CA8F`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
-> 自动化：JVM **370 / 368 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；在 v3.2.0 基线 367 / 365 上新增 +3 条 `MapExpandPolicyTest`）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
+> 版本：`app/build.gradle` = **3.2.2 / versionCode 51**；发行 tag **`v3.2.2`**（已推送 `origin` 并发布 GitHub Release `v3.2.2`），在 `v3.2.1`（50）基础上落地离线极简自定义底图（`assets/vela_map_light.sty` / `vela_map_dark.sty`，默认启用）与大地图右下角「底图风格」2 档浮层切换（`极简自定义` / `百度标准`，同步首页小地图/大地图/路线预览；保持 `showMapPoi(true)`、进导航自动交回标准导航配色、退导航连贯恢复）；本次自定义底图实机观感与 v3.2.1 展开过渡实测观感均【未验证】；`2.10.0` 按既定规则跳过。
+> 产物：公开发布包 `<工作区>/Velora-Baidu/Vela-v3.2.2-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.2`；`125,472,795` bytes / 119.66 MiB，SHA-256 `3C6B69E4FC6534554D61208BC32C9486FB9534AECB7EAB2C7487940084B94DDF`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
+> 自动化：JVM **375 / 373 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；在 v3.2.1 基线 370 / 368 上新增 +5 条 `BaiduMapStyleTest`）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
 ---
 
 ## 1. 一句话现状
 
-v3.2.1 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.2.1` 已推送 `origin`，`Vela-v3.2.1-public.apk` 已上传 GitHub Release `v3.2.1`）。本版在 `v3.2.0`（49）基础上完成「首页右上角小地图 ↔ 全屏大地图」零底图重绘、零 LOD 跳变改造：统一 `MAP_DEFAULT_ZOOM = 16.8f`、1:1 全屏 `TextureMapView` 纯 GPU 平移（竖屏 `(+0.31W, -0.31H)` / 横屏 `(+0.25W, 0)`）、零离屏 `MapFeatherCurtains` 滑开揭示、移除全屏 `Offscreen + DstOut` 与 `MapEdgeBlur`/`map.snapshot()`、新增 `shouldRestoreHomeCamera` 脏相机按需归位与 `resolveDesiredTraffic` 双向过渡锁路况，并使 `CruiseLayer` 隐藏态离布局常驻消除收回首帧冷组合。本次地图过渡实机观感与 v3.2.0 新图标桌面观感【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
+v3.2.2 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.2.2` 已推送 `origin`，`Vela-v3.2.2-public.apk` 已上传 GitHub Release `v3.2.2`）。本版在 `v3.2.1`（50）基础上落地离线极简自定义底图（`assets/vela_map_light.sty` / `vela_map_dark.sty`，默认启用，通过 `BaiduMapStyleFiles` 一次性解压缓存并异步预热）与大地图右下角「底图风格」2 档浮层切换（`极简自定义` / `百度标准`，同步首页小地图/展开大地图/路线预览；保持 `showMapPoi(true)` 让 `.sty` 精细分类生效、进入导航强制关闭自定义样式交回标准导航配色、退出导航连贯恢复，并由 `signature` 守卫保持展开/收回零样式重绘）。本次自定义底图观感、v3.2.1 展开过渡观感与 v3.2.0 新图标桌面观感【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
 v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.8 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main` / **`v3.2.1`（50）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送） |
+| 分支 / 发版 tag | `main` / **`v3.2.2`（51）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 历史发行 tag | `v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 历史发行 tag | `v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
-| 自动化验证 | JVM **370 / 368 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.0 发版基线 367 / 365 净增 +3）；`assembleRelease` 通过 |
+| 自动化验证 | JVM **375 / 373 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.1 发版基线 370 / 368 净增 +5）；`assembleDebug` & `assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
 | 发布包签名 | `tools/release-apk.ps1` 一键完成 `zipalign -P 16` + `apksigner` 签名与安全核验（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Debug 证书，仓库零密钥） |
 
@@ -58,7 +58,7 @@ v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md
 
 - 主题与设计系统：`ui/theme/ThemePolicy.kt`、`Theme.kt`、`Color.kt`、`Motion.kt`（`SlmMotion` + `slmPressable` + `SlmReducedMotionCache`）、`Type.kt`、`Shape.kt`、`Space.kt`；自绘组件 `ui/component/Slm{Switch,Segmented,Dialog,Toast,TopBar}.kt`。规范见 `DESIGN_SYSTEM.md`。
 - 设置与原生子页：`ui/screen/SettingsActivity.kt`、`SettingsScreen.kt`、`data/settings/SettingsRepository.kt`、`SecretStore.kt`（`SecretRecoveryPolicy`）、`SecretRedaction.kt`。
-- 导航与地图场景：`data/nav/BaiduNavSource.kt`（`bindHost` / `attach` / `shouldTriggerNaviInit` / `runGuardedRouteCallback`）、`MapSceneController.kt`、`NavCameraConfig.kt`、`LaneDrawableMapper.kt`、`domain/engine/NavAlertResolver.kt`、`domain/engine/PassedCameraTracker.kt`、`ui/nav/NavHud.kt`、`ui/nav/NavSearchScreen.kt`、`data/search/SearchRanking.kt`、`SearchHistoryStore.kt`、`ui/screen/MapScreen.kt`、`ui/screen/CruiseScreen.kt`（`CruiseShellSettings` / `MapChrome` 预热）。
+- 导航与地图场景：`data/nav/BaiduNavSource.kt`（`bindHost` / `attach` / `shouldTriggerNaviInit` / `runGuardedRouteCallback`）、`MapSceneController.kt`（含 `applyCustomMapStyle`）、`data/map/baidu/BaiduMapStyle.kt`（`BaiduMapStyle` / `BaiduMapStyleFiles` + `assets/vela_map_{light,dark}.sty`）、`NavCameraConfig.kt`、`LaneDrawableMapper.kt`、`domain/engine/NavAlertResolver.kt`、`domain/engine/PassedCameraTracker.kt`、`ui/nav/NavHud.kt`、`ui/nav/NavSearchScreen.kt`、`data/search/SearchRanking.kt`、`SearchHistoryStore.kt`、`ui/screen/MapScreen.kt`（含 `MapStyleButton` / `MapStylePopover`）、`ui/screen/CruiseScreen.kt`（`CruiseShellSettings` / `MapChrome` 预热）。
 - 定位与数据：`data/location/LocationRepository.kt`（`LocationOwnerGate`）、`MultiSourceLocationSource.kt`、`LocationQuality.kt`、`provider/baidu/BaiduCruiseProvider.kt`（`PassedCameraTracker` / `resetSession`）、`BaiduHorizonProvider.kt`（`hasNearbyTrafficLight`）、`MergedBaiduProvider.kt`、`data/map/baidu/LampDynamicClient.kt`。
 - 语音播报链路：`data/tts/VoiceConfig.kt`、`NativeTtsDispatcher.kt`、`NavVoiceText.kt`、`NavSpeaker.kt`、`TtsPlayer.kt`（`TtsCacheCleaner`）。
 - 零百加速：`feature/accel/{AccelViewModel,AccelMilestoneTracker,AccelVoiceCuePlayer,AccelAssistSensor,AccelAssistPolicy}.kt`、`feature/accel/core/{ZeroHundredSession,PerformanceCalculator,TestStore}.java`、`AccelSpeedFilter.kt`、`feature/accel/ui/{AccelActivity,AccelScreen}.kt`、`res/raw/accel_*.wav`（5 音色 × 60/100，默认冰糖）。

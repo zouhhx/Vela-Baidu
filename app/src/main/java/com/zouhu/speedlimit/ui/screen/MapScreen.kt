@@ -13,6 +13,8 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -20,24 +22,32 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +70,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -96,6 +107,8 @@ import com.baidu.mapapi.map.UiSettings
 import com.baidu.mapapi.model.LatLng
 import com.baidu.platform.comapi.map.MapStatus as NativeMapStatus
 import com.zouhu.speedlimit.data.map.baidu.BaiduMapSdk
+import com.zouhu.speedlimit.data.map.baidu.BaiduMapStyle
+import com.zouhu.speedlimit.data.map.baidu.BaiduMapStyleFiles
 import com.zouhu.speedlimit.data.map.baidu.BaiduMappers
 import com.zouhu.speedlimit.data.map.baidu.CoordUtil
 import com.zouhu.speedlimit.data.map.baidu.MapImageCache
@@ -222,6 +235,8 @@ fun MapLayer(
     onNavUserGesture: () -> Unit = {},
     /** Whether the Baidu base map should render in dark theme (theme 21) vs day (theme 1). */
     darkMap: Boolean = LocalSlmDarkTheme.current,
+    /** Base map visual style: "vela" (offline minimalist .sty) | "standard" (Baidu default). */
+    mapStyle: String = BaiduMapStyle.STYLE_CUSTOM,
     /** Live traffic overlay for the expanded browse map; always off on the home corner map. */
     trafficEnabled: Boolean = false,
     recenterKey: Int = 0,
@@ -330,6 +345,7 @@ fun MapLayer(
                 onFinishExitFullView = onFinishExitFullView,
                 onNavUserGesture = onNavUserGesture,
                 darkMap = darkMap,
+                mapStyle = mapStyle,
                 trafficEnabled = trafficEnabled,
                 recenterKey = recenterKey,
                 recenterZoomReset = recenterZoomReset,
@@ -385,6 +401,7 @@ private fun LiveBaiduMap(
     onFinishExitFullView: () -> Unit = {},
     onNavUserGesture: () -> Unit = {},
     darkMap: Boolean = false,
+    mapStyle: String = BaiduMapStyle.STYLE_CUSTOM,
     trafficEnabled: Boolean = false,
     recenterKey: Int = 0,
     recenterZoomReset: Boolean = true,
@@ -407,6 +424,7 @@ private fun LiveBaiduMap(
     val detailNow by rememberUpdatedState(detail)
     val previewNow by rememberUpdatedState(preview)
     val darkMapNow by rememberUpdatedState(darkMap)
+    val mapStyleNow by rememberUpdatedState(mapStyle)
     val trafficEnabledNow by rememberUpdatedState(trafficEnabled)
     val routeNow by rememberUpdatedState(route)
     val latNow by rememberUpdatedState(latitude)
@@ -448,6 +466,7 @@ private fun LiveBaiduMap(
     val lastInteractiveApplied = remember { arrayOfNulls<Boolean>(1) }
     val lastTrafficApplied = remember { arrayOfNulls<Boolean>(1) }
     val lastAppliedDarkMap = remember { arrayOfNulls<Boolean>(1) }
+    val lastAppliedStyleSig = remember { arrayOfNulls<String>(1) }
     val lastMarkerTarget = remember { arrayOfNulls<LatLng>(1) }
     val lastRouteRendered = remember { arrayOfNulls<List<NavPoint>>(1) }
     fun setNavBrowseUnlocked(unlocked: Boolean) {
@@ -1090,17 +1109,71 @@ private fun LiveBaiduMap(
         NavTrace.log("CAM", "recenter key=$recenterKey zoomReset=$recenterZoomReset")
     }
 
-    // Keep the TextureMapView's own base-map palette synced with global dark mode and
-    // navigation night anti-glare. Avoid injecting a redundant day theme write when entering
-    // daytime navigation (darkMap already false) right between manager.onCreate() and onStart(),
-    // while still re-asserting dark mode on nav entry so the shared engine stays dark.
-    LaunchedEffect(darkMap, firstFrame, navActive) {
-        val view = mapHolder[0] ?: return@LaunchedEffect
-        val themeChanged = lastAppliedDarkMap[0] != darkMap
-        val shouldApply = themeChanged || (navActive && darkMap)
-        if (shouldApply && MapSceneController.applyMapTheme(view, darkMap)) {
-            lastAppliedDarkMap[0] = darkMap
+    // Pre-extract both light and dark offline `.sty` files off the main thread so switching
+    // between themes or styles never pays disk extraction latency.
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) {
+            BaiduMapStyleFiles.prewarm(context)
         }
+    }
+
+    fun applyEffectiveMapStyle(
+        view: TextureMapView,
+        styleId: String,
+        dark: Boolean,
+        inNav: Boolean,
+        forceBaseTheme: Boolean = false,
+    ) {
+        val resolved = BaiduMapStyle.resolve(
+            mapStyle = styleId,
+            darkMap = dark,
+            navActive = inNav,
+        )
+        if (!forceBaseTheme && lastAppliedStyleSig[0] == resolved.signature) {
+            return
+        }
+        val baseThemeChanged = lastAppliedDarkMap[0] != dark
+        if (resolved.customEnabled) {
+            val path = resolved.assetName?.let { BaiduMapStyleFiles.resolvePath(context, it) }
+            if (path != null) {
+                if (forceBaseTheme || baseThemeChanged) {
+                    if (MapSceneController.applyMapTheme(view, dark)) {
+                        lastAppliedDarkMap[0] = dark
+                    }
+                }
+                if (MapSceneController.applyCustomMapStyle(view, enabled = true, stylePath = path)) {
+                    lastAppliedStyleSig[0] = resolved.signature
+                }
+                return
+            }
+            MapSceneController.applyCustomMapStyle(view, enabled = false)
+            if (MapSceneController.applyMapTheme(view, dark)) {
+                lastAppliedDarkMap[0] = dark
+            }
+            lastAppliedStyleSig[0] = null
+            return
+        }
+        MapSceneController.applyCustomMapStyle(view, enabled = false)
+        // Avoid injecting a redundant daytime write when entering daytime navigation while
+        // darkMap is already false (preserves NAV-13 zero-stutter guide entry).
+        val shouldApplyBase = forceBaseTheme || baseThemeChanged || !inNav || dark
+        if (shouldApplyBase && MapSceneController.applyMapTheme(view, dark)) {
+            lastAppliedDarkMap[0] = dark
+        }
+        lastAppliedStyleSig[0] = resolved.signature
+    }
+
+    // Keep the TextureMapView's own base-map palette and custom `.sty` style synced with
+    // global dark mode, user style selection, and navigation night anti-glare.
+    LaunchedEffect(darkMap, mapStyle, firstFrame, navActive) {
+        val view = mapHolder[0] ?: return@LaunchedEffect
+        applyEffectiveMapStyle(
+            view = view,
+            styleId = mapStyle,
+            dark = darkMap,
+            inNav = navActive,
+            forceBaseTheme = false,
+        )
     }
 
     // Navigation hands the shared native map engine back in the navi scene (3D/tilted,
@@ -1122,15 +1195,19 @@ private fun LiveBaiduMap(
             view.onResume()
             MapSceneController.restoreTextureMapController(view, dark = darkMapNow)
             view.map.setMapType(BaiduMap.MAP_TYPE_NORMAL)
-            // setMapType(MAP_TYPE_NORMAL) internally resets MapController theme to 1 (day);
-            // always re-apply dark/day theme immediately after it.
-            if (MapSceneController.applyMapTheme(view, darkMapNow)) {
-                lastAppliedDarkMap[0] = darkMapNow
-            }
             view.map.setBuildingsEnabled(false)
-            // The navi scene has its own POI/traffic toggles; MapType alone does not
-            // restore the browse map's base POIs.
+            // Keep base POI layer enabled so custom `.sty` per-category POI rules take effect
+            // (and standard Baidu style shows full POIs cleanly).
             view.map.showMapPoi(true)
+            // setMapType(MAP_TYPE_NORMAL) internally resets MapController theme to 1 (day);
+            // chain applyMapTheme -> custom `.sty` immediately after it to avoid standard flash.
+            applyEffectiveMapStyle(
+                view = view,
+                styleId = mapStyleNow,
+                dark = darkMapNow,
+                inNav = false,
+                forceBaseTheme = true,
+            )
             val showTraffic = trafficEnabledNow && detailNow && !previewNow
             view.map.setTrafficEnabled(showTraffic)
             lastTrafficApplied[0] = showTraffic
@@ -1383,9 +1460,15 @@ private fun LiveBaiduMap(
                 setLogoPosition(LogoPosition.logoPostionCenterBottom)
                 map.apply {
                     setMapType(BaiduMap.MAP_TYPE_NORMAL)
-                    if (MapSceneController.applyMapTheme(mapView, darkMapNow)) {
-                        lastAppliedDarkMap[0] = darkMapNow
-                    }
+                    setBuildingsEnabled(false)
+                    showMapPoi(true)
+                    applyEffectiveMapStyle(
+                        view = mapView,
+                        styleId = mapStyleNow,
+                        dark = darkMapNow,
+                        inNav = navActiveNow,
+                        forceBaseTheme = true,
+                    )
                     val initialTraffic = resolveDesiredTraffic(
                         trafficEnabled = trafficEnabledNow,
                         mapSettled = interactive,
@@ -1395,7 +1478,6 @@ private fun LiveBaiduMap(
                     )
                     setTrafficEnabled(initialTraffic)
                     lastTrafficApplied[0] = initialTraffic
-                    setBuildingsEnabled(false)
                     uiSettings.isCompassEnabled = false
                     uiSettings.isOverlookingGesturesEnabled = false
                     setInteractive(uiSettings, interactive)
@@ -1413,9 +1495,13 @@ private fun LiveBaiduMap(
                         if (firstFrameSeen.compareAndSet(false, true)) {
                             post {
                                 firstFrame = true
-                                if (MapSceneController.applyMapTheme(mapView, darkMapNow)) {
-                                    lastAppliedDarkMap[0] = darkMapNow
-                                }
+                                applyEffectiveMapStyle(
+                                    view = mapView,
+                                    styleId = mapStyleNow,
+                                    dark = darkMapNow,
+                                    inNav = navActiveNow,
+                                    forceBaseTheme = true,
+                                )
                             }
                         }
                     }
@@ -1749,11 +1835,26 @@ fun MapChrome(
     onOpenSettings: () -> Unit,
     onOpenSearch: () -> Unit,
     onRecenter: () -> Unit,
+    chromeActive: Boolean = true,
+    mapStyle: String = BaiduMapStyle.STYLE_CUSTOM,
+    onSelectMapStyle: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalSlmColors.current
     val reducedMotion = rememberReducedMotion()
     val hasValidLimit = limit != null && limit > 0
+    val normalizedStyle = BaiduMapStyle.normalize(mapStyle)
+    var styleMenuExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(chromeActive) {
+        if (!chromeActive) {
+            styleMenuExpanded = false
+        }
+    }
+    BackHandler(enabled = styleMenuExpanded) {
+        styleMenuExpanded = false
+    }
+
     Box(modifier.fillMaxSize()) {
         // Top toolbar and traffic light share one vertical Column so they can never collide
         // horizontally on narrow 360dp screens or multi-direction junctions.
@@ -1771,7 +1872,10 @@ fun MapChrome(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(SlmSpace.sm),
             ) {
-                CollapseButton(onClose)
+                CollapseButton {
+                    styleMenuExpanded = false
+                    onClose()
+                }
                 Spacer(Modifier.weight(1f))
                 Row(
                     modifier = Modifier
@@ -1779,7 +1883,10 @@ fun MapChrome(
                         .slmFloatingCard(shape = SlmShapes.pill, strongBorder = true)
                         .slmPressable(
                             onClickLabel = "搜索目的地",
-                            onClick = onOpenSearch,
+                            onClick = {
+                                styleMenuExpanded = false
+                                onOpenSearch()
+                            },
                         )
                         .padding(horizontal = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1794,7 +1901,13 @@ fun MapChrome(
                         softWrap = false,
                     )
                 }
-                SettingsButton(onClick = onOpenSettings, size = SlmSpace.touchMin)
+                SettingsButton(
+                    onClick = {
+                        styleMenuExpanded = false
+                        onOpenSettings()
+                    },
+                    size = SlmSpace.touchMin,
+                )
             }
 
             TrafficLightCapsule(
@@ -1817,7 +1930,10 @@ fun MapChrome(
                     .animateContentSize(SlmMotion.motionOrSnap(reducedMotion, SlmMotion.snappySpring()))
                     .slmPressable(
                         onClickLabel = "返回巡航仪表盘",
-                        onClick = onClose,
+                        onClick = {
+                            styleMenuExpanded = false
+                            onClose()
+                        },
                     )
                     .padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1848,6 +1964,20 @@ fun MapChrome(
             }
         }
 
+        // Transparent tap-outside scrim while the map-style popover is open.
+        if (styleMenuExpanded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null,
+                    ) {
+                        styleMenuExpanded = false
+                    },
+            )
+        }
+
         // The legend describes the decorative fallback map; the live SDK map has no
         // route/camera/sign overlays, so keeping it would be misleading.
         if (!BaiduMapSdk.available) {
@@ -1858,7 +1988,23 @@ fun MapChrome(
                     .padding(end = SlmSpace.screenH, bottom = 18.dp),
             )
         } else {
-            // Bottom-right utility stack: lightweight traffic toggle above one-tap recenter.
+            MapStylePopover(
+                visible = styleMenuExpanded,
+                selectedStyle = normalizedStyle,
+                reducedMotion = reducedMotion,
+                onSelect = { styleId ->
+                    styleMenuExpanded = false
+                    if (styleId != normalizedStyle) {
+                        onSelectMapStyle(styleId)
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .navigationBarsPadding()
+                    .padding(end = SlmSpace.screenH + 58.dp, bottom = 84.dp),
+            )
+
+            // Bottom-right utility stack: map style popover trigger, traffic toggle, and recenter.
             // Lives opposite the speed card and never appears on the home corner map.
             Column(
                 modifier = Modifier
@@ -1868,14 +2014,179 @@ fun MapChrome(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                MapStyleButton(
+                    expanded = styleMenuExpanded,
+                    onClick = { styleMenuExpanded = !styleMenuExpanded },
+                )
                 TrafficToggleButton(
                     enabled = trafficEnabled,
-                    onClick = onToggleTraffic,
+                    onClick = {
+                        styleMenuExpanded = false
+                        onToggleTraffic()
+                    },
                 )
-                LocateButton(onClick = onRecenter)
+                LocateButton(
+                    onClick = {
+                        styleMenuExpanded = false
+                        onRecenter()
+                    },
+                )
             }
         }
     }
+}
+
+@Composable
+private fun MapStyleButton(
+    expanded: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalSlmColors.current
+    val reducedMotion = rememberReducedMotion()
+    val colorSpec = SlmMotion.motionOrSnap(reducedMotion, SlmMotion.ThemeColorSpec)
+    val borderColor by animateColorAsState(
+        targetValue = if (expanded) colors.accent else colors.hairlineStrong,
+        animationSpec = colorSpec,
+        label = "mapStyleBtnBorder",
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (expanded) colors.accent else colors.text,
+        animationSpec = colorSpec,
+        label = "mapStyleBtnIcon",
+    )
+    Box(
+        modifier = modifier
+            .size(48.dp)
+            .slmFloatingCard(shape = CircleShape, strongBorder = true)
+            .background(if (expanded) colors.accentDim else Color.Transparent, CircleShape)
+            .border(if (expanded) 1.dp else 0.5.dp, borderColor, CircleShape)
+            .semantics {
+                contentDescription = "底图风格"
+                stateDescription = if (expanded) "已展开" else "已收起"
+            }
+            .slmPressable(
+                role = Role.Button,
+                onClickLabel = "切换底图风格",
+                onClick = onClick,
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Spacer(
+            modifier = Modifier
+                .size(20.dp)
+                .drawWithCache {
+                    val stroke = Stroke(
+                        width = 1.8.dp.toPx(),
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round,
+                    )
+                    val topDiamond = Path().apply {
+                        moveTo(size.width * 0.50f, size.height * 0.14f)
+                        lineTo(size.width * 0.90f, size.height * 0.38f)
+                        lineTo(size.width * 0.50f, size.height * 0.62f)
+                        lineTo(size.width * 0.10f, size.height * 0.38f)
+                        close()
+                    }
+                    val bottomChevron = Path().apply {
+                        moveTo(size.width * 0.12f, size.height * 0.60f)
+                        lineTo(size.width * 0.50f, size.height * 0.80f)
+                        lineTo(size.width * 0.88f, size.height * 0.60f)
+                    }
+                    onDrawBehind {
+                        drawPath(path = topDiamond, color = iconTint, style = stroke)
+                        drawPath(path = bottomChevron, color = iconTint, style = stroke)
+                    }
+                },
+        )
+    }
+}
+
+@Composable
+private fun MapStylePopover(
+    visible: Boolean,
+    selectedStyle: String,
+    reducedMotion: Boolean,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalSlmColors.current
+    val enterFade = SlmMotion.motionOrSnap(reducedMotion, SlmMotion.FadeInSpec)
+    val exitFade = SlmMotion.motionOrSnap(reducedMotion, SlmMotion.FadeOutSpec)
+    val enterScale = SlmMotion.motionOrSnap(reducedMotion, SlmMotion.SnappySpring)
+    val exitScale = SlmMotion.motionOrSnap(reducedMotion, SlmMotion.FadeOutSpec)
+    val origin = TransformOrigin(1f, 0.85f)
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = fadeIn(enterFade) + scaleIn(enterScale, initialScale = 0.92f, transformOrigin = origin),
+        exit = fadeOut(exitFade) + scaleOut(exitScale, targetScale = 0.94f, transformOrigin = origin),
+    ) {
+        Column(
+            modifier = Modifier
+                .width(IntrinsicSize.Max)
+                .widthIn(min = 148.dp)
+                .slmFloatingCard(shape = SlmShapes.lg, strongBorder = true)
+                .padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            BaiduMapStyle.OPTIONS.forEach { option ->
+                val selected = option.id == selectedStyle
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .clip(SlmShapes.md)
+                        .background(if (selected) colors.accentDim else Color.Transparent)
+                        .slmPressable(
+                            role = Role.RadioButton,
+                            onClickLabel = option.menuLabel,
+                            onClick = { onSelect(option.id) },
+                        )
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = option.menuLabel,
+                        color = if (selected) colors.accent else colors.text,
+                        style = SlmTypography.bodyMedium.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                    if (selected) {
+                        Spacer(Modifier.width(12.dp))
+                        StyleCheckGlyph(color = colors.accent)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StyleCheckGlyph(color: Color) {
+    Spacer(
+        modifier = Modifier
+            .size(14.dp)
+            .drawWithCache {
+                val path = Path().apply {
+                    moveTo(size.width * 0.16f, size.height * 0.52f)
+                    lineTo(size.width * 0.42f, size.height * 0.78f)
+                    lineTo(size.width * 0.86f, size.height * 0.24f)
+                }
+                val stroke = Stroke(
+                    width = 1.9.dp.toPx(),
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                )
+                onDrawBehind {
+                    drawPath(path = path, color = color, style = stroke)
+                }
+            },
+    )
 }
 
 @Composable

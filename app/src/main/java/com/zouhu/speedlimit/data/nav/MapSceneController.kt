@@ -99,6 +99,38 @@ object MapSceneController {
     }
 
     /**
+     * Toggle Baidu's offline `.sty` custom map style on our [TextureMapView].
+     *
+     * Baidu Map-Navi 9.0.2 bytecode confirms `setMapCustomStylePath` does NOT auto-enable custom
+     * style rendering; it must be followed explicitly by `setMapCustomStyleEnable(true)`.
+     */
+    fun applyCustomMapStyle(
+        view: TextureMapView,
+        enabled: Boolean,
+        stylePath: String? = null,
+    ): Boolean {
+        var ok = false
+        if (enabled && !stylePath.isNullOrBlank()) {
+            runCatching {
+                view.setMapCustomStylePath(stylePath)
+                view.setMapCustomStyleEnable(true)
+                ok = true
+            }.onFailure {
+                NavTrace.log("STYLE", "enable custom style threw ${it.javaClass.simpleName}: ${it.message}")
+            }
+        } else {
+            runCatching {
+                view.setMapCustomStyleEnable(false)
+                ok = true
+            }.onFailure {
+                NavTrace.log("STYLE", "disable custom style threw ${it.javaClass.simpleName}: ${it.message}")
+            }
+        }
+        NavTrace.log("STYLE", "applyCustom enabled=$enabled hasPath=${!stylePath.isNullOrBlank()} ok=$ok")
+        return ok
+    }
+
+    /**
      * Entering navigation: the engine is shared with cruise and the previous session left
      * it flat, so clear the 2D flag and restore the car visuals before the guide renders
      * its first frame.

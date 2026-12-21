@@ -1,7 +1,7 @@
-# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.2.1 现行版）
+# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.2.2 现行版）
 
-> 基线：**v3.2.1 / versionCode 50**（发行 tag `v3.2.1` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-21 更新）。
-> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.2.1 源码逐条对齐。
+> 基线：**v3.2.2 / versionCode 51**（发行 tag `v3.2.2` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-21 更新）。
+> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.2.2 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
 
@@ -143,10 +143,10 @@
 
 ### 2.15 版本与发布节奏（2026-12-20 更新）
 
-- 当前版本基线：**3.2.1（versionCode 50）**，发行 tag `v3.2.1`（已推送 `origin` 且公开包已上传 GitHub Release `v3.2.1`）；历史 tag `v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.2.2（versionCode 51）**，发行 tag `v3.2.2`（已推送 `origin` 且公开包已上传 GitHub Release `v3.2.2`）；历史 tag `v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
-- 公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.1-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.1`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.2`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）
@@ -200,14 +200,14 @@
 
 ## 6. 身份/名称/图标/地图视觉
 
-- 2026-12-20 产品更名与新图标（Q-09）已落地：`strings.xml` `app_name` 改为 `Vela`、通知标题改为 `Vela · 巡航中`、设置页关于与 GitHub 链接同步为 `Vela` / `github.com/zouhhx/Vela-Baidu`；桌面图标升级为「D · 仪表弧 2.0」（固定纯白底 `#FFFFFF` + 电光蓝渐变 `#1E5BFF → #3B82FF`，同步单色主题图标与 `ic_stat_velora.xml` 状态栏小图标）。地图视觉仍是后续事项，**不要在技术任务中擅自改**。
+- 2026-12-20 产品更名与新图标（Q-09）已落地：`strings.xml` `app_name` 改为 `Vela`、通知标题改为 `Vela · 巡航中`、设置页关于与 GitHub 链接同步为 `Vela` / `github.com/zouhhx/Vela-Baidu`；桌面图标升级为「D · 仪表弧 2.0」（固定纯白底 `#FFFFFF` + 电光蓝渐变 `#1E5BFF → #3B82FF`，同步单色主题图标与 `ic_stat_velora.xml` 状态栏小图标）。
 - 任何名称/图标落库不得改 `applicationId`、`namespace`、签名证书/SHA1；否则百度 AK 失效。
-- 个性化地图只做过调研，未改样式；`.sty` 不影响主页静态图，公开使用需审核/不能沿用标准审图号。
+- 2026-12-21 已落地离线极简自定义底图（`assets/vela_map_light.sty` / `vela_map_dark.sty`，详见 §12.12）；开启自定义样式时百度 SDK 标准审图号 API 会返回空串，公开分发需保留法定国省界与行政区划地名，且 `.sty` 不影响无 SDK 降级静态图。
 
 ## 7. 密钥与分发
 
 - `local.properties` / `keystore.properties` 均 gitignored，**严禁进 git**。
-- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Vela-v3.2.1-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
+- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Vela-v3.2.2-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
 - 地图 AK 绑定包名 + SHA1；不要改包名/签名。debug/release 签名变化需回百度控制台更新 SHA1。
 - **统一 Release 打包/签名脚本（Q-31 已关闭）**：`tools/release-apk.ps1` 负责一键执行 `testReleaseUnitTest`、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Android Debug 证书）与 `debuggable=false` / 无 `ProbeActivity` 校验。
 
@@ -216,7 +216,7 @@
 - 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Vela-Baidu.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
 - 改代码前先确认工作区；2.9.2 开发日志不是实现证明，遇日志/代码冲突以代码为准。
 - 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧 `docs/legacy/` 已于 2026-12-20 清理）。
-- 文档冷热分离：主目录为 v3.2.1 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
+- 文档冷热分离：主目录为 v3.2.2 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
 - **只读原件**：`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` 禁止修改。
 - **跨端工作区目录隔离（2026-12-15 重组）**：本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`；上级工作区根目录已新增全局 `README.md` 统筹三端总览。百度安卓端工作边界严格限定在 `Velora-Baidu/` 内，严禁触碰 `Velora-AMap/`、`Velora-Web/` 与工作区根目录 `README.md`。
 - **跨端问题台账白名单（2026-12-19 用户批准）**：工作区根目录 `CROSS_END_REGISTRY.md` 是唯一允许跨端读写的白名单文件；各端只更新自己那一列（Baidu / AMap / Web），不得读其他端源码目录；其余隔离规则不变。百度端修复跨端可复用根因级问题时须登记并把其他端标为 `待查`。
@@ -343,3 +343,10 @@
 - **小地图 ↔ 大地图零重绘统一 Zoom 架构（2026-12-21，单测确认 / 真机【未验证】）**：首页与展开态共享 `MAP_DEFAULT_ZOOM = 16.8f` 与 1:1 全屏 `TextureMapView`，彻底移除双 Zoom 反向补偿（`18.0 ↔ 16.604`）、全屏 `Offscreen + DstOut` 与 `MapEdgeBlur` / `map.snapshot()`；`MapTransitionLayer` 仅做纯 GPU 平移 + 零离屏 `MapFeatherCurtains` 滑开揭示；展开 0 相机调用，收回经 `shouldRestoreHomeCamera` 仅脏相机归位，实时路况经 `resolveDesiredTraffic` 锁至 `mapSettled` / `homeSettled` 后切换。
 - **展开首帧原生 JNI 去重**：`MapScreen` 对 `setTrafficEnabled`（`lastTrafficApplied`）、`marker.position`（`lastMarkerTarget`）与主题（`lastAppliedDarkMap`）维持变更守卫，避免展开首帧或冷启动期向百度原生 GL 引擎下发重复 JNI。
 - **仍可继续优化（未做）**：仓库无 Baseline Profile / `profileinstaller`（v3.0.0 复核），首次执行的 Compose 代码仍走解释器/JIT。
+
+### 12.12 离线极简 `.sty` 底图与大地图右下角风格切换（2026-12-21，单测确认 / 真机【未验证】）
+
+- **9.0.2 字节码硬边界**：静态 `TextureMapView.setCustomMapStylePath` / `setMapCustomEnable` 与 `setCustomStyleFilePathAndMode` 在 9.0.2 中无效或为空实现；仅支持 `.sty` 二进制文件路径；实例 `setMapCustomStylePath(path)` **不会自动启用**，必须紧跟 `setMapCustomStyleEnable(true)`（统一收口于 `MapSceneController.applyCustomMapStyle`）。
+- **离线资产与缓存**：内置 `app/src/main/assets/vela_map_light.sty` 与 `vela_map_dark.sty`（Studio / Android SDK >= 7.4.1 导出；保留全部路名/路号牌、国省界及行政地名、水系及大锚点 POI，关闭商业与细碎 POI）；`BaiduMapStyleFiles` 按版本号一次性原子解压至 `filesDir/map_styles/v1/` 并常驻内存路径，启动后异步预热，切换无重复磁盘 I/O。
+- **2 档策略与多场景联动（`BaiduMapStyle`）**：默认 `STYLE_CUSTOM ("vela"，极简自定义)`，大地图右下角新增 `MapStyleButton` + 左侧同心圆角 `MapStylePopover`（位于「实时路况」上方，仅菜单展开态高亮，无多余 Toast，设置页不设同步入口），可一键切换 `极简自定义` / `百度标准` 并持久化至 `SettingsRepository.mapStyle`；首页小地图、展开大地图与路线预览全局同步。
+- **POI 与导航隔离**：保持 `showMapPoi(true)`（不全局一刀切隐藏 `basepoi`，由 `.sty` 内部精细 POI 规则生效）；进入导航（`navActive == true`）强制 `setMapCustomStyleEnable(false)` 交回标准导航日/夜配色（保留 `NAV-13` 零顿挫）；退出导航在 `resetKey` 中连贯执行 `restoreTextureMapController` → `setMapType(MAP_TYPE_NORMAL)` → `showMapPoi(true)` → `applyMapTheme` → 重设 `.sty` 与 `setMapCustomStyleEnable(true)`，并由 `lastAppliedStyleSig` 保证展开/收回期间零样式 JNI 重绘。

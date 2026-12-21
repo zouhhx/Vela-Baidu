@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.zouhu.speedlimit.data.location.LocationStatus
 import com.zouhu.speedlimit.data.location.LocationTier
+import com.zouhu.speedlimit.data.map.baidu.BaiduMapStyle
 import com.zouhu.speedlimit.data.nav.NavCameraConfig
 import com.zouhu.speedlimit.data.service.ServiceStatus
 import com.zouhu.speedlimit.data.service.ServiceStatusStore
@@ -65,6 +66,7 @@ data class CruiseUiState(
     val mimoVoice: String = VoiceConfig.MIMO_VOICE_DEFAULT,
     val keepScreenOn: Boolean = true,
     val mapTrafficEnabled: Boolean = false,
+    val mapStyle: String = BaiduMapStyle.STYLE_CUSTOM,
     val navCameraHeight: String = NavCameraConfig.MODE_AUTO,
     val appearanceMode: String = ThemePolicy.MODE_SYSTEM,
     /** Any usable position: the map may show. */
@@ -156,6 +158,7 @@ class CruiseViewModel(app: Application) : AndroidViewModel(app) {
     fun setTtsEnabled(v: Boolean) { viewModelScope.launch { settingsRepo.setTtsEnabled(v) } }
     fun setKeepScreenOn(v: Boolean) { viewModelScope.launch { settingsRepo.setKeepScreenOn(v) } }
     fun setMapTrafficEnabled(v: Boolean) { viewModelScope.launch { settingsRepo.setMapTrafficEnabled(v) } }
+    fun setMapStyle(v: String) { viewModelScope.launch { settingsRepo.setMapStyle(v) } }
     fun setNavCameraHeight(v: String) { viewModelScope.launch { settingsRepo.setNavCameraHeight(v) } }
     fun setAppearanceMode(v: String) { viewModelScope.launch { settingsRepo.setAppearanceMode(v) } }
     fun setDirectAk(v: String) { viewModelScope.launch { settingsRepo.setDirectAk(v) } }
@@ -303,6 +306,7 @@ internal fun buildCruiseUiState(
         mimoVoice = settings.mimoVoice,
         keepScreenOn = settings.keepScreenOn,
         mapTrafficEnabled = settings.mapTrafficEnabled,
+        mapStyle = settings.mapStyle,
         navCameraHeight = settings.navCameraHeight,
         appearanceMode = settings.appearanceMode,
         hasPosition = status.hasPosition,

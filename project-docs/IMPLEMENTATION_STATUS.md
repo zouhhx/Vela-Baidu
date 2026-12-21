@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.2.1 / versionCode 50**（发行 tag `v3.2.1`，2026-12-21，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.2.2 / versionCode 51**（发行 tag `v3.2.2`，2026-12-21，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.2.1 / 50）
+## 2. 当前发版基线事实（v3.2.2 / 51）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.2.1"` / `versionCode 50`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.2.1`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.1`）；历史 tag `v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.2.2"` / `versionCode 51`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.2.2`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.2`）；历史 tag `v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 自动化基线 | JVM **370 / 368 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.2.0 发版基线 367 / 365 净增 +3）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.1-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.1`；`124,518,286` bytes / 118.75 MiB，SHA-256 `35451888C9F23C81BB6D43A4791329BEF2D3B409D467F4E875E22CC04CF9CA8F`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **375 / 373 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.2.1 发版基线 370 / 368 净增 +5）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.2`；`125,472,795` bytes / 119.66 MiB，SHA-256 `3C6B69E4FC6534554D61208BC32C9486FB9534AECB7EAB2C7487940084B94DDF`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -263,6 +263,24 @@
   - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Vela-v3.2.1-public.apk`（`124,518,286` bytes / 118.75 MiB，SHA-256 `35451888C9F23C81BB6D43A4791329BEF2D3B409D467F4E875E22CC04CF9CA8F`）并上传 GitHub Release `v3.2.1`。
   - **【未验证】**：真机上小地图 ↔ 大地图展开/收回丝滑度、路名与 POI 零跳变、深浅色幕布融合及拖动后收回归位观感待真机实测确认。
 
-### 4.13 待办（截至 2026-12-21）
+### 4.13 v3.2.2（versionCode 51）离线极简自定义底图（`.sty`）与大地图右下角风格切换（2026-12-21，tag `v3.2.2`）
 
-- `v3.2.1` 已推送 `origin/main`（`zouhhx/Vela-Baidu`）与 tag `v3.2.1`，签名公开包 `Vela-v3.2.1-public.apk` 已上传 GitHub Release `v3.2.1`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（已通过双端单测、`assembleDebug`、`tools/release-apk.ps1` 签名核验并发布 GitHub Release `v3.2.2`；真机自定义底图渲染、切换与进退导航恢复【未验证】）。
+- **背景**：百度默认矢量底图商业 POI 图标/文字噪音较多、绿地/水系与道路描边对比偏重，偏离 Vela 极简风格；同时参考高德端大地图右下角按钮规范，需在不增加设置页负担的前提下，支持默认使用极简自定义底图并随时一键切回百度标准底图。
+- **实际改动**：
+  1. **双套离线 `.sty` 资产与缓存**（`app/src/main/assets/vela_map_{light,dark}.sty`、`data/map/baidu/BaiduMapStyle.kt`）：
+     - 基于百度个性化地图编辑器（Studio / Android SDK >= 7.4.1）制作并导出浅色（`1,539,407` B）与深色（`1,380,015` B）两套极简 `.sty`：保留全部道路名/路号牌、国省界及行政区划地名、水系及水系名、火车站/机场/大型景区/地铁站大锚点，关闭商业与细碎设施图标/文字；
+     - `BaiduMapStyle.resolve` 产出带 `signature` 的幂等状态；`BaiduMapStyleFiles` 按版本号一次性原子解压至 `filesDir/map_styles/v1/` 并常驻内存路径，启动时 `Dispatchers.IO` 预热。
+  2. **持久化与三场景同步**（`SettingsRepository.kt`、`CruiseViewModel.kt`、`DiagReportBuilder.kt`、`MapSceneController.kt`、`MapScreen.kt`、`CruiseScreen.kt`、`NavSearchScreen.kt`）：
+     - 持久化 `mapStyle`（默认 `"vela"` 极简自定义，不入设置页），同步覆盖首页小地图、展开大地图与路线预览；
+     - 依据 9.0.2 字节码事实，封装 `MapSceneController.applyCustomMapStyle` 将 `setMapCustomStylePath` 与 `setMapCustomStyleEnable(true)` 配对；全程保持 `showMapPoi(true)` 让 `.sty` 分类生效；进入导航强制 `setMapCustomStyleEnable(false)` 交回标准导航日/夜底图；退导航 `resetKey` 连贯执行 `restoreTextureMapController → setMapType(MAP_TYPE_NORMAL) → showMapPoi(true) → applyMapTheme → 重设 .sty + setMapCustomStyleEnable(true)`；
+     - 大地图右下角按钮栈对齐为「底图风格 → 实时路况 → 定位回正」（自绘双层叠层菱形图标、仅展开态高亮、左侧同心圆角浮层菜单 `MapStylePopover` 2 档 `极简自定义` / `百度标准`、无 Toast、`BackHandler` 与多路径自动收起保护）。
+  3. **单测**：新增 `BaiduMapStyleTest.kt`（+5 条覆盖归一化、2 档选项、浅/深 `.sty` 解析、导航强制关闭及资产文件存在性）并补充 `MapExpandPolicyTest.kt` 对 `CruiseShellSettings.mapStyle` 变更校验。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **375 / 373 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 v3.2.1 净增 +5）。
+  - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Vela-v3.2.2-public.apk`（`125,472,795` bytes / 119.66 MiB，SHA-256 `3C6B69E4FC6534554D61208BC32C9486FB9534AECB7EAB2C7487940084B94DDF`）并上传 GitHub Release `v3.2.2`。
+  - **【未验证】**：冷启动首帧防闪、浅/深色 `.sty` 实机观感、`极简自定义 ↔ 百度标准` 动态切换以及进/退导航底图恢复待真机实测。
+
+### 4.14 待办（截至 2026-12-21）
+
+- `v3.2.2` 已推送 `origin/main`（`zouhhx/Vela-Baidu`）与 tag `v3.2.2`，签名公开包 `Vela-v3.2.2-public.apk` 已上传 GitHub Release `v3.2.2`；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

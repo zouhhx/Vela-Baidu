@@ -1,5 +1,6 @@
 package com.zouhu.speedlimit.ui.screen
 
+import com.zouhu.speedlimit.data.map.baidu.BaiduMapStyle
 import com.zouhu.speedlimit.domain.model.CameraType
 import com.zouhu.speedlimit.domain.model.OverSpeedState
 import com.zouhu.speedlimit.ui.CruiseUiState
@@ -108,6 +109,9 @@ class MapExpandPolicyTest {
 
         val trafficToggled = driving.copy(mapTrafficEnabled = true)
         assertNotEquals(CruiseShellSettings.from(driving), CruiseShellSettings.from(trafficToggled))
+
+        val styleToggled = driving.copy(mapStyle = BaiduMapStyle.STYLE_STANDARD)
+        assertNotEquals(CruiseShellSettings.from(driving), CruiseShellSettings.from(styleToggled))
     }
 
     @Test

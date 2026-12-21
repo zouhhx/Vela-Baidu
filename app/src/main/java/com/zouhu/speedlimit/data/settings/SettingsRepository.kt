@@ -11,6 +11,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStoreFile
+import com.zouhu.speedlimit.data.map.baidu.BaiduMapStyle
 import com.zouhu.speedlimit.data.nav.NavCameraConfig
 import com.zouhu.speedlimit.data.tts.VoiceConfig
 import com.zouhu.speedlimit.ui.theme.ThemePolicy
@@ -59,6 +60,8 @@ data class AppSettings(
     val debugLog: Boolean = false,
     /** Real-time traffic overlay on the expanded browse map; off by default. */
     val mapTrafficEnabled: Boolean = false,
+    /** Base map visual style: "vela" (minimalist offline .sty) | "standard" (Baidu default). */
+    val mapStyle: String = BaiduMapStyle.STYLE_CUSTOM,
     /** Navigation camera height preset: "auto" | "high" | "standard" | "close". */
     val navCameraHeight: String = NavCameraConfig.MODE_AUTO,
     /**
@@ -120,6 +123,7 @@ class SettingsRepository(context: Context) {
         val LEGACY_DIRECT_AK = stringPreferencesKey("direct_ak")
         val LOG = booleanPreferencesKey("log")
         val MAP_TRAFFIC = booleanPreferencesKey("map_traffic")
+        val MAP_STYLE = stringPreferencesKey("map_style")
         val NAV_CAMERA_HEIGHT = stringPreferencesKey("nav_camera_height")
         val DAY_NIGHT = stringPreferencesKey("map_day_night")
         val APPEARANCE = stringPreferencesKey("appearance_mode")
@@ -151,6 +155,7 @@ class SettingsRepository(context: Context) {
             mapAk = secret.mapAk.ifBlank { com.zouhu.speedlimit.BuildConfig.BAIDU_MAP_AK },
             debugLog = p[Keys.LOG] ?: false,
             mapTrafficEnabled = p[Keys.MAP_TRAFFIC] ?: false,
+            mapStyle = BaiduMapStyle.normalize(p[Keys.MAP_STYLE]),
             navCameraHeight = NavCameraConfig.normalize(p[Keys.NAV_CAMERA_HEIGHT]),
             appearanceMode = ThemePolicy.normalize(p[Keys.APPEARANCE] ?: p[Keys.DAY_NIGHT]),
         )
@@ -253,6 +258,11 @@ class SettingsRepository(context: Context) {
 
     suspend fun setDebugLog(v: Boolean) { ds.edit { it[Keys.LOG] = v } }
     suspend fun setMapTrafficEnabled(v: Boolean) { ds.edit { it[Keys.MAP_TRAFFIC] = v } }
+    suspend fun setMapStyle(v: String) {
+        val normalized = BaiduMapStyle.normalize(v)
+        require(normalized in BaiduMapStyle.VALID_STYLES)
+        ds.edit { it[Keys.MAP_STYLE] = normalized }
+    }
     suspend fun setNavCameraHeight(v: String) {
         val normalized = NavCameraConfig.normalize(v)
         require(normalized in NavCameraConfig.VALID_MODES)

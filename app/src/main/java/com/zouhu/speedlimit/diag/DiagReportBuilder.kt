@@ -142,7 +142,7 @@ object DiagReportBuilder {
         "$clockText [CFG] appearance=${settings.appearanceMode} threshold=+${settings.thresholdPct}% " +
             "camHeight=${settings.navCameraHeight} tts=${settings.ttsEnabled}" +
             "(${settings.navVoiceSource}/${settings.baiduVoiceMode}/${settings.mimoVoice}) " +
-            "keepOn=${settings.keepScreenOn} traffic=${settings.mapTrafficEnabled}"
+            "keepOn=${settings.keepScreenOn} traffic=${settings.mapTrafficEnabled} style=${settings.mapStyle}"
 
     fun formatLiveNavLine(clockText: String, nav: NavRuntimeSnapshot): String =
         "$clockText [NAV] inited=${nav.naviInited} planning=${nav.planning} " +
