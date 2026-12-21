@@ -77,11 +77,32 @@ object MapSceneController {
      * cannot reach our [TextureMapView]. Calling both the public [BMThemeMode] API
      * (theme 21 vs 1) and `MapController.switchDayOrDarkTheme` switches the actual
      * rendered map tiles and background reliably in both browse and guidance modes.
+     *
+     * When [forceBrowseTheme] is true (browse mode only, never during active guidance),
+     * also invokes `forceSetMapThemeScene(themeId, 0, Bundle())` to bypass
+     * `MapController.setMapTheme`'s `getMapTheme() == themeId` short-circuit so fallback
+     * SDK base tables (`mode_1` vs `mode_21`) reset cleanly across light <-> dark switches.
      */
-    fun applyMapTheme(view: TextureMapView, dark: Boolean): Boolean {
+    fun applyMapTheme(
+        view: TextureMapView,
+        dark: Boolean,
+        forceBrowseTheme: Boolean = false,
+    ): Boolean {
         val themeMode = if (dark) BMThemeMode.MapThemeModeDark else BMThemeMode.MapThemeModeDefault
         val themeId = if (dark) MAP_THEME_DARK else MAP_THEME_NORMAL
         var ok = false
+        if (forceBrowseTheme) {
+            runCatching {
+                view.map.mapTextureView?.controller?.forceSetMapThemeScene(
+                    themeId,
+                    MAP_SCENE_NORMAL,
+                    Bundle(),
+                )
+                ok = true
+            }.onFailure {
+                NavTrace.log("SCENE", "forceSetMapThemeScene($themeId,0) threw ${it.javaClass.simpleName}")
+            }
+        }
         runCatching {
             view.map.setMapThemeMode(themeMode)
             ok = true
@@ -94,7 +115,7 @@ object MapSceneController {
         }.onFailure {
             NavTrace.log("SCENE", "switchDayOrDarkTheme($themeId,$dark) threw ${it.javaClass.simpleName}")
         }
-        NavTrace.log("SCENE", "applyMapTheme dark=$dark themeId=$themeId ok=$ok")
+        NavTrace.log("SCENE", "applyMapTheme dark=$dark themeId=$themeId forceBrowse=$forceBrowseTheme ok=$ok")
         return ok
     }
 

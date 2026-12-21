@@ -1,27 +1,27 @@
-# HANDOFF.md — Vela 开发交接基线（本地 v3.2.3 / 52 待复测；已发版 v3.2.2 / 51）
+# HANDOFF.md — Vela 开发交接基线（v3.2.3 / 52 已发版）
 
-> 版本：`app/build.gradle` = **3.2.3 / versionCode 52**（本地已构建签名复测包，尚未打 tag、尚未推送 `origin` 或发 GitHub Release）；远端最新已发版 tag **`v3.2.2`**（`717fb6c`，已推送 `origin` 并发布 GitHub Release `v3.2.2`）。本轮在 `v3.2.2`（离线 `.sty` + 右下角 2 档风格切换）真机复测基础上，通过 `tools/patch_map_styles.py` 无损 Protobuf 清洗修复高缩放河流变黑（剥离水系 `field 7` `MapRes/water1/2/3`）、收小浅/深路名字号至 `18–21`、压暗深色残留 `#D3DDF0/#ADBDD8` 桥涵多边形与亮白设施线，并升 `CACHE_VERSION = 2` 自动刷新旧缓存；本次复测包真机观感【未验证】；`2.10.0` 按既定规则跳过。
-> 产物：本地复测正式包 `<工作区>/Velora-Baidu/Vela-v3.2.3-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，尚未上传 Release；`125,472,795` bytes / 119.66 MiB，SHA-256 `C723CB574000612CCFCA2B3D3CBBB1BB311BAE8FF81D8CA292810923866FC362`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；GitHub Release 最新公开包为 `Vela-v3.2.2-public.apk`（`125,472,795` bytes，SHA-256 `3C6B69E4FC6534554D61208BC32C9486FB9534AECB7EAB2C7487940084B94DDF`）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
-> 自动化：JVM **377 / 375 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；在 v3.2.2 基线 375 / 373 上新增 +2 条 `BaiduMapStyleTest` 二进制 `.sty` 回归断言）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
+> 版本：`app/build.gradle` = **3.2.3 / versionCode 52**（发行 tag **`v3.2.3`**，已推送 `origin` 并发布 GitHub Release `v3.2.3`）。本轮在 `v3.2.2`（离线 `.sty` + 右下角 2 档风格切换）基础上，经真机实测与两轮修补，通过 `tools/patch_map_styles.py` 无损 Protobuf 清洗与切换时序加固完成：① 高缩放河流变黑修复（剥离水系 `field 7` `MapRes/water1/2/3`）、② 路名字号收小至 `18–21`、③ 深色桥涵多边形（`61203, 504181–504188`）与亮白设施线压暗、④ 补齐 `z=14–17` 缺失通道/次级线 `fid`（`60529, 60564–60566, 60891, 61726–61734, 71553`）及 `z=19` 立体隔离带 `501723` 并加固 `MapScreen`/`MapSceneController` 浅↔深切换时先关自定义样式再 `forceSetMapThemeScene` 复位基座，根治浅→深→浅回切后部分短条卡死深色 `#415168` 问题、⑤ 高缩放精细路面绿化隔离带与三角岛（`501723, 501778, 501785, 61848–61949, 502438, 503675–503676, 501716`）调柔和为低饱和灰绿 `#DCE6DD`（浅色，路缘 `#DCE1E8`）/ `#1F2A24`（深色，路缘 `#2C323E`）；升 `CACHE_VERSION = 3` 自动刷新旧缓存；**2026-12-21 以上 `v3.2.3` 全部样式修复与浅↔深来回切换已由用户真机实测通过**；`2.10.0` 按既定规则跳过。
+> 产物：GitHub Release 最新公开包 `<工作区>/Velora-Baidu/Vela-v3.2.3-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.3`；`125,472,795` bytes / 119.66 MiB，SHA-256 `EF3B73790DA281DB229AB2C6FA54814DE1E72FED2324DD21444BA4511A4008FC`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
+> 自动化：JVM **379 / 377 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；在 v3.2.2 基线 375 / 373 上净增 +4 条 `BaiduMapStyleTest` 二进制 `.sty` 回归断言）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
 ---
 
 ## 1. 一句话现状
 
-v3.2.2（`717fb6c`）已推送并发布 GitHub Release；真机实测确认自定义底图加载/极简↔标准切换/路线预览/进退导航恢复链路正常，同时发现 3 个 `.sty` 样式问题（高缩放水系变黑、路名字体偏大、深色桥涵亮条）。现已在本地 **v3.2.3（52）** 经 `tools/patch_map_styles.py` 无损清洗修复两套 `.sty`、升 `CACHE_VERSION = 2`、补齐二进制回归单测并构建本地签名复测包 `Vela-v3.2.3-public.apk`（**尚未推送 `origin`、未打 tag、未发 Release，待真机复测**）。本次 `v3.2.3` 样式复测、`v3.2.1` 展开过渡丝滑度与 `v3.2.0` 新图标桌面观感均【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
+v3.2.3（52，tag `v3.2.3`）已推送并发布 GitHub Release（`Vela-v3.2.3-public.apk`）。2026-12-21 用户真机实测确认通过离线 `.sty` 自定义底图全链路：高缩放水系纯色不黑、路名字号紧凑、深色桥涵压暗、浅→深→浅来回切换无残留深条、以及高缩放路口绿化分隔带/三角岛柔和灰绿观感。`v3.2.1` 展开过渡丝滑度与 `v3.2.0` 新图标桌面观感仍【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
 v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.8 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main`（本地 **3.2.3 / 52** 待复测提交，领先 `origin/main` 1 个提交未推送）；远端最新发行 tag **`v3.2.2`（51，`717fb6c`）** 已推送并发布 GitHub Release |
+| 分支 / 发版 tag | `main`（发行 tag **`v3.2.3`（52）** 已推送 `origin` 并发布 GitHub Release `v3.2.3`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 历史发行 tag | `v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 历史发行 tag | `v3.2.3`（3.2.3 / 52）；`v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
-| 自动化验证 | JVM **377 / 375 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.2 发版基线 375 / 373 净增 +2）；`assembleDebug` & `assembleRelease` 通过 |
+| 自动化验证 | JVM **379 / 377 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.2 发版基线 375 / 373 净增 +4）；`assembleDebug` & `assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
 | 发布包签名 | `tools/release-apk.ps1` 一键完成 `zipalign -P 16` + `apksigner` 签名与安全核验（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Debug 证书，仓库零密钥） |
 

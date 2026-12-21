@@ -132,6 +132,120 @@ class BaiduMapStyleTest {
         )
     }
 
+    @Test
+    fun `bundled sty assets backfill mid-zoom passage fids in sorted order to prevent theme-switch leaks`() {
+        val assetsDir = resolveAssetsDir()
+        val requiredMidZoomFids = listOf(60529L, 61728L, 61730L, 61731L, 61732L, 61733L, 61734L, 71553L)
+        for (asset in listOf(BaiduMapStyle.ASSET_LIGHT, BaiduMapStyle.ASSET_DARK)) {
+            val bytes = File(assetsDir, asset).readBytes()
+            val levels = extractLevels(bytes)
+            assertEquals("$asset should have 25 zoom levels", 25, levels.size)
+
+            // Every level's fid table must stay strictly sorted with no duplicate fids.
+            for ((idx, entries) in levels.withIndex()) {
+                val fids = entries.map { it.first }
+                assertEquals("$asset lvl[$idx] fids must be sorted ascending", fids.sorted(), fids)
+                assertEquals("$asset lvl[$idx] must not contain duplicate fids", fids.size, fids.toSet().size)
+            }
+
+            // lvl_idx 14 (z16) and 15 (z17) cover MAP_DEFAULT_ZOOM = 16.8f.
+            for (lvlIdx in listOf(14, 15)) {
+                val map = levels[lvlIdx].toMap()
+                for (fid in requiredMidZoomFids) {
+                    assertTrue("$asset lvl[$lvlIdx] missing backfilled fid=$fid", map.containsKey(fid))
+                }
+            }
+            // High-zoom 3D median fid 501723 must also be covered at lvl_idx 17 (z19) and 18 (z20).
+            assertTrue("$asset lvl[17] missing fid=501723", levels[17].toMap().containsKey(501723L))
+            assertTrue("$asset lvl[18] missing fid=501723", levels[18].toMap().containsKey(501723L))
+        }
+    }
+
+    @Test
+    fun `bundled sty assets harmonize high-zoom road medians and triangular islands for light and dark`() {
+        val assetsDir = resolveAssetsDir()
+        val lightBytes = File(assetsDir, BaiduMapStyle.ASSET_LIGHT).readBytes()
+        val darkBytes = File(assetsDir, BaiduMapStyle.ASSET_DARK).readBytes()
+
+        val expectedLightGreen = 0xFFDDE6DCL // #DCE6DD
+        val expectedLightCurb = 0xFFE8E1DCL  // #DCE1E8
+        val expectedDarkGreen = 0xFF242A1FL  // #1F2A24
+        val expectedDarkCurb = 0xFF3E322CL   // #2C323E
+
+        assertHighZoomRoadGreen(
+            styBytes = lightBytes,
+            label = "light",
+            expectedGreenAbgr = expectedLightGreen,
+            expectedCurbAbgr = expectedLightCurb,
+        )
+        assertHighZoomRoadGreen(
+            styBytes = darkBytes,
+            label = "dark",
+            expectedGreenAbgr = expectedDarkGreen,
+            expectedCurbAbgr = expectedDarkCurb,
+        )
+    }
+
+    private fun assertHighZoomRoadGreen(
+        styBytes: ByteArray,
+        label: String,
+        expectedGreenAbgr: Long,
+        expectedCurbAbgr: Long,
+    ) {
+        val levels = extractLevels(styBytes)
+        val pool = extractStylePool(styBytes)
+
+        // 3D extruded road median fid 501723 at lvl_idx 17..18 (z19..z20)
+        val medianSid = levels[18].toMap()[501723L]
+        assertTrue("$label missing 501723 sid at lvl[18]", medianSid != null)
+        val (mType, mFields) = pool[medianSid]!!
+        assertEquals("$label 501723 should be type 6", 6, mType)
+        assertEquals("$label 501723 top fill should be harmonized", expectedGreenAbgr, mFields[7])
+        assertEquals("$label 501723 side curb f6 should be harmonized", expectedCurbAbgr, mFields[6])
+        assertEquals("$label 501723 side curb f8 should be harmonized", expectedCurbAbgr, mFields[8])
+
+        // Flat high-zoom triangular island & median polygons (501778, 501785, 61848..61949)
+        for (fid in listOf(501778L, 501785L, 61848L, 61943L, 502438L, 503675L, 503676L)) {
+            val sid = levels[18].toMap()[fid]
+            assertTrue("$label missing fid=$fid at lvl[18]", sid != null)
+            val (pType, pFields) = pool[sid]!!
+            assertEquals("$label fid=$fid should be polygon type 5", 5, pType)
+            assertEquals("$label fid=$fid fill should be harmonized", expectedGreenAbgr, pFields[2])
+            assertEquals("$label fid=$fid stroke should be harmonized", expectedGreenAbgr, pFields[3])
+        }
+    }
+
+    private fun extractLevels(styBytes: ByteArray): List<List<Pair<Long, Long>>> {
+        val top = parseProtoFields(styBytes)
+        return top.filter { it.first == 2 && it.second == 2 }.map { (_, _, value) ->
+            parseProtoFields(value as ByteArray)
+                .filter { it.first == 1 && it.second == 2 }
+                .mapNotNull { (_, _, entryBytes) ->
+                    val ef = parseProtoFields(entryBytes as ByteArray)
+                        .filter { it.second == 0 }
+                        .associate { it.first to (it.third as Long) }
+                    val fid = ef[1]
+                    val sid = ef[2]
+                    if (fid != null && sid != null) fid to sid else null
+                }
+        }
+    }
+
+    private fun extractStylePool(styBytes: ByteArray): Map<Long, Pair<Int, Map<Int, Long>>> {
+        val top = parseProtoFields(styBytes)
+        val poolBytes = top.first { it.first == 3 && it.second == 2 }.third as ByteArray
+        val result = HashMap<Long, Pair<Int, Map<Int, Long>>>()
+        for ((pfn, pwt, pval) in parseProtoFields(poolBytes)) {
+            if (pwt != 2) continue
+            val fields = parseProtoFields(pval as ByteArray)
+                .filter { it.second == 0 }
+                .associate { it.first to (it.third as Long) }
+            val sid = fields[1] ?: continue
+            result[sid] = pfn to fields
+        }
+        return result
+    }
+
     private fun resolveAssetsDir(): File {
         val candidates = listOf(
             File("src/main/assets"),

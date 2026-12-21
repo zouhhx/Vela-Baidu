@@ -1133,11 +1133,18 @@ private fun LiveBaiduMap(
             return
         }
         val baseThemeChanged = lastAppliedDarkMap[0] != dark
+        val wasCustomActive = lastAppliedStyleSig[0]?.startsWith("custom:") == true
         if (resolved.customEnabled) {
             val path = resolved.assetName?.let { BaiduMapStyleFiles.resolvePath(context, it) }
             if (path != null) {
                 if (forceBaseTheme || baseThemeChanged) {
-                    if (MapSceneController.applyMapTheme(view, dark)) {
+                    // Disable custom style before resetting the underlying SDK base theme
+                    // (`mode_1` <-> `mode_21`) so fallback tables/textures never remain stuck
+                    // in dark mode after a Light -> Dark -> Light round trip.
+                    if (wasCustomActive) {
+                        MapSceneController.applyCustomMapStyle(view, enabled = false)
+                    }
+                    if (MapSceneController.applyMapTheme(view, dark, forceBrowseTheme = true)) {
                         lastAppliedDarkMap[0] = dark
                     }
                 }
@@ -1147,7 +1154,7 @@ private fun LiveBaiduMap(
                 return
             }
             MapSceneController.applyCustomMapStyle(view, enabled = false)
-            if (MapSceneController.applyMapTheme(view, dark)) {
+            if (MapSceneController.applyMapTheme(view, dark, forceBrowseTheme = true)) {
                 lastAppliedDarkMap[0] = dark
             }
             lastAppliedStyleSig[0] = null
@@ -1157,7 +1164,12 @@ private fun LiveBaiduMap(
         // Avoid injecting a redundant daytime write when entering daytime navigation while
         // darkMap is already false (preserves NAV-13 zero-stutter guide entry).
         val shouldApplyBase = forceBaseTheme || baseThemeChanged || !inNav || dark
-        if (shouldApplyBase && MapSceneController.applyMapTheme(view, dark)) {
+        if (shouldApplyBase && MapSceneController.applyMapTheme(
+                view = view,
+                dark = dark,
+                forceBrowseTheme = !inNav && (forceBaseTheme || baseThemeChanged),
+            )
+        ) {
             lastAppliedDarkMap[0] = dark
         }
         lastAppliedStyleSig[0] = resolved.signature

@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.2.2 / versionCode 51**（发行 tag `v3.2.2`，2026-12-21，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.2.3 / versionCode 52**（发行 tag `v3.2.3`，2026-12-21，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.2.2 / 51）
+## 2. 当前发版基线事实（v3.2.3 / 52）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.2.2"` / `versionCode 51`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.2.2`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.2`）；历史 tag `v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.2.3"` / `versionCode 52`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.2.3`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.3`）；历史 tag `v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 自动化基线 | JVM **377 / 375 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；本地 3.2.3/52 较 v3.2.2 净增 +2 条 `.sty` 二进制回归断言）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.2-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.2`；`125,472,795` bytes / 119.66 MiB，SHA-256 `3C6B69E4FC6534554D61208BC32C9486FB9534AECB7EAB2C7487940084B94DDF`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **379 / 377 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；v3.2.3/52 较 v3.2.2 净增 +4 条 `.sty` 二进制回归断言）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.3-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.3`；`125,472,795` bytes / 119.66 MiB，SHA-256 `EF3B73790DA281DB229AB2C6FA54814DE1E72FED2324DD21444BA4511A4008FC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -281,18 +281,22 @@
   - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Vela-v3.2.2-public.apk`（`125,472,795` bytes / 119.66 MiB，SHA-256 `3C6B69E4FC6534554D61208BC32C9486FB9534AECB7EAB2C7487940084B94DDF`）并上传 GitHub Release `v3.2.2`。
   - **【未验证】**：冷启动首帧防闪、浅/深色 `.sty` 实机观感、`极简自定义 ↔ 百度标准` 动态切换以及进/退导航底图恢复待真机实测。
 
-### 4.14 v3.2.3（versionCode 52，本地待复测，尚未推送/发 Release）离线 `.sty` 高缩放黑河、路名字号与深色桥涵亮条修复（2026-12-21）
+### 4.14 v3.2.3（versionCode 52，tag `v3.2.3`）离线 `.sty` 深度清洗与深↔浅切换基座复位加固（2026-12-21）
 
-- **状态**：`代码已修改，等待验证`（已通过双端单测、`assembleDebug` 与 `tools/release-apk.ps1` 构建签名本地复测包 `Vela-v3.2.3-public.apk`；**尚未推送 `origin`、未打 tag、未发 GitHub Release**；真机复测【未验证】）。
-- **背景**：`v3.2.2` 真机复测确认离线 `.sty` 加载、右下角极简↔标准切换、路线预览与进退导航恢复链路全部正常，同时暴露 3 个样式问题：① 放大至高缩放（`z >= 16/17`）后浅/深模式下所有河流/湖泊/水塘瞬间变纯黑 `#000000`；② 道路名称字体比高德参考图偏大 ~20–30%；③ 深色模式高缩放下道路旁出现亮浅灰蓝（`#CCD4E4`）短条。Protobuf 对比 SDK 9.0.2 原生 `mode_1/map.sty` 定位根因：百度网页编辑器按 `android-7.5.3及以前` 模板导出时给 `z >= 16` 水系强行写入了旧版水波纹 `field 7`（`MapRes/water1/2/3`），在 9.0.2 水面 shader 采样失败输出纯黑；路名模板主力字号高达 `24–26`（深色 `26`）；亮条为残留日间配色 `#D3DDF0/#ADBDD8` 的桥涵多边形（`fid=61203, 504185–504188`）。
+- **状态**：`已验证解决`（已通过双端单测、`assembleDebug` 与 `tools/release-apk.ps1` 签名核验，**2026-12-21 用户真机实测通过**，已推送 `origin` 并发布 GitHub Release `v3.2.3`）。
+- **背景**：`v3.2.2` 与首轮 `v3.2.3` 真机复测确认离线 `.sty` 加载、右下角极简↔标准切换、路线预览、高缩放水系不黑与路名字号链路正常，同时暴露并定位两类样式/切换问题：① 首轮修复高缩放黑河（旧模板水系 `field 7` `MapRes/water1/2/3`）、路名字号偏大（`24–26`）与深色桥涵残留日间配色（`#D3DDF0/#ADBDD8`）；② 二轮真机复测发现浅→深→浅回切后「朝阳中路」下方两条短条卡死深色 `#415168`（旧模板在 `z=16/17` 缺失 `60529, 61728–61734, 71553` 导致回退原生 `mode_1`/`mode_21`，且开着自定义样式直接深切浅时基座未从 `mode_21` 复位回 `mode_1`），以及极致放大下「长江中路」路口出现未改色的亮绿中央分隔带/三角岛（`fid=501723` 顶面 `#A2DBBE`+白缘、`501778/501785/61848–61949` 纯色 `#A8EDC1`，且深色版同样残留白天亮绿）。
 - **实际改动**：
-  1. **幂等 `.sty` Protobuf 清洗脚本**（`tools/patch_map_styles.py`、`app/src/main/assets/vela_map_{light,dark}.sty`）：剥离浅/深各 12 处水系 `field 7`（`MapRes/water1/2/3`）并同步对齐 6 处模板残余蓝水色；将浅/深道路名称文字字号 `22–36` 幂等收拢至 `18–21`（不触碰行政区划与大锚点）；将深色 12 处 `#D3DDF0/#ADBDD8` 桥涵多边形压暗至 `#222832/#2E3644`，13 条亮白日间设施线压暗至 `#2A3342/#1E2530`。
-  2. **自动清缓存与二进制回归单测**（`BaiduMapStyle.kt`、`BaiduMapStyleTest.kt`、`app/build.gradle`）：`CACHE_VERSION` 由 `1` 升至 `2`（覆盖安装自动清 `v1` 旧缓存）；新增 +2 条二进制 `.sty` 断言锁定 `MapRes/water1/2/3` 零残留、核心路名字号 `<= 21` 与深色 `#D3DDF0` 零残留；本地版本号升至 `3.2.3 (52)`。
+  1. **幂等 `.sty` Protobuf 清洗脚本**（`tools/patch_map_styles.py`、`app/src/main/assets/vela_map_{light,dark}.sty`）：
+     - 剥离浅/深各 12 处水系 `field 7`（`MapRes/water1/2/3`）并对齐 6 处模板残余蓝水色；将浅/深路名字号 `22–36` 收拢至 `18–21`；压暗深色桥涵多边形（`61203, 504181–504188` → `#222832/#2E3644`）与亮白设施线（`#2A3342/#1E2530`）；
+     - 按严格升序 `fid` 补齐两套 `.sty` 中 `z=14–17` 缺失的 36 处通道/次级线及 `z=19` 立体隔离带 `501723` 定义（彻底脱离原生 `mode_1`/`mode_21` 回退）；
+     - 按方案 A 将高缩放精细路面绿化隔离带与三角岛（`501723` `t6`、`501778/501785/61848–61949/502438/503675–503676` `t5`、`501716` `t4`）统一调柔和为低饱和灰绿 `#DCE6DD`（浅色，路缘 `#DCE1E8`）/ `#1F2A24`（深色，路缘 `#2C323E`）。
+  2. **深↔浅切换时序加固**（`MapSceneController.kt`、`MapScreen.kt`）：`MapSceneController.applyMapTheme` 新增 `forceBrowseTheme`（仅非导航态使用），调用 `forceSetMapThemeScene(themeId, 0, Bundle())` 绕过 `MapController.setMapTheme` 同值短路；`MapScreen.applyEffectiveMapStyle` 在浏览态发生浅↔深切换且自定义样式已开启时，先 `setMapCustomStyleEnable(false)` → 强制复位底层基座主题 → 再重新启用目标 `.sty`（不影响导航态 `NAV-13` 零顿挫路径）。
+  3. **自动清缓存与二进制回归单测**（`BaiduMapStyle.kt`、`BaiduMapStyleTest.kt`、`app/build.gradle`）：`CACHE_VERSION` 升至 `3`（覆盖安装自动清旧缓存）；新增 +4 条二进制 `.sty` 断言（较 v3.2.2 净增 +4）锁定黑河零残留、路名字号 `<= 21`、深色桥涵压暗、中低缩放缺失 `fid` 升序补全与高缩放绿化隔离带/三角岛柔和绿。
 - **验证状态（严格区分证据等级）**：
-  - **【单测确认】**：JVM **377 / 375 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 v3.2.2 净增 +2）。
-  - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出本地复测包 `Vela-v3.2.3-public.apk`（`125,472,795` bytes / 119.66 MiB，SHA-256 `C723CB574000612CCFCA2B3D3CBBB1BB311BAE8FF81D8CA292810923866FC362`）。
-  - **【未验证】**：真机高缩放水系不黑、路名字号比例与深色桥涵压暗观感待覆盖安装 `Vela-v3.2.3-public.apk` 复测。
+  - **【单测确认】**：JVM **379 / 377 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 v3.2.2 净增 +4）。
+  - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出本地复测包 `Vela-v3.2.3-public.apk`（`125,472,795` bytes / 119.66 MiB，SHA-256 `EF3B73790DA281DB229AB2C6FA54814DE1E72FED2324DD21444BA4511A4008FC`）。
+  - **【真机确认（2026-12-21）】**：用户覆盖安装 `Vela-v3.2.3-public.apk` 真机实测通过——高缩放水系纯色不黑、路名字号紧凑、深色桥涵压暗、浅→深→浅来回切换无残留深条，以及高缩放路口绿化分隔带与三角岛柔和灰绿观感全部正常。
 
 ### 4.15 待办（截至 2026-12-21）
 
-- 远端最新发版为 `v3.2.2`（`717fb6c`）；本地 `main` 领先 1 个 `3.2.3 (52)` 样式修复提交（尚未推送/打 tag/发 Release），等待用户覆盖安装 `Vela-v3.2.3-public.apk` 真机复测结果后决定发版或微调；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- `v3.2.3`（52）已推送 `origin` 并发布 GitHub Release `v3.2.3`（`Vela-v3.2.3-public.apk`）；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
