@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!--
-  Velora 发布短片（对应 v3.0.0）— 单文件、零依赖，可直接由 GitHub Pages 的 /docs 目录托管。
+  Vela 发布短片（对应 v3.0.0）— 单文件、零依赖，可直接由 GitHub Pages 的 /docs 目录托管。
   与 film-v7 的分工：film-v7 是可浏览的演示（章节、要点、进度轨），本文件是线性短片（无 chrome、一屏一意）。
 
   · 界面按 app/src/main 源码与 project-docs/DESIGN_SYSTEM.md 重建；数据为脚本化演示数据，不是实机录屏。
@@ -14,9 +14,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Velora — 极简巡航限速与导航仪表（产品短片）</title>
-<meta name="description" content="Velora v3.0.0 产品短片：极简巡航限速与导航仪表。界面为按源码与设计规范重建的网页演示，数据为脚本化演示数据。">
-<meta property="og:title" content="Velora — 极简巡航限速与导航仪表">
+<title>Vela — 极简巡航限速与导航仪表（产品短片）</title>
+<meta name="description" content="Vela v3.0.0 产品短片：极简巡航限速与导航仪表。界面为按源码与设计规范重建的网页演示，数据为脚本化演示数据。">
+<meta property="og:title" content="Vela — 极简巡航限速与导航仪表">
 <meta property="og:description" content="产品短片：只关心当前与面前。界面为按源码与设计规范重建的网页演示，数据为脚本化演示数据。">
 <meta property="og:type" content="website">
 <style>
@@ -1158,11 +1158,11 @@ html, body { background: var(--stage-bg); transition: background-color 320ms eas
               <div class="st-section">
                 <div class="st-section-title">关于</div>
                 <div class="st-card">
-                  <div class="st-toggle-row"><span>Velora</span><span class="st-version tabular">v3.0.0</span></div>
+                  <div class="st-toggle-row"><span>Vela</span><span class="st-version tabular">v3.0.0</span></div>
                   <div class="st-divider"></div>
                   <div class="st-nav-row">
                     <span class="grow">GitHub</span>
-                    <span class="st-trailing">github.com/zouhhx/Velora</span>
+                    <span class="st-trailing">github.com/zouhhx/Vela-Baidu</span>
                     <svg class="st-chevron" viewBox="0 0 16 16" fill="none"><path d="M5.8 3.5L10.5 8L5.8 12.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
                   </div>
                 </div>
@@ -1226,11 +1226,11 @@ html, body { background: var(--stage-bg); transition: background-color 320ms eas
     <div class="headline" id="headline"></div>
 
     <div class="outro" id="outro">
-      <div class="outro-word">Velora</div>
+      <div class="outro-word">Vela</div>
       <div class="outro-sub">极简巡航限速与导航仪表</div>
       <div class="outro-links">
-        <a class="primary" href="https://github.com/zouhhx/Velora/releases" target="_blank" rel="noopener">下载 APK</a>
-        <a href="https://github.com/zouhhx/Velora" target="_blank" rel="noopener">GitHub 仓库</a>
+        <a class="primary" href="https://github.com/zouhhx/Vela-Baidu/releases" target="_blank" rel="noopener">下载 APK</a>
+        <a href="https://github.com/zouhhx/Vela-Baidu" target="_blank" rel="noopener">GitHub 仓库</a>
       </div>
     </div>
 
@@ -2189,7 +2189,7 @@ const BEATS = [
   { id: 'answer', dur: 3600, text: '只回答这三件事。', mode: 'split', subject: 'phone',
     cam: { x: 180, y: 390, z: 0.96, ax: 0.70, ay: 0.5 }, push: 0.02,
     phone(t) { ph.cruise = true; ph.speed = 80 * easeOutCubic(clamp((t - 500) / 2400, 0, 1)); ph.limit = t >= 1300 ? 80 : null; cruise(ph.speed); } },
-  { id: 'name', dur: 3800, text: 'Velora', sub: '极简巡航限速与导航仪表', mode: 'split', xl: true, subject: 'phone',
+  { id: 'name', dur: 3800, text: 'Vela', sub: '极简巡航限速与导航仪表', mode: 'split', xl: true, subject: 'phone',
     cam: { x: 180, y: 390, z: 1.02, ax: 0.70, ay: 0.5 }, push: 0.03,
     phone() { ph.cruise = true; ph.speed = 80; ph.limit = 80; cruise(80); } },
   { id: 'limit', dur: 6500, text: '限速，就在表上。', mode: 'split', subject: 'macro', push: 0.02,
@@ -2442,7 +2442,7 @@ function createSoundtrack() {
     /* 只回答这三件事：温润指弹贝斯切入，瞬间立起现代质感 */
     answer:   { chords: [[36, 48, 55, 59, 62, 64], [36, 52, 55, 59, 62]], pad: 0.50, bass: 0.52, rim: 0.44, thump: 0.28, groove: GROOVE_FLOW,
                 marimba: [64, 67, 71, 74, 71, 67, 64, 62], marLvl: 0.50, piano: { 0: [59, 64, 67], 16: [62, 67] } },
-    /* Velora 品牌亮名：丝滑开阔主律动全面展开 */
+    /* Vela 品牌亮名：丝滑开阔主律动全面展开 */
     name:     { chords: [[41, 53, 57, 60, 64], [43, 55, 59, 62, 64]], pad: 0.62, bass: 0.64, rim: 0.56, thump: 0.44, groove: GROOVE_FLOW,
                 marimba: [64, 69, 72, 74, 72, 69, 67, 64], marLvl: 0.58, piano: { 0: [60, 64, 69], 14: [62, 67, 71] } },
     /* 限速就在表上：轻快精密的马林巴交织，如机械指针般利落 */

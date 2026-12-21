@@ -1,4 +1,4 @@
-# DESIGN_SYSTEM.md — Velora 设计系统（v3.1.8 生效版）
+# DESIGN_SYSTEM.md — Vela 设计系统（现行生效版）
 
 > 基线：**v3.1.8 / versionCode 47**（2026-12-20 更新）。
 > 本文是**改动 UI / 动效前必读**的现行规范；UI 重构阶段 0–4 的完整施工总纲与逐阶段交接日志已冷归档至 `archive/UI_REFACTOR_PLAN.md`。

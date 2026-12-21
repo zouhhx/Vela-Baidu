@@ -1,7 +1,7 @@
-# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.1.9 现行版）
+# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.2.0 现行版）
 
-> 基线：**v3.1.9 / versionCode 48**（发行 tag `v3.1.9` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-20 更新）。
-> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.1.9 源码逐条对齐。
+> 基线：**v3.2.0 / versionCode 49**（发行 tag `v3.2.0` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-21 更新）。
+> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.2.0 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
 
@@ -143,10 +143,10 @@
 
 ### 2.15 版本与发布节奏（2026-12-20 更新）
 
-- 当前版本基线：**3.1.9（versionCode 48）**，发行 tag `v3.1.9`（已推送 `origin` 且公开包已上传 GitHub Release `v3.1.9`）；历史 tag `v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.2.0（versionCode 49）**，发行 tag `v3.2.0`（已推送 `origin` 且公开包已上传 GitHub Release `v3.2.0`）；历史 tag `v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
-- 远端：`origin` = `https://github.com/zouhhx/Velora-Baidu.git`。
-- 公开发行包 `<工作区>/Velora-Baidu/Velora-v3.1.9-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.9`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 远端：`origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
+- 公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.0-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.0`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）
@@ -200,23 +200,23 @@
 
 ## 6. 身份/名称/图标/地图视觉
 
-- 当前 `strings.xml` 仍是 `Velora`；名称、图标、地图视觉都是后续产品事项，**不要在技术任务中擅自改**。
+- 2026-12-20 产品更名与新图标（Q-09）已落地：`strings.xml` `app_name` 改为 `Vela`、通知标题改为 `Vela · 巡航中`、设置页关于与 GitHub 链接同步为 `Vela` / `github.com/zouhhx/Vela-Baidu`；桌面图标升级为「D · 仪表弧 2.0」（固定纯白底 `#FFFFFF` + 电光蓝渐变 `#1E5BFF → #3B82FF`，同步单色主题图标与 `ic_stat_velora.xml` 状态栏小图标）。地图视觉仍是后续事项，**不要在技术任务中擅自改**。
 - 任何名称/图标落库不得改 `applicationId`、`namespace`、签名证书/SHA1；否则百度 AK 失效。
 - 个性化地图只做过调研，未改样式；`.sty` 不影响主页静态图，公开使用需审核/不能沿用标准审图号。
 
 ## 7. 密钥与分发
 
 - `local.properties` / `keystore.properties` 均 gitignored，**严禁进 git**。
-- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Velora-v3.1.9-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
+- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Vela-v3.2.0-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
 - 地图 AK 绑定包名 + SHA1；不要改包名/签名。debug/release 签名变化需回百度控制台更新 SHA1。
 - **统一 Release 打包/签名脚本（Q-31 已关闭）**：`tools/release-apk.ps1` 负责一键执行 `testReleaseUnitTest`、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Android Debug 证书）与 `debuggable=false` / 无 `ProbeActivity` 校验。
 
 ## 8. 工程与文档边界
 
-- 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Velora-Baidu.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
+- 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Vela-Baidu.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
 - 改代码前先确认工作区；2.9.2 开发日志不是实现证明，遇日志/代码冲突以代码为准。
 - 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧 `docs/legacy/` 已于 2026-12-20 清理）。
-- 文档冷热分离：主目录为 v3.1.9 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
+- 文档冷热分离：主目录为 v3.2.0 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
 - **只读原件**：`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` 禁止修改。
 - **跨端工作区目录隔离（2026-12-15 重组）**：本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`；上级工作区根目录已新增全局 `README.md` 统筹三端总览。百度安卓端工作边界严格限定在 `Velora-Baidu/` 内，严禁触碰 `Velora-AMap/`、`Velora-Web/` 与工作区根目录 `README.md`。
 - **跨端问题台账白名单（2026-12-19 用户批准）**：工作区根目录 `CROSS_END_REGISTRY.md` 是唯一允许跨端读写的白名单文件；各端只更新自己那一列（Baidu / AMap / Web），不得读其他端源码目录；其余隔离规则不变。百度端修复跨端可复用根因级问题时须登记并把其他端标为 `待查`。
@@ -294,7 +294,7 @@
 ### 12.4b 正式版隐藏开发者选项、统一「诊断与日志」页与限容轮转日志（v3.1.2 更新，已真机实测）
 
 - **开发者选项入口（正式版与调试版统一）**：设置 →「关于」→ **连点版本号 7 次**（`DEV_TAP_THRESHOLD = 7`，`DEV_TAP_WINDOW_MS = 3000` 超时重置，最后 2 次给"再点 N 次"提示）→「开发者选项」（收敛为 4 项：**诊断与日志** / **导航提醒效果演示** / **主页巡航胶囊效果演示** / **零百加速模拟**；全部 `exported="false"`）。
-- **统一「诊断与日志」页（`DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`）**：取代原「超视距路测诊断」与「导航诊断与日志」两项，采用 Velora 设计系统（支持深浅色与屏幕常亮）；「实时」Tab 纯被动订阅现有进程流，**禁止**再像旧 `HorizonDiagActivity` 那样私自另开第二条 WebSocket 或注册独立 GPS 监听。
+- **统一「诊断与日志」页（`DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`）**：取代原「超视距路测诊断」与「导航诊断与日志」两项，采用 Vela 设计系统（支持深浅色与屏幕常亮）；「实时」Tab 纯被动订阅现有进程流，**禁止**再像旧 `HorizonDiagActivity` 那样私自另开第二条 WebSocket 或注册独立 GPS 监听。
 - **全构建限容轮转、双重密钥擦除与默认轨迹脱敏（`f1a658d` 加固）**：`NavTrace`（`nav-trace.log` 2 MB × 2、`crash.log` 512 KB × 2）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2）在正式版与调试版均启用严格轮转（总占用 `< 9 MB`）；`SecretStore`/`SettingsRepository` 启动与变更时向 `SecretRedaction` 注册进程级已知密钥，确保所有落盘与导出均经过「正则 + 已知明文密钥」双重擦除；导出综合报告默认 `includeExactLocation = false`（自动脱敏精确坐标并将 `camera-trace.jsonl` 折叠为无坐标统计摘要），仅当用户在分享弹窗显式勾选「包含精确轨迹（路测用）」时才附带原始轨迹。
 - Debug 专属早期探针 `ProbeActivity` 仍留在 `app/src/debug/`，不进入 release。
 
@@ -305,7 +305,7 @@
 
 ### 12.6 设置页极简风格与开源仓库入口
 
-- 设置页须保持简洁：不堆砌说明性小字副标题与卡片底部注释，保持单行统一节奏；底部「关于」提供可点击 GitHub 链接 `https://github.com/zouhhx/Velora-Baidu`。
+- 设置页须保持简洁：不堆砌说明性小字副标题与卡片底部注释，保持单行统一节奏；底部「关于」提供可点击 GitHub 链接 `https://github.com/zouhhx/Vela-Baidu`。
 
 ### 12.7 `carnavi:9.0.2` 转向图标名、组合车道与原生 TTS 回调边界（`5c8d497`，字节码证实）
 

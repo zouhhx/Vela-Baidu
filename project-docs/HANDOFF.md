@@ -1,7 +1,7 @@
-# HANDOFF.md — Velora 开发交接基线（v3.1.9 / versionCode 48）
+# HANDOFF.md — Vela 开发交接基线（v3.2.0 / versionCode 49）
 
-> 版本：`app/build.gradle` = **3.1.9 / versionCode 48**；发行 tag **`v3.1.9`**（已推送 `origin` 并发布 GitHub Release `v3.1.9`），在 `v3.1.8`（47）基础上完成 CE-009 搜索排序加固（地铁分类 `isCategorySubFacility` 降权编号出入口且不误伤地库充电站、分类附近搜索半径 `NEARBY_CATEGORY_RADIUS_M` 放宽至 50 km）与 CE-010 核销、清理废弃旧目录/旧分支/旧 tag，并销账用户真机确认通过的 12 月初修复与复合车道分支高亮 / 到达播报项；`2.10.0` 按既定规则跳过。
-> 产物：公开发布包 `<工作区>/Velora-Baidu/Velora-v3.1.9-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.1.9`；`124,518,172` bytes / 118.75 MiB，SHA-256 `22017594B4F85DD0659A2F93D244B5416CC0FA8D0A5B3E89D371E78819287C76`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
+> 版本：`app/build.gradle` = **3.2.0 / versionCode 49**；发行 tag **`v3.2.0`**（已推送 `origin` 并发布 GitHub Release `v3.2.0`），在 `v3.1.9`（48）基础上完成产品品牌更名 `Velora → Vela`、新图标「D · 仪表弧 2.0」（固定纯白底 `#FFFFFF` + 电光蓝 `#1E5BFF → #3B82FF` 渐变前景 / 单色主题图标 / 状态栏小图标 `ic_stat_velora.xml` 原地更新）及仓库链接同步至 `github.com/zouhhx/Vela-Baidu`（未改包名/签名/持久化文件名）；`2.10.0` 按既定规则跳过。
+> 产物：公开发布包 `<工作区>/Velora-Baidu/Vela-v3.2.0-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.0`；`124,518,286` bytes / 118.75 MiB，SHA-256 `9533FEEEF99F6607D71C2DC500B9139BCF339C4C485FDBFE12F66F8F4A217FF2`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
 > 自动化：JVM **367 / 365 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；在 v3.1.8 基线 365 / 363 上因 CE-009 新增 +2 条）；`assembleRelease`（含 `lintVitalRelease`）通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
@@ -9,17 +9,17 @@
 
 ## 1. 一句话现状
 
-v3.1.9 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.1.9` 已推送 `origin`，`Velora-v3.1.9-public.apk` 已上传 GitHub Release `v3.1.9`）。本版在 `v3.1.8`（47）基础上完成：① 跨端台账 `CE-009` 搜索排序加固（地铁分类 `isCategorySubFacility` 降权编号出入口且不误伤地库充电站、分类附近搜索半径放宽至 50 km）与 `CE-010` 核销不适用；② 清理废弃目录（`docs/legacy/`、`docs/evidence/`、`backend/`、`prototype/`、11 篇 11 月旧分析稿、本地旧分支与 `v2.9.4-public` tag）并销账过时历史条目。**2026-12-20 用户真机确认通过**：复合车道分支级高亮（v3.1.6）、到达播报文案修复（v3.1.7）、以及 12 月初 5 组修复（`NAV-10`、`UI-01/02`、`THEME-01/02`、`NAV-13/14/15`、`MAP-01`）与 `O02` 不再复现。**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
+v3.2.0 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.2.0` 已推送 `origin`，`Vela-v3.2.0-public.apk` 已上传 GitHub Release `v3.2.0`）。本版在 `v3.1.9`（48）基础上完成 `Velora → Vela` 品牌更名与新图标「D · 仪表弧 2.0」全量落地（`ic_launcher_foreground.xml` / `ic_launcher_monochrome.xml` / `ic_stat_velora.xml` / 固定纯白底 `ic_launcher_bg`、应用名与通知标题、设置页与 GitHub 仓库链接 `github.com/zouhhx/Vela-Baidu`、打包脚本与展示页/热文档同步，严格零触碰包名/签名/持久化键）。新图标桌面与状态栏实机观感【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
 v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.8 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main` / **`v3.1.9`（48）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送） |
+| 分支 / 发版 tag | `main` / **`v3.2.0`（49）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
-| 远端 | `origin` = `https://github.com/zouhhx/Velora-Baidu.git` |
-| 历史发行 tag | `v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
+| 历史发行 tag | `v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
 | 自动化验证 | JVM **367 / 365 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.1.8 发版基线 365 / 363 净增 +2）；`assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
