@@ -1,27 +1,27 @@
-# HANDOFF.md — Vela 开发交接基线（v3.2.2 / versionCode 51）
+# HANDOFF.md — Vela 开发交接基线（本地 v3.2.3 / 52 待复测；已发版 v3.2.2 / 51）
 
-> 版本：`app/build.gradle` = **3.2.2 / versionCode 51**；发行 tag **`v3.2.2`**（已推送 `origin` 并发布 GitHub Release `v3.2.2`），在 `v3.2.1`（50）基础上落地离线极简自定义底图（`assets/vela_map_light.sty` / `vela_map_dark.sty`，默认启用）与大地图右下角「底图风格」2 档浮层切换（`极简自定义` / `百度标准`，同步首页小地图/大地图/路线预览；保持 `showMapPoi(true)`、进导航自动交回标准导航配色、退导航连贯恢复）；本次自定义底图实机观感与 v3.2.1 展开过渡实测观感均【未验证】；`2.10.0` 按既定规则跳过。
-> 产物：公开发布包 `<工作区>/Velora-Baidu/Vela-v3.2.2-public.apk`（由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.2`；`125,472,795` bytes / 119.66 MiB，SHA-256 `3C6B69E4FC6534554D61208BC32C9486FB9534AECB7EAB2C7487940084B94DDF`，`debuggable=false`，按统一策略内置全部公开体验密钥，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理。
-> 自动化：JVM **375 / 373 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；在 v3.2.1 基线 370 / 368 上新增 +5 条 `BaiduMapStyleTest`）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
+> 版本：`app/build.gradle` = **3.2.3 / versionCode 52**（本地已构建签名复测包，尚未打 tag、尚未推送 `origin` 或发 GitHub Release）；远端最新已发版 tag **`v3.2.2`**（`717fb6c`，已推送 `origin` 并发布 GitHub Release `v3.2.2`）。本轮在 `v3.2.2`（离线 `.sty` + 右下角 2 档风格切换）真机复测基础上，通过 `tools/patch_map_styles.py` 无损 Protobuf 清洗修复高缩放河流变黑（剥离水系 `field 7` `MapRes/water1/2/3`）、收小浅/深路名字号至 `18–21`、压暗深色残留 `#D3DDF0/#ADBDD8` 桥涵多边形与亮白设施线，并升 `CACHE_VERSION = 2` 自动刷新旧缓存；本次复测包真机观感【未验证】；`2.10.0` 按既定规则跳过。
+> 产物：本地复测正式包 `<工作区>/Velora-Baidu/Vela-v3.2.3-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，尚未上传 Release；`125,472,795` bytes / 119.66 MiB，SHA-256 `C723CB574000612CCFCA2B3D3CBBB1BB311BAE8FF81D8CA292810923866FC362`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；GitHub Release 最新公开包为 `Vela-v3.2.2-public.apk`（`125,472,795` bytes，SHA-256 `3C6B69E4FC6534554D61208BC32C9486FB9534AECB7EAB2C7487940084B94DDF`）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
+> 自动化：JVM **377 / 375 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；在 v3.2.2 基线 375 / 373 上新增 +2 条 `BaiduMapStyleTest` 二进制 `.sty` 回归断言）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
 ---
 
 ## 1. 一句话现状
 
-v3.2.2 **已完成开发、双端单测与签名发版**（`main` 与 tag `v3.2.2` 已推送 `origin`，`Vela-v3.2.2-public.apk` 已上传 GitHub Release `v3.2.2`）。本版在 `v3.2.1`（50）基础上落地离线极简自定义底图（`assets/vela_map_light.sty` / `vela_map_dark.sty`，默认启用，通过 `BaiduMapStyleFiles` 一次性解压缓存并异步预热）与大地图右下角「底图风格」2 档浮层切换（`极简自定义` / `百度标准`，同步首页小地图/展开大地图/路线预览；保持 `showMapPoi(true)` 让 `.sty` 精细分类生效、进入导航强制关闭自定义样式交回标准导航配色、退出导航连贯恢复，并由 `signature` 守卫保持展开/收回零样式重绘）。本次自定义底图观感、v3.2.1 展开过渡观感与 v3.2.0 新图标桌面观感【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
+v3.2.2（`717fb6c`）已推送并发布 GitHub Release；真机实测确认自定义底图加载/极简↔标准切换/路线预览/进退导航恢复链路正常，同时发现 3 个 `.sty` 样式问题（高缩放水系变黑、路名字体偏大、深色桥涵亮条）。现已在本地 **v3.2.3（52）** 经 `tools/patch_map_styles.py` 无损清洗修复两套 `.sty`、升 `CACHE_VERSION = 2`、补齐二进制回归单测并构建本地签名复测包 `Vela-v3.2.3-public.apk`（**尚未推送 `origin`、未打 tag、未发 Release，待真机复测**）。本次 `v3.2.3` 样式复测、`v3.2.1` 展开过渡丝滑度与 `v3.2.0` 新图标桌面观感均【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
 v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.8 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main` / **`v3.2.2`（51）**（已推送 `origin`，公开 APK 已上传 GitHub Release；`docs/` 下历史短片草稿已加入 `.gitignore`，仅本地留存不推送） |
+| 分支 / 发版 tag | `main`（本地 **3.2.3 / 52** 待复测提交，领先 `origin/main` 1 个提交未推送）；远端最新发行 tag **`v3.2.2`（51，`717fb6c`）** 已推送并发布 GitHub Release |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 历史发行 tag | `v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 历史发行 tag | `v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
-| 自动化验证 | JVM **375 / 373 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.1 发版基线 370 / 368 净增 +5）；`assembleDebug` & `assembleRelease` 通过 |
+| 自动化验证 | JVM **377 / 375 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.2 发版基线 375 / 373 净增 +2）；`assembleDebug` & `assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
 | 发布包签名 | `tools/release-apk.ps1` 一键完成 `zipalign -P 16` + `apksigner` 签名与安全核验（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Debug 证书，仓库零密钥） |
 
@@ -58,7 +58,7 @@ v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md
 
 - 主题与设计系统：`ui/theme/ThemePolicy.kt`、`Theme.kt`、`Color.kt`、`Motion.kt`（`SlmMotion` + `slmPressable` + `SlmReducedMotionCache`）、`Type.kt`、`Shape.kt`、`Space.kt`；自绘组件 `ui/component/Slm{Switch,Segmented,Dialog,Toast,TopBar}.kt`。规范见 `DESIGN_SYSTEM.md`。
 - 设置与原生子页：`ui/screen/SettingsActivity.kt`、`SettingsScreen.kt`、`data/settings/SettingsRepository.kt`、`SecretStore.kt`（`SecretRecoveryPolicy`）、`SecretRedaction.kt`。
-- 导航与地图场景：`data/nav/BaiduNavSource.kt`（`bindHost` / `attach` / `shouldTriggerNaviInit` / `runGuardedRouteCallback`）、`MapSceneController.kt`（含 `applyCustomMapStyle`）、`data/map/baidu/BaiduMapStyle.kt`（`BaiduMapStyle` / `BaiduMapStyleFiles` + `assets/vela_map_{light,dark}.sty`）、`NavCameraConfig.kt`、`LaneDrawableMapper.kt`、`domain/engine/NavAlertResolver.kt`、`domain/engine/PassedCameraTracker.kt`、`ui/nav/NavHud.kt`、`ui/nav/NavSearchScreen.kt`、`data/search/SearchRanking.kt`、`SearchHistoryStore.kt`、`ui/screen/MapScreen.kt`（含 `MapStyleButton` / `MapStylePopover`）、`ui/screen/CruiseScreen.kt`（`CruiseShellSettings` / `MapChrome` 预热）。
+- 导航与地图场景：`data/nav/BaiduNavSource.kt`（`bindHost` / `attach` / `shouldTriggerNaviInit` / `runGuardedRouteCallback`）、`MapSceneController.kt`（含 `applyCustomMapStyle`）、`data/map/baidu/BaiduMapStyle.kt`（`BaiduMapStyle` / `BaiduMapStyleFiles` + `assets/vela_map_{light,dark}.sty` + `tools/patch_map_styles.py`）、`NavCameraConfig.kt`、`LaneDrawableMapper.kt`、`domain/engine/NavAlertResolver.kt`、`domain/engine/PassedCameraTracker.kt`、`ui/nav/NavHud.kt`、`ui/nav/NavSearchScreen.kt`、`data/search/SearchRanking.kt`、`SearchHistoryStore.kt`、`ui/screen/MapScreen.kt`（含 `MapStyleButton` / `MapStylePopover`）、`ui/screen/CruiseScreen.kt`（`CruiseShellSettings` / `MapChrome` 预热）。
 - 定位与数据：`data/location/LocationRepository.kt`（`LocationOwnerGate`）、`MultiSourceLocationSource.kt`、`LocationQuality.kt`、`provider/baidu/BaiduCruiseProvider.kt`（`PassedCameraTracker` / `resetSession`）、`BaiduHorizonProvider.kt`（`hasNearbyTrafficLight`）、`MergedBaiduProvider.kt`、`data/map/baidu/LampDynamicClient.kt`。
 - 语音播报链路：`data/tts/VoiceConfig.kt`、`NativeTtsDispatcher.kt`、`NavVoiceText.kt`、`NavSpeaker.kt`、`TtsPlayer.kt`（`TtsCacheCleaner`）。
 - 零百加速：`feature/accel/{AccelViewModel,AccelMilestoneTracker,AccelVoiceCuePlayer,AccelAssistSensor,AccelAssistPolicy}.kt`、`feature/accel/core/{ZeroHundredSession,PerformanceCalculator,TestStore}.java`、`AccelSpeedFilter.kt`、`feature/accel/ui/{AccelActivity,AccelScreen}.kt`、`res/raw/accel_*.wav`（5 音色 × 60/100，默认冰糖）。

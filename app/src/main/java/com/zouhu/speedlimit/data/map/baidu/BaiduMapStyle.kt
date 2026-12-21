@@ -28,7 +28,7 @@ object BaiduMapStyle {
     const val ASSET_DARK = "vela_map_dark.sty"
 
     /** Bump whenever bundled `.sty` assets change so cached files refresh automatically. */
-    internal const val CACHE_VERSION = 1
+    internal const val CACHE_VERSION = 2
 
     val VALID_STYLES: Set<String> = setOf(STYLE_CUSTOM, STYLE_STANDARD)
 
