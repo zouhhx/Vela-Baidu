@@ -109,4 +109,141 @@ class MapExpandPolicyTest {
         val trafficToggled = driving.copy(mapTrafficEnabled = true)
         assertNotEquals(CruiseShellSettings.from(driving), CruiseShellSettings.from(trafficToggled))
     }
+
+    @Test
+    fun `shouldRestoreHomeCamera skips untouched camera and triggers on dirty pose`() {
+        // Pristine unified pose (including wrapped near-north 359.6 deg) -> 0 camera calls on collapse
+        assertFalse(
+            shouldRestoreHomeCamera(
+                currentZoom = MAP_DEFAULT_ZOOM,
+                currentOverlook = 0f,
+                currentRotate = 0f,
+                distanceFromCarM = 5.0,
+            ),
+        )
+        assertFalse(
+            shouldRestoreHomeCamera(
+                currentZoom = MAP_DEFAULT_ZOOM + 0.05f,
+                currentOverlook = -0.3f,
+                currentRotate = 359.5f,
+                distanceFromCarM = 25.0,
+            ),
+        )
+        // Zoomed away
+        assertTrue(
+            shouldRestoreHomeCamera(
+                currentZoom = 14.5f,
+                currentOverlook = 0f,
+                currentRotate = 0f,
+                distanceFromCarM = 0.0,
+            ),
+        )
+        // Tilted
+        assertTrue(
+            shouldRestoreHomeCamera(
+                currentZoom = MAP_DEFAULT_ZOOM,
+                currentOverlook = -15f,
+                currentRotate = 0f,
+                distanceFromCarM = 0.0,
+            ),
+        )
+        // Rotated (both positive and wrapped negative)
+        assertTrue(
+            shouldRestoreHomeCamera(
+                currentZoom = MAP_DEFAULT_ZOOM,
+                currentOverlook = 0f,
+                currentRotate = 12f,
+                distanceFromCarM = 0.0,
+            ),
+        )
+        assertTrue(
+            shouldRestoreHomeCamera(
+                currentZoom = MAP_DEFAULT_ZOOM,
+                currentOverlook = 0f,
+                currentRotate = 357.5f,
+                distanceFromCarM = 0.0,
+            ),
+        )
+        // Panned away > 25 m
+        assertTrue(
+            shouldRestoreHomeCamera(
+                currentZoom = MAP_DEFAULT_ZOOM,
+                currentOverlook = 0f,
+                currentRotate = 0f,
+                distanceFromCarM = 26.0,
+            ),
+        )
+    }
+
+    @Test
+    fun `resolveDesiredTraffic locks across expand and collapse transitions`() {
+        // Home idle -> always off
+        assertFalse(
+            resolveDesiredTraffic(
+                trafficEnabled = true,
+                mapSettled = false,
+                homeSettled = true,
+                preview = false,
+                lastApplied = false,
+            ),
+        )
+        // Expanding mid-flight -> locked at lastApplied (false), no Frame-0 GL redraw
+        assertFalse(
+            resolveDesiredTraffic(
+                trafficEnabled = true,
+                mapSettled = false,
+                homeSettled = false,
+                preview = false,
+                lastApplied = false,
+            ),
+        )
+        // Expanded settled -> applies user preference
+        assertTrue(
+            resolveDesiredTraffic(
+                trafficEnabled = true,
+                mapSettled = true,
+                homeSettled = false,
+                preview = false,
+                lastApplied = false,
+            ),
+        )
+        // Collapsing mid-flight -> locked at lastApplied (true), no Frame-0 collapse redraw
+        assertTrue(
+            resolveDesiredTraffic(
+                trafficEnabled = true,
+                mapSettled = false,
+                homeSettled = false,
+                preview = false,
+                lastApplied = true,
+            ),
+        )
+        // Back at home settled -> quietly turns off
+        assertFalse(
+            resolveDesiredTraffic(
+                trafficEnabled = true,
+                mapSettled = false,
+                homeSettled = true,
+                preview = false,
+                lastApplied = true,
+            ),
+        )
+        // Route preview -> always off even if settled and enabled
+        assertFalse(
+            resolveDesiredTraffic(
+                trafficEnabled = true,
+                mapSettled = true,
+                homeSettled = false,
+                preview = true,
+                lastApplied = true,
+            ),
+        )
+    }
+
+    @Test
+    fun `CruiseLayer stays visible while home or fading out and hides when expanded`() {
+        assertTrue(isCruiseLayerVisible(mapExpanded = false, cruiseAlpha = 1f))
+        assertTrue(isCruiseLayerVisible(mapExpanded = false, cruiseAlpha = 0f))
+        assertTrue(isCruiseLayerVisible(mapExpanded = true, cruiseAlpha = 0.3f))
+        assertFalse(isCruiseLayerVisible(mapExpanded = true, cruiseAlpha = 0.0005f))
+    }
 }

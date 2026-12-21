@@ -3,7 +3,6 @@ package com.zouhu.speedlimit.ui.nav
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -199,7 +198,6 @@ fun NavSearchScreen(
     val tabs by source.routeTabs.collectAsStateWithLifecycle()
     val selectedTab by source.selectedRouteIndex.collectAsStateWithLifecycle()
     val navStatus by source.status.collectAsStateWithLifecycle()
-    val progress = remember { Animatable(1f) }
 
     val geo = remember { GeoCoder.newInstance() }
     val poiPrimaryHolder = remember { arrayOfNulls<PoiSearch>(1) }
@@ -953,8 +951,6 @@ fun NavSearchScreen(
                             hasPosition = cruise.hasPosition,
                             showStatic = true,
                             loadStatic = true,
-                            homeScale = 1f,
-                            progress = progress,
                             route = navState.route,
                             fitRoute = navState.route.isNotEmpty(),
                             preview = true,

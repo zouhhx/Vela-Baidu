@@ -17,11 +17,8 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -50,25 +47,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.BlurredEdgeTreatment
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asImageBitmap
@@ -89,7 +78,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
-import androidx.core.graphics.scale
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -132,7 +120,6 @@ import com.zouhu.speedlimit.ui.theme.slmFloatingCard
 import com.zouhu.speedlimit.ui.theme.slmPressable
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -140,22 +127,17 @@ import java.net.SocketTimeoutException
 import java.net.URL
 import java.net.UnknownHostException
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.abs
-import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
-// Keep the on-screen content scale identical in home and detail. In portrait the
-// home map is rendered at zoom 18 and downscaled by 0.38, so the detail render
-// zoom must be 18 + log2(0.38) = 16.604. Landscape home is translation-only
-// (scale 1), so its detail zoom is 18.
-private const val HOME_MAP_ZOOM = 18f
-// Synced to SlmMotion.MapTransitionSpring(1.0f, 170f) velvety settling window (~580 ms).
-private const val MAP_ZOOM_ANIM_MS = 580
+// Unified zoom for both the home corner mini-map and the expanded full-screen browse map:
+// TextureMapView stays at 1:1 full size and transitions via pure GPU translation + curtain
+// reveal, so expanding/collapsing triggers zero LOD tile switches and zero label re-layout.
+internal const val MAP_DEFAULT_ZOOM = 16.8f
+/** Restore duration when collapsing back to home after the user panned/zoomed/rotated the map. */
+private const val MAP_CAMERA_RESTORE_MS = 480
 private const val MAP_RECENTER_ANIM_MS = 450
-/** Short settle delay before capturing a fresh home-corner edge blur snapshot. */
-private const val HOME_SNAPSHOT_DELAY_MS = 60L
 /** Symmetric 2D <-> 3D inverse-trajectory glide duration for navigation overview. */
 private const val NAV_OVERVIEW_ANIM_MS = 480
 private val NavOverviewEasing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
@@ -168,7 +150,46 @@ private const val NAV_DRAG_RECENTER_MS = 6_000L
 /** Safety cap on a single-event pan step in degrees (prevents 3D horizon blow-up). */
 private const val MAX_PAN_STEP_DEG = 0.25
 
-private fun detailMapZoom(homeScale: Float): Float = HOME_MAP_ZOOM + log2(homeScale)
+/**
+ * Decides whether collapsing from expanded browse map back to home requires a camera restore.
+ * Returns false when the user did not pan/zoom/tilt/rotate away so normal expand/collapse runs
+ * with zero Baidu camera calls and zero GL redraws.
+ */
+internal fun shouldRestoreHomeCamera(
+    currentZoom: Float,
+    currentOverlook: Float,
+    currentRotate: Float,
+    distanceFromCarM: Double?,
+    targetZoom: Float = MAP_DEFAULT_ZOOM,
+): Boolean {
+    if (abs(currentZoom - targetZoom) > 0.08f) return true
+    if (abs(currentOverlook) > 0.5f) return true
+    val normRotate = (((currentRotate % 360f) + 540f) % 360f) - 180f
+    if (abs(normRotate) > 1.0f) return true
+    if (distanceFromCarM != null && distanceFromCarM > 25.0) return true
+    return false
+}
+
+/**
+ * Locks live-traffic layer toggling across both expand and collapse transitions so neither
+ * Frame 0 triggers a mid-animation Baidu GL redraw:
+ * - preview map always disables traffic;
+ * - expanded settled map applies the user's [trafficEnabled] preference;
+ * - home settled map disables traffic;
+ * - mid-transition keeps [lastApplied] unchanged until settled.
+ */
+internal fun resolveDesiredTraffic(
+    trafficEnabled: Boolean,
+    mapSettled: Boolean,
+    homeSettled: Boolean,
+    preview: Boolean,
+    lastApplied: Boolean?,
+): Boolean = when {
+    preview -> false
+    mapSettled -> trafficEnabled
+    homeSettled -> false
+    else -> lastApplied ?: false
+}
 
 @Composable
 fun MapLayer(
@@ -178,8 +199,7 @@ fun MapLayer(
     hasPosition: Boolean,
     showStatic: Boolean,
     loadStatic: Boolean,
-    homeScale: Float,
-    progress: Animatable<Float, AnimationVector1D>,
+    homeSettled: Boolean = false,
     /**
      * Continuous camera follow. False for a coarse (network) fix: a Wi-Fi position can
      * jump by hundreds of metres between updates, and chasing it looks like a broken map.
@@ -280,37 +300,12 @@ fun MapLayer(
     }
 
     val fallbackImage = if (!liveMap && showStatic) image else null
-    val reducedMotion = rememberReducedMotion()
-    var snapshot by remember { mutableStateOf<Bitmap?>(null) }
-    var snapshotValid by remember { mutableStateOf(false) }
     var mapVisible by remember { mutableStateOf(false) }
     val revealAlpha by animateFloatAsState(
         targetValue = if (mapVisible) 1f else 0f,
         animationSpec = tween(280),
         label = "mapRevealAlpha",
     )
-    // Snap out immediately when camera moves/invalidates so stale poses never ghost;
-    // fade in gently (~180 ms) once a fresh pixel-aligned home snapshot lands.
-    val blurReadyTarget = if (snapshotValid && snapshot != null && !loadStatic) 1f else 0f
-    val blurReadyAlpha by animateFloatAsState(
-        targetValue = blurReadyTarget,
-        animationSpec = if (blurReadyTarget > 0f && !reducedMotion) {
-            tween(durationMillis = 180, easing = FastOutSlowInEasing)
-        } else {
-            snap()
-        },
-        label = "mapEdgeBlurReadyAlpha",
-    )
-    val snapshotImage = remember(snapshot) { snapshot?.asImageBitmap() }
-
-    // A fix can flicker before the first reveal; never let an older location's
-    // snapshot become the edge of a newer location.
-    LaunchedEffect(hasPosition, mapVisible) {
-        if (!mapVisible && !hasPosition) {
-            snapshot = null
-            snapshotValid = false
-        }
-    }
 
     Box(modifier.fillMaxSize().background(colors.mapBg)) {
         if (liveMap) {
@@ -322,16 +317,8 @@ fun MapLayer(
                 accuracyM = accuracyM,
                 interactive = showStatic,
                 detail = loadStatic,
-                detailZoom = detailMapZoom(homeScale),
+                homeSettled = homeSettled,
                 mapAlpha = if (mapVisible) revealAlpha else 0.001f,
-                edgeReady = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || snapshot != null,
-                onSnapshot = { bitmap ->
-                    if (mapVisible || hasPosition) {
-                        snapshot = bitmap
-                        snapshotValid = true
-                    }
-                },
-                onSnapshotInvalidate = { snapshotValid = false },
                 onRevealed = { mapVisible = true },
                 route = route,
                 fitRoute = fitRoute,
@@ -350,22 +337,6 @@ fun MapLayer(
                 onNavBrowseChanged = onNavBrowseChanged,
                 modifier = Modifier.fillMaxSize(),
             )
-            // Same edge treatment as before, but cloned from a snapshot of the live
-            // map: 1/4 resolution + mask union keeps the RenderEffect cheap, and a
-            // TextureView itself cannot be captured by Compose's blur layer. The
-            // edge fade shares the map's reveal alpha and hides immediately whenever
-            // the camera leaves the settled home pose (outer DstOut feathers cleanly).
-            val edgeImage = snapshotImage
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                !showStatic &&
-                mapVisible &&
-                edgeImage != null &&
-                blurReadyAlpha > 0.001f
-            ) {
-                MapEdgeBlur(progress, revealAlpha * blurReadyAlpha) {
-                    SnapshotVisual(edgeImage, Modifier.fillMaxSize())
-                }
-            }
         } else {
             Crossfade(
                 targetState = fallbackImage,
@@ -374,85 +345,7 @@ fun MapLayer(
             ) { bitmap ->
                 MapVisual(bitmap, Modifier.fillMaxSize())
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !showStatic) {
-                MapEdgeBlur(progress) {
-                    MapVisual(fallbackImage, Modifier.fillMaxSize())
-                }
-            }
         }
-    }
-}
-
-/**
- * Precomputed 64x64 union alpha mask reproducing (to-top-right ∪ to-right) without
- * stacking two separate blurred compositing layers or allocating Brushes per frame.
- */
-private val MapEdgeUnionMask: ImageBitmap by lazy {
-    val size = 64
-    val bitmap = createBitmap(size, size, Bitmap.Config.ARGB_8888)
-    val pixels = IntArray(size * size)
-    for (y in 0 until size) {
-        val v = y / (size - 1f)
-        for (x in 0 until size) {
-            val u = x / (size - 1f)
-            // Diagonal gradient from bottom-left (0, 1) -> top-right (1, 0): 0..0.14 solid, 0.14..0.60 fade.
-            val tDiag = (u + (1f - v)) * 0.5f
-            val aDiag = when {
-                tDiag <= 0.14f -> 1f
-                tDiag >= 0.60f -> 0f
-                else -> 1f - (tDiag - 0.14f) / (0.60f - 0.14f)
-            }
-            // Horizontal gradient from left (0) -> right (1): 0..0.07 solid, 0.07..0.48 fade.
-            val aHoriz = when {
-                u <= 0.07f -> 1f
-                u >= 0.48f -> 0f
-                else -> 1f - (u - 0.07f) / (0.48f - 0.07f)
-            }
-            val a = (maxOf(aDiag, aHoriz).coerceIn(0f, 1f) * 255f).roundToInt()
-            pixels[y * size + x] = a shl 24
-        }
-    }
-    bitmap.setPixels(pixels, 0, size, 0, 0, size, size)
-    bitmap.asImageBitmap()
-}
-
-@Composable
-private fun MapEdgeBlur(
-    progress: Animatable<Float, AnimationVector1D>,
-    revealFactor: Float = 1f,
-    content: @Composable () -> Unit,
-) {
-    // Modifier.blur requires Android 12 (API 31, RenderEffect); on API 26–30 it silently
-    // degrades into unblurred 4x-upscaled overlays. Fall back to the outer DstOut fade only.
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return
-    // Single 1/4-resolution blurred layer masked by the precomputed union alpha bitmap:
-    // halves RenderEffect cost, avoids double-darkening the corner overlap, and allocates
-    // zero Brush objects per frame during 120fps transitions.
-    Box(
-        Modifier
-            .fillMaxSize(0.25f)
-            .graphicsLayer {
-                val fade = (1f - progress.value).coerceIn(0f, 1f)
-                alpha = (fade * fade * revealFactor).coerceIn(0f, 1f)
-                scaleX = 4f
-                scaleY = 4f
-                transformOrigin = TransformOrigin(0f, 0f)
-                compositingStrategy = CompositingStrategy.Offscreen
-            }
-            .blur(1.75.dp, edgeTreatment = BlurredEdgeTreatment.Unbounded)
-            .drawWithContent {
-                drawContent()
-                drawImage(
-                    image = MapEdgeUnionMask,
-                    dstSize = IntSize(
-                        size.width.roundToInt().coerceAtLeast(1),
-                        size.height.roundToInt().coerceAtLeast(1),
-                    ),
-                    blendMode = BlendMode.DstIn,
-                )
-            },
-    ) {
-        content()
     }
 }
 
@@ -471,16 +364,6 @@ private fun MapVisual(bitmap: Bitmap?, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun SnapshotVisual(image: ImageBitmap, modifier: Modifier = Modifier) {
-    Image(
-        bitmap = image,
-        contentDescription = null,
-        contentScale = ContentScale.Crop,
-        modifier = modifier,
-    )
-}
-
-@Composable
 private fun LiveBaiduMap(
     latitude: Double,
     longitude: Double,
@@ -489,11 +372,8 @@ private fun LiveBaiduMap(
     accuracyM: Float,
     interactive: Boolean,
     detail: Boolean,
-    detailZoom: Float,
+    homeSettled: Boolean,
     mapAlpha: Float,
-    edgeReady: Boolean,
-    onSnapshot: (Bitmap) -> Unit,
-    onSnapshotInvalidate: () -> Unit,
     onRevealed: () -> Unit,
     route: List<NavPoint> = emptyList(),
     fitRoute: Boolean = false,
@@ -515,11 +395,8 @@ private fun LiveBaiduMap(
     val context = LocalContext.current
     val colors = LocalSlmColors.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    val scope = rememberCoroutineScope()
     val reducedMotion = rememberReducedMotion()
     val reducedMotionNow by rememberUpdatedState(reducedMotion)
-    val currentOnSnapshot by rememberUpdatedState(onSnapshot)
-    val currentOnSnapshotInvalidate by rememberUpdatedState(onSnapshotInvalidate)
     val currentOnRevealed by rememberUpdatedState(onRevealed)
     val currentOnFinishExitFullView by rememberUpdatedState(onFinishExitFullView)
     val currentOnNavUserGesture by rememberUpdatedState(onNavUserGesture)
@@ -547,11 +424,7 @@ private fun LiveBaiduMap(
     /** Last point the camera was moved to, for the follow deadband. */
     val lastFollowed = remember { arrayOfNulls<LatLng>(1) }
     val routeWidth = remember { (5f * context.resources.displayMetrics.density).coerceAtLeast(4f) }
-    val pendingSnapshot = remember { arrayOfNulls<Runnable>(1) }
-    val snapshotGeneration = remember { AtomicInteger(0) }
     val firstFrameSeen = remember { AtomicBoolean(false) }
-    val firstFrameNow = remember { AtomicBoolean(false) }
-    val hasPositionNow = remember { AtomicBoolean(false) }
     val cameraMoving = remember { AtomicBoolean(false) }
     val gesturesOn = remember { booleanArrayOf(true) }
     // Navigation-only manual pan & overview state (see dispatchTouchEvent).
@@ -639,66 +512,6 @@ private fun LiveBaiduMap(
             runCatching { endMarkerIcon.recycle() }
         }
     }
-    val deliverSnapshot: (Bitmap, Int) -> Unit = { bitmap, generation ->
-        scope.launch(Dispatchers.Default) {
-            val source = if (bitmap.config == Bitmap.Config.HARDWARE) {
-                runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: bitmap
-            } else {
-                bitmap
-            }
-            val width = (source.width / 4).coerceAtLeast(1)
-            val height = (source.height / 4).coerceAtLeast(1)
-            val scaled = runCatching { source.scale(width, height) }.getOrNull()
-            withContext(Dispatchers.Main) {
-                if (active[0] &&
-                    !detailNow &&
-                    !navActiveNow &&
-                    !previewNow &&
-                    !cameraMoving.get() &&
-                    generation == snapshotGeneration.get() &&
-                    scaled != null
-                ) {
-                    currentOnSnapshot(scaled)
-                }
-            }
-        }
-    }
-
-    val invalidateSnapshot: (TextureMapView?) -> Unit = { view ->
-        pendingSnapshot[0]?.let { view?.removeCallbacks(it) }
-        pendingSnapshot[0] = null
-        snapshotGeneration.incrementAndGet()
-        currentOnSnapshotInvalidate()
-    }
-
-    val scheduleSnapshot: (TextureMapView, Long) -> Unit = { view, delayMs ->
-        pendingSnapshot[0]?.let { view.removeCallbacks(it) }
-        pendingSnapshot[0] = null
-        if (!detailNow && !navActiveNow && !previewNow) {
-            val generation = snapshotGeneration.incrementAndGet()
-            val runnable = Runnable {
-                pendingSnapshot[0] = null
-                // Strictly capture only in settled home state: never pollute home's edge blur
-                // with full-screen detail, navigation, preview, or mid-animation frames.
-                if (active[0] &&
-                    !detailNow &&
-                    !navActiveNow &&
-                    !previewNow &&
-                    !cameraMoving.get() &&
-                    firstFrameNow.get() &&
-                    (hasPositionNow.get() || revealStarted)
-                ) {
-                    runCatching {
-                        view.map.snapshot { bitmap ->
-                            if (bitmap != null) deliverSnapshot(bitmap, generation)
-                        }
-                    }
-                }
-            }
-            pendingSnapshot[0] = runnable
-            view.postDelayed(runnable, delayMs)
-        }
-    }
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
@@ -719,8 +532,6 @@ private fun LiveBaiduMap(
             active[0] = false
             dragGen[0]++
             mainHandler.removeCallbacksAndMessages(null)
-            pendingSnapshot[0]?.let { runnable -> mapHolder[0]?.removeCallbacks(runnable) }
-            pendingSnapshot[0] = null
             mapHolder[0]?.let { destroyMapOnce(it) }
             mapHolder[0] = null
             createdView[0] = null
@@ -728,84 +539,72 @@ private fun LiveBaiduMap(
     }
 
     // Neutral loading surface until the map has both a first frame and a GPS fix,
-    // and the snapshot for its edge is ready. Then map + blurred edge fade in over
-    // the neutral surface as one crossfade.
-    LaunchedEffect(firstFrame, hasPosition, edgeReady) {
-        if (firstFrame && hasPosition && edgeReady && !revealStarted) {
-            revealStarted = true
-            currentOnRevealed()
-            // Re-capture after reveal so the edge matches tiles that finished later.
-            mapHolder[0]?.let { scheduleSnapshot(it, 200) }
-        }
-    }
-
-    // Never hold the home surface hostage if the snapshot never arrives.
+    // then crossfade cleanly into view without waiting on a GL snapshot readback.
     LaunchedEffect(firstFrame, hasPosition) {
         if (firstFrame && hasPosition && !revealStarted) {
-            delay(1_800)
-            if (!revealStarted) {
-                revealStarted = true
-                currentOnRevealed()
-                mapHolder[0]?.let { scheduleSnapshot(it, 250) }
-            }
+            revealStarted = true
+            currentOnRevealed()
         }
     }
 
     // Do not keep the map hidden forever if the SDK never reports a first frame.
     LaunchedEffect(Unit) {
         delay(3_000)
-        firstFrameNow.set(true)
         firstFrame = true
     }
 
-    // First fix: establish the camera at the zoom for the current state. One-time
-    // set while the map is still neutral/hidden; never a lower zoom.
-    LaunchedEffect(hasPosition, detail, navActive) {
+    // First fix: park the camera at the unified browse zoom while the map is still hidden.
+    LaunchedEffect(hasPosition, navActive) {
         if (!hasPosition || initialCameraSet || fitRoute || preview || navActive) return@LaunchedEffect
         val view = mapHolder[0] ?: return@LaunchedEffect
         val target = mapTarget(latitude, longitude) ?: return@LaunchedEffect
         view.map.setMapStatus(
-            MapStatusUpdateFactory.newLatLngZoom(
-                target,
-                if (detail) detailZoom else HOME_MAP_ZOOM,
-            ),
+            MapStatusUpdateFactory.newLatLngZoom(target, MAP_DEFAULT_ZOOM),
         )
         initialCameraSet = true
     }
 
-    // Explicit open/close only:
-    // - Expanding animates render zoom so on-screen scale matches the home equivalent.
-    // - Collapsing atomically restores BOTH home zoom and car center in a single native
-    //   Baidu animation (falling back to zoomTo if no valid fix exists), eliminating the
-    //   old zoomTo vs recenter race that left the mini-map stranded at an intermediate zoom.
-    LaunchedEffect(detail, detailZoom) {
+    // Unified zoom expand/collapse:
+    // - Expanding performs ZERO camera calls so TextureMapView never switches LOD or reloads labels.
+    // - Collapsing skips camera animation entirely when the user did not pan/zoom/tilt/rotate away,
+    //   and restores cleanly in a single animation only when the browse camera is dirty.
+    LaunchedEffect(detail) {
         if (!zoomTransitionInitialized) {
             zoomTransitionInitialized = true
             return@LaunchedEffect
         }
-        if (!fitRoute && !preview && !navActive) {
-            if (!initialCameraSet) return@LaunchedEffect
-            val view = mapHolder[0] ?: return@LaunchedEffect
-            invalidateSnapshot(view)
-            if (detail) {
-                view.map.animateMapStatus(
-                    MapStatusUpdateFactory.zoomTo(detailZoom),
-                    MAP_ZOOM_ANIM_MS,
-                )
-            } else {
-                val target = mapTarget(latitude, longitude)
-                val update = if (target != null) {
-                    MapStatusUpdateFactory.newLatLngZoom(target, HOME_MAP_ZOOM)
-                } else {
-                    MapStatusUpdateFactory.zoomTo(HOME_MAP_ZOOM)
-                }
-                view.map.animateMapStatus(update, MAP_ZOOM_ANIM_MS)
-                // Fallback capture in case the camera was already at exact (target, HOME_MAP_ZOOM)
-                // and Baidu SDK skips firing onMapStatusChangeFinish; cancelled automatically if
-                // Baidu does fire onMapStatusChangeStart.
-                scheduleSnapshot(view, MAP_ZOOM_ANIM_MS.toLong() + HOME_SNAPSHOT_DELAY_MS)
-            }
+        if (detail || fitRoute || preview || navActive || !initialCameraSet) return@LaunchedEffect
+        val view = mapHolder[0] ?: return@LaunchedEffect
+        val status = view.map.mapStatus
+        val target = mapTarget(latitude, longitude)
+        val distM = if (target != null && status?.target != null) {
+            BaiduMappers.haversine(
+                status.target.latitude,
+                status.target.longitude,
+                target.latitude,
+                target.longitude,
+            )
+        } else {
+            null
         }
+        if (status != null && !shouldRestoreHomeCamera(
+                currentZoom = status.zoom,
+                currentOverlook = status.overlook,
+                currentRotate = status.rotate,
+                distanceFromCarM = distM,
+            )
+        ) {
+            return@LaunchedEffect
+        }
+        val builder = MapStatus.Builder()
+            .zoom(MAP_DEFAULT_ZOOM)
+            .overlook(0f)
+            .rotate(0f)
+        if (target != null) builder.target(target)
+        view.map.animateMapStatus(
+            MapStatusUpdateFactory.newMapStatus(builder.build()),
+            MAP_CAMERA_RESTORE_MS,
+        )
     }
 
     // Recenter only after the shared-element transform settles, preserving the
@@ -1252,28 +1051,38 @@ private fun LiveBaiduMap(
         )
     }
 
-    // Live traffic layer for the expanded browse map only; always off on the home corner map,
-    // preview map, and delegated to Baidu's engine while navigation is active.
-    // Guarded by lastTrafficApplied so expanding/collapsing with traffic disabled does not
-    // issue redundant native setTrafficEnabled(false) JNI calls on Frame 0.
-    LaunchedEffect(trafficEnabled, detail, navActive, preview, firstFrame) {
+    // Live traffic layer for the expanded browse map only; locked across both expand and collapse
+    // transitions via resolveDesiredTraffic so neither Frame 0 triggers a mid-animation GL redraw.
+    LaunchedEffect(trafficEnabled, interactive, homeSettled, navActive, preview, firstFrame) {
         if (navActive) return@LaunchedEffect
         val view = mapHolder[0] ?: return@LaunchedEffect
-        val showTraffic = trafficEnabled && detail && !preview
+        val showTraffic = resolveDesiredTraffic(
+            trafficEnabled = trafficEnabled,
+            mapSettled = interactive,
+            homeSettled = homeSettled,
+            preview = preview,
+            lastApplied = lastTrafficApplied[0],
+        )
         if (lastTrafficApplied[0] == showTraffic) return@LaunchedEffect
         if (runCatching { view.map.setTrafficEnabled(showTraffic) }.isSuccess) {
             lastTrafficApplied[0] = showTraffic
         }
     }
 
-    // User-initiated re-center: resets to the default driving zoom & car center.
+    // User-initiated re-center: resets to the unified default browse zoom, upright 2D, and car center.
     LaunchedEffect(recenterKey) {
         if (recenterKey == 0) return@LaunchedEffect
         val view = mapHolder[0] ?: return@LaunchedEffect
         val target = mapTarget(latitude, longitude) ?: return@LaunchedEffect
-        val defaultZoom = if (detail) detailZoom else HOME_MAP_ZOOM
         val update = if (recenterZoomReset) {
-            MapStatusUpdateFactory.newLatLngZoom(target, defaultZoom)
+            MapStatusUpdateFactory.newMapStatus(
+                MapStatus.Builder()
+                    .target(target)
+                    .zoom(MAP_DEFAULT_ZOOM)
+                    .overlook(0f)
+                    .rotate(0f)
+                    .build(),
+            )
         } else {
             MapStatusUpdateFactory.newLatLng(target)
         }
@@ -1291,12 +1100,6 @@ private fun LiveBaiduMap(
         val shouldApply = themeChanged || (navActive && darkMap)
         if (shouldApply && MapSceneController.applyMapTheme(view, darkMap)) {
             lastAppliedDarkMap[0] = darkMap
-            if (themeChanged) {
-                invalidateSnapshot(view)
-                if (firstFrame && !detailNow && !navActiveNow && !previewNow) {
-                    scheduleSnapshot(view, 220)
-                }
-            }
         }
     }
 
@@ -1331,7 +1134,7 @@ private fun LiveBaiduMap(
             val showTraffic = trafficEnabledNow && detailNow && !previewNow
             view.map.setTrafficEnabled(showTraffic)
             lastTrafficApplied[0] = showTraffic
-            val zoom = if (detail) detailZoom else HOME_MAP_ZOOM
+            val zoom = MAP_DEFAULT_ZOOM
             val builder = MapStatus.Builder()
                 .zoom(zoom)
                 .overlook(0f)
@@ -1571,10 +1374,7 @@ private fun LiveBaiduMap(
                 mapTarget(latitude, longitude)?.let { target ->
                     runCatching {
                         map.setMapStatus(
-                            MapStatusUpdateFactory.newLatLngZoom(
-                                target,
-                                if (detail) detailZoom else HOME_MAP_ZOOM,
-                            ),
+                            MapStatusUpdateFactory.newLatLngZoom(target, MAP_DEFAULT_ZOOM),
                         )
                     }
                 }
@@ -1586,7 +1386,13 @@ private fun LiveBaiduMap(
                     if (MapSceneController.applyMapTheme(mapView, darkMapNow)) {
                         lastAppliedDarkMap[0] = darkMapNow
                     }
-                    val initialTraffic = trafficEnabledNow && detailNow && !previewNow
+                    val initialTraffic = resolveDesiredTraffic(
+                        trafficEnabled = trafficEnabledNow,
+                        mapSettled = interactive,
+                        homeSettled = homeSettled,
+                        preview = previewNow,
+                        lastApplied = null,
+                    )
                     setTrafficEnabled(initialTraffic)
                     lastTrafficApplied[0] = initialTraffic
                     setBuildingsEnabled(false)
@@ -1606,24 +1412,20 @@ private fun LiveBaiduMap(
                     setOnFirstFrameDrawListener {
                         if (firstFrameSeen.compareAndSet(false, true)) {
                             post {
-                                firstFrameNow.set(true)
                                 firstFrame = true
                                 if (MapSceneController.applyMapTheme(mapView, darkMapNow)) {
                                     lastAppliedDarkMap[0] = darkMapNow
                                 }
-                                scheduleSnapshot(mapView, 250)
                             }
                         }
                     }
                     setOnMapStatusChangeListener(object : BaiduMap.OnMapStatusChangeListener {
                         override fun onMapStatusChangeStart(status: MapStatus) {
                             cameraMoving.set(true)
-                            invalidateSnapshot(mapView)
                         }
 
                         override fun onMapStatusChangeStart(status: MapStatus, reason: Int) {
                             cameraMoving.set(true)
-                            invalidateSnapshot(mapView)
                         }
 
                         override fun onMapStatusChange(status: MapStatus) {
@@ -1632,9 +1434,6 @@ private fun LiveBaiduMap(
                         override fun onMapStatusChangeFinish(status: MapStatus) {
                             cameraMoving.set(false)
                             captureDrivingCamera(mapView)
-                            if (!detailNow && !navActiveNow && !previewNow) {
-                                scheduleSnapshot(mapView, HOME_SNAPSHOT_DELAY_MS)
-                            }
                         }
                     })
                 }
@@ -1652,7 +1451,6 @@ private fun LiveBaiduMap(
                 lastInteractiveApplied[0] = interactive
                 setInteractive(view.map.uiSettings, interactive)
             }
-            hasPositionNow.set(hasPosition)
 
             // During active guidance the native engine draws the live traffic-colored route;
             // skip mapping/filtering hundreds-to-thousands of route points on every HUD toggle.

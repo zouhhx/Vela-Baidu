@@ -91,7 +91,7 @@
 - **底部胶囊贴底三档自适应**：`Alignment.BottomCenter` 贴底向上排布，按 `resolveCruiseLowerMetrics` 三档缩放（带可读性下限；极端并发时区间均速圆盘与多方向红绿灯水平并排）。
 - **车道图标一致性**：`LaneGuide` 所有方向与组合车道（含 `UTURN_COMBO`）共享单垂直主干与竖向锚定统一线宽 `h * 0.105f`（`LANE_STROKE_RATIO`）；三向组合 `FORK_BOTH`（左转 + 直行 + 右行）使用 `1.28:1` 宽画布与 `maxOf(baseMinWidth, iconWidth + 14.dp)` 单格微扩，保持嵌入式托盘 `60dp` 总高与其他所有车道格 `44dp × 46dp` 不变。
 - **复合车道分支级分色**：仅用于推荐车道内复合箭头且推荐方向为可见分支真子集时，`LaneGuide` 双层叠画（底层置灰完整箭头 + 上层原色高亮分支）：嵌入推荐格置灰 `White 36% alpha`、非嵌入推荐格 `tint 32% alpha`；整格胶囊背景/推荐状态、车道顺序、宽度、间距、高度、字体与描边几何均不变。单方向、非推荐、特殊车道（公交/可变/HOV/潮汐）、推荐方向为空、覆盖全部可见分支或无交集时一律保持整支统一色。
-- **地图展开**：`MapTransitionLayer` 用 `scaleX/scaleY + graphicsLayer` 做 `MapTransitionSpring` 过渡，**同一个 `TextureMapView` 不重建**；`MapChrome` 在首页冷启动空闲 750ms 后离布局预热（隐藏态必须同时 `layout(0, 0) {}` + `clearAndSetSemantics {}` + `emptyFlow()`，零触摸拦截、秒点可立即挂载），展开时切换为纯 GPU `graphicsLayer { alpha }` 淡入。
+- **地图展开**：`MapTransitionLayer` 保持底层唯一 `TextureMapView` 1:1 全屏尺寸与统一 `MAP_DEFAULT_ZOOM = 16.8f`（零跨级 LOD 切换、零缩放畸变），仅靠纯 GPU `graphicsLayer` 平移（竖屏 `(+0.31W, -0.31H)`、横屏 `(+0.25W, 0)`）+ 零离屏 `MapFeatherCurtains`（`colors.bg` 缓存渐变同步滑开与 `1 - p²` 淡出，落稳卸载）做 `MapTransitionSpring` 过渡；展开 0 相机调用，收回经 `shouldRestoreHomeCamera` 仅在用户拖动/缩放/旋转过时归位，实时路况经 `resolveDesiredTraffic` 双向锁态至落稳切换；`MapChrome`（750ms 预热）与 `CruiseLayer` 隐藏态均采用 `layout(0, 0) {}` + `clearAndSetSemantics {}` + `emptyFlow()` 离布局常驻，消除双侧首帧冷组合。
 - **根部下沉**：`CruiseScreen` 根部只订阅低频 6 字段 `CruiseShellSettings`，**禁止**在根部 `collectAsStateWithLifecycle()` 全量 1Hz `CruiseUiState`。
 - **零百仪表视觉统一**：`AccelScreen` 顶栏使用统一 `SlmTopBar`（右侧仅纯图形语音/历史按钮），表盘与主页 `SpeedGauge` 保持同源（`296dp`、`45°/270°`、`accent → blue` 渐变弧、`Light` 字重、无定位呼吸态 `—`、60 km/h 刻度点），单条/清空删除统一使用 `SlmDialog`。
 
@@ -101,7 +101,7 @@
 
 1. **Activity 转场不要自绘**：阶段 4 的 `res/anim/slm_page_*.xml` + `overrideActivityTransition` 已**整体删除**——enter/exit 两侧都带 `<alpha>` 会让两页同时半透明、退出出现叠影。平台默认转场已足够好，且与未改动的诊断页天然一致；自绘收益为零、风险为负。
 2. **可折叠分组的展开/收起用 `expandVertically`/`shrinkVertically` + fade 同步**：这是对「去掉子项 `expandVertically`」决策的**局部偏离**（仅限设置页单一用户触发的可折叠分组）。外层纯 fade + 内层 `animateContentSize` 会导致展开先跳高度留白、收起先淡出留空档。
-3. **`Modifier.blur` 需 API 31+**：低于 Android 12 必须走纯 `DstOut` 渐隐降级分支。
+3. **地图羽化采用零离屏 `MapFeatherCurtains`**：首页小地图边缘羽化直接由 `colors.bg` 缓存渐变幕布实现（展开同步滑开、落稳卸载），不再使用全屏 `CompositingStrategy.Offscreen + DstOut` 或 `view.map.snapshot()` 截图模糊，避免全屏 FBO 拷贝与 GL 读回掉帧。
 4. **禁止在 Compose 父容器消费 `PointerEventPass.Final`**：会破坏子控件点击与滚动；阻断穿透用 `.pointerInput(Unit) {}` 或独立 Activity。
 5. **Kotlin 初始化顺序**：`init {}` 引用的属性必须声明在 `init {}` 之前（曾在 `AccelViewModel` 触发打开即 NPE）。
 6. **`configChanges` 顺序约束**：`NavHud` 的 `SimpleDateFormat` locale key 必须**先于**给 `AndroidManifest` 补 `locale` 完成，否则补上后 formatter 会永久持有旧 locale 的 pattern。
