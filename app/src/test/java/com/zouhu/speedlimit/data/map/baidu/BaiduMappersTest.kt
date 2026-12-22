@@ -6,6 +6,7 @@ import com.zouhu.speedlimit.domain.model.LaneDirection
 import com.zouhu.speedlimit.domain.model.LocationSource
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -226,5 +227,148 @@ class BaiduMappersTest {
         val mapped = CameraType.fromBaiduCode(53)
         assertEquals(CameraType.OTHER, mapped)
         assertEquals(false, mapped.isSpeedEnforcement)
+    }
+
+    @Test
+    fun `bd09ToGcj02 round-trips within one meter`() {
+        val gLat = 31.384512
+        val gLng = 120.953123
+        val (bdLat, bdLng) = CoordUtil.gcj02ToBd09(gLat, gLng)
+        val (backLat, backLng) = CoordUtil.bd09ToGcj02(bdLat, bdLng)
+        val errM = BaiduMappers.haversine(gLat, gLng, backLat, backLng)
+        assertTrue("round-trip error was ${errM}m", errM < 1.0)
+    }
+
+    @Test
+    fun `navigation route selects matching candidate route and filters off-corridor cameras`() {
+        val now = 1_700_000_000_000L
+        val gps = GpsSample(
+            latitude = 31.0000,
+            longitude = 121.0000,
+            speedMps = 20.0,
+            bearingDeg = 90.0,
+            accuracyM = 5f,
+            timestampMs = now,
+            hasFix = true,
+            hasAccuracy = true,
+            hasSpeed = true,
+            hasBearing = true,
+            source = LocationSource.GPS,
+        )
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
+        val dLng100m = 100.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val dLat100m = 100.0 / 111_320.0
+
+        // Active nav route goes due east along gLat for 1 km.
+        val navRoute = listOf(
+            gLat to gLng,
+            gLat to (gLng + dLng100m * 10.0),
+        )
+
+        // Route 0 branches north (wrong branch, 60 km/h camera).
+        val wrongBranch = BaiduRoute(
+            route_id = "r-branch-north",
+            steps = listOf(
+                BaiduStep(path = "$gLng,$gLat;$gLng,${gLat + dLat100m * 2};$gLng,${gLat + dLat100m * 4}"),
+            ),
+            camera_list = listOf(
+                BaiduCamera(
+                    type = 1,
+                    position = "$gLng,${gLat + dLat100m * 2}",
+                    linkid = 1L,
+                    offset = 200,
+                    speed_limit = 60,
+                ),
+            ),
+        )
+        // Route 1 follows the eastbound nav route with an on-route 80 km/h camera AND an off-corridor 50 km/h camera 120 m south.
+        val matchedRoute = BaiduRoute(
+            route_id = "r-main-east",
+            steps = listOf(
+                BaiduStep(path = "$gLng,$gLat;${gLng + dLng100m * 2},$gLat;${gLng + dLng100m * 6},$gLat"),
+            ),
+            camera_list = listOf(
+                BaiduCamera(
+                    type = 1,
+                    position = "${gLng + dLng100m * 1.5},${gLat - dLat100m * 1.2}",
+                    linkid = 2L,
+                    offset = 150,
+                    speed_limit = 50,
+                ),
+                BaiduCamera(
+                    type = 1,
+                    position = "${gLng + dLng100m * 4.0},$gLat",
+                    linkid = 3L,
+                    offset = 400,
+                    speed_limit = 80,
+                ),
+            ),
+        )
+        val resp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(total = 2, routes = listOf(wrongBranch, matchedRoute)),
+        )
+
+        val road = BaiduMappers.toRoadData(resp, gps, now, navRouteGcj02 = navRoute)
+
+        assertEquals("r-main-east", road.roadId)
+        assertEquals(1, road.cameras.size)
+        assertEquals(80, road.cameraSpeedLimit)
+        assertTrue(road.cameraAhead)
+    }
+
+    @Test
+    fun `toRoadData ignores point camera clearly behind moving vehicle and picks ahead camera`() {
+        val now = 1_700_000_000_000L
+        val gps = GpsSample(
+            latitude = 31.0000,
+            longitude = 121.0000,
+            speedMps = 22.0,
+            bearingDeg = 90.0,
+            accuracyM = 5f,
+            timestampMs = now,
+            hasFix = true,
+            hasAccuracy = true,
+            hasSpeed = true,
+            hasBearing = true,
+            source = LocationSource.GPS,
+        )
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
+        val dLng1m = 1.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+
+        // Closer camera is 245 m WEST (behind), farther camera is 720 m EAST (ahead).
+        val resp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(
+                routes = listOf(
+                    BaiduRoute(
+                        route_id = "r-forward",
+                        camera_list = listOf(
+                            BaiduCamera(
+                                type = 1,
+                                position = "${gLng - dLng1m * 245.0},$gLat",
+                                linkid = 10L,
+                                offset = 100,
+                                speed_limit = 60,
+                            ),
+                            BaiduCamera(
+                                type = 1,
+                                position = "${gLng + dLng1m * 720.0},$gLat",
+                                linkid = 11L,
+                                offset = 200,
+                                speed_limit = 80,
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+
+        val road = BaiduMappers.toRoadData(resp, gps, now)
+
+        assertTrue(road.cameraAhead)
+        assertEquals(80, road.cameraSpeedLimit)
+        assertTrue("expected ~720m ahead camera, got ${road.distanceToCameraM}", road.distanceToCameraM > 600.0)
+        assertFalse(road.distanceToCameraM < 300.0)
     }
 }

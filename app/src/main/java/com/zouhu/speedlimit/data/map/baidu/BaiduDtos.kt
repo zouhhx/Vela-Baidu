@@ -29,6 +29,7 @@ data class BaiduRoute(
 @Serializable
 data class BaiduStep(
     val distance: Int = 0,
+    val path: String = "",
     val guidance: BaiduGuidance? = null,
 )
 

@@ -16,7 +16,8 @@ import kotlin.math.sqrt
  *
  * Rules:
  *  - first request of a session: allow;
- *  - moving (>= 5 km/h): at most one request per 30 s;
+ *  - moving (>= 5 km/h): at most one request per 30 s, or an early refresh once
+ *    >= 15 s elapsed and >= 350 m travelled (cuts expressway/highway blind spots in half);
  *  - stationary with a valid road result: no request until moved >= 25 m;
  *  - stationary without a valid result: retry at most every 30 s;
  *  - HTTP status 302 (daily quota): block this process for 15 minutes.
@@ -24,6 +25,8 @@ import kotlin.math.sqrt
 internal class CruiseRequestPolicy(
     private val movingSpeedKmh: Double = 5.0,
     private val movingIntervalMs: Long = 30_000L,
+    private val earlyRefreshMinIntervalMs: Long = 15_000L,
+    private val earlyRefreshDistanceM: Double = 350.0,
     private val stationaryIntervalMs: Long = 30_000L,
     private val movementThresholdM: Double = 25.0,
     private val quotaBackoffMs: Long = 15 * 60_000L,
@@ -56,11 +59,13 @@ internal class CruiseRequestPolicy(
         }
         val moving = sample.speedKmh >= movingSpeedKmh
         val distance = distanceFromLastRequest(sample)
+        val elapsed = nowMs - lastRequestAt
         val due = when {
             first -> true
-            moving -> nowMs - lastRequestAt >= movingIntervalMs
-            distance >= movementThresholdM -> nowMs - lastRequestAt >= movingIntervalMs
-            !hasValidRoadData -> nowMs - lastRequestAt >= stationaryIntervalMs
+            moving -> elapsed >= movingIntervalMs ||
+                (elapsed >= earlyRefreshMinIntervalMs && distance >= earlyRefreshDistanceM)
+            distance >= movementThresholdM -> elapsed >= movingIntervalMs
+            !hasValidRoadData -> elapsed >= stationaryIntervalMs
             else -> false
         }
         if (!due) {

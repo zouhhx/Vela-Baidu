@@ -4,6 +4,8 @@ import com.zouhu.speedlimit.data.map.baidu.BaiduCamera
 import com.zouhu.speedlimit.data.map.baidu.BaiduResponse
 import com.zouhu.speedlimit.data.map.baidu.BaiduResult
 import com.zouhu.speedlimit.data.map.baidu.BaiduRoute
+import com.zouhu.speedlimit.data.map.baidu.BaiduStep
+import com.zouhu.speedlimit.data.map.baidu.CoordUtil
 import com.zouhu.speedlimit.data.map.baidu.CruiseRoadApi
 import com.zouhu.speedlimit.data.service.ServiceHealth
 import com.zouhu.speedlimit.data.service.ServiceStatus
@@ -11,6 +13,7 @@ import com.zouhu.speedlimit.data.service.ServiceStatusSink
 import com.zouhu.speedlimit.domain.model.ConnectionStatus
 import com.zouhu.speedlimit.domain.model.GpsSample
 import com.zouhu.speedlimit.domain.model.LocationSource
+import com.zouhu.speedlimit.domain.model.NavPoint
 import com.zouhu.speedlimit.domain.model.RoadData
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -429,6 +432,62 @@ class BaiduCruiseProviderLifecycleTest {
             assertEquals(1, calls.get())
             // Interval start camera remains intact while passed point camera was evicted.
             assertEquals(80, after.intervalSpeedLimit)
+        } finally {
+            provider.stopCruise()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `track window caps at 12 samples and updateNavRoute picks matching candidate route`() {
+        val lastTrackSize = AtomicInteger(0)
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(31.0, 121.0)
+        val dLng100m = 100.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val dLat100m = 100.0 / 111_320.0
+        val multiRouteResp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(
+                total = 2,
+                routes = listOf(
+                    BaiduRoute(
+                        route_id = "r0-wrong",
+                        steps = listOf(BaiduStep(path = "$gLng,$gLat;$gLng,${gLat + dLat100m * 4}")),
+                        camera_list = listOf(speedCamera(60, position = "$gLng,${gLat + dLat100m * 2}")),
+                    ),
+                    BaiduRoute(
+                        route_id = "r1-nav",
+                        steps = listOf(BaiduStep(path = "$gLng,$gLat;${gLng + dLng100m * 5},$gLat")),
+                        camera_list = listOf(speedCamera(80, position = "${gLng + dLng100m * 3},$gLat")),
+                    ),
+                ),
+            ),
+        )
+        val api = object : CruiseRoadApi {
+            override fun detection(track: List<GpsSample>): BaiduResponse {
+                lastTrackSize.set(track.size)
+                return multiRouteResp
+            }
+            override fun refresh(track: List<GpsSample>): BaiduResponse = detection(track)
+            override fun cancelCurrent() = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        var clock = System.currentTimeMillis()
+        val provider = provider(api, scope) { clock }
+        try {
+            // Feed 20 GPS fixes before starting cruise so the track buffer hits its cap.
+            val (bdStartLat, bdStartLng) = CoordUtil.gcj02ToBd09(gLat, gLng)
+            val (bdEndLat, bdEndLng) = CoordUtil.gcj02ToBd09(gLat, gLng + dLng100m * 6)
+            provider.updateNavRoute(listOf(NavPoint(bdStartLat, bdStartLng), NavPoint(bdEndLat, bdEndLng)))
+
+            provider.connect()
+            provider.startCruise()
+            repeat(20) { i ->
+                clock += 1_000L
+                provider.updateLocation(validSample(clock).copy(longitude = 121.0 + i * 0.00001))
+            }
+            waitUntil { provider.observeRoadData().value.cameraSpeedLimit == 80 }
+            assertEquals("r1-nav", provider.observeRoadData().value.roadId)
+            assertTrue("track should cap at <= 12, got ${lastTrackSize.get()}", lastTrackSize.get() in 1..12)
         } finally {
             provider.stopCruise()
             scope.cancel()

@@ -303,4 +303,15 @@ class MapExpandPolicyTest {
         assertFalse(shouldRunTrafficLightTicker(active = false, inRange = true))
         assertFalse(shouldRunTrafficLightFlash(active = false, visible = true, hasFlashingYellow = true))
     }
+
+    @Test
+    fun `shouldShowBrowseCarMarker hides flat 2D dot during active nav and restores on exit`() {
+        // Browse / free-cruise with valid fix -> show blue dot
+        assertTrue(shouldShowBrowseCarMarker(navActive = false, hasPosition = true, hasTarget = true))
+        // Active guidance -> hide blue dot so native 3D triangle renders cleanly without lagging circle
+        assertFalse(shouldShowBrowseCarMarker(navActive = true, hasPosition = true, hasTarget = true))
+        // Missing fix or invalid target -> hide
+        assertFalse(shouldShowBrowseCarMarker(navActive = false, hasPosition = false, hasTarget = true))
+        assertFalse(shouldShowBrowseCarMarker(navActive = false, hasPosition = true, hasTarget = false))
+    }
 }

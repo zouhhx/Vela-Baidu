@@ -97,4 +97,19 @@ class CruiseRequestPolicyTest {
         assertFalse(policy.shouldRequest(t0 + 5_000, gps(speedKmh = 0.0, lat = 32.001), true).request)
         assertTrue(policy.shouldRequest(t0 + 30_000, gps(speedKmh = 0.0, lat = 32.001), true).request)
     }
+
+    @Test
+    fun `high-speed driving triggers early refresh once 15s and 350m elapsed`() {
+        val policy = CruiseRequestPolicy()
+        assertTrue(policy.shouldRequest(t0, gps(speedKmh = 80.0, lat = 32.0000), false).request)
+
+        // ~400 m north (~0.0036 deg lat) after only 10 s -> still blocked by 15 s floor.
+        assertFalse(policy.shouldRequest(t0 + 10_000, gps(speedKmh = 80.0, lat = 32.0036), true).request)
+
+        // Only ~200 m north (~0.0018 deg lat) after 20 s -> still waits for 30 s or 350 m.
+        assertFalse(policy.shouldRequest(t0 + 20_000, gps(speedKmh = 80.0, lat = 32.0018), true).request)
+
+        // ~400 m north after 16 s -> early refresh allowed!
+        assertTrue(policy.shouldRequest(t0 + 16_000, gps(speedKmh = 80.0, lat = 32.0036), true).request)
+    }
 }

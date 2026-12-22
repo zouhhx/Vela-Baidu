@@ -31,6 +31,15 @@ object CoordUtil {
         return (z * sin(theta) + 0.006) to (z * cos(theta) + 0.0065)
     }
 
+    fun bd09ToGcj02(lat: Double, lng: Double): Pair<Double, Double> {
+        val xPi = PI * 3000.0 / 180.0
+        val x = lng - 0.0065
+        val y = lat - 0.006
+        val z = sqrt(x * x + y * y) - 0.00002 * sin(y * xPi)
+        val theta = atan2(y, x) - 0.000003 * cos(x * xPi)
+        return (z * sin(theta)) to (z * cos(theta))
+    }
+
     fun wgs84ToBd09(lat: Double, lng: Double): Pair<Double, Double> {
         val (gLat, gLng) = wgs84ToGcj02(lat, lng)
         return gcj02ToBd09(gLat, gLng)

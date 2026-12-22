@@ -259,6 +259,9 @@ fun CruiseScreen(
     LaunchedEffect(navActive) {
         viewModel.setNavActive(navActive)
     }
+    LaunchedEffect(navActive, shellNav.route) {
+        AppGraph.updateNavRoute(if (navActive) shellNav.route else emptyList())
+    }
     // Keep Baidu Navi day/night mode and night anti-glare synced with global appearance
     // mode, system theme, and SDK auto callbacks (including during active navigation).
     LaunchedEffect(resolvedTheme.appDark, resolvedTheme.navDark, resolvedTheme.naviAutoMode) {
@@ -294,6 +297,7 @@ fun CruiseScreen(
         onDispose {
             cancelPendingStart()
             navSource.stop()
+            AppGraph.updateNavRoute(emptyList())
             viewModel.setNavActive(false)
         }
     }

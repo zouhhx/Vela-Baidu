@@ -1,5 +1,6 @@
 package com.zouhu.speedlimit.data.map.baidu
 
+import com.zouhu.speedlimit.domain.engine.PassedCameraTracker
 import com.zouhu.speedlimit.domain.model.CameraInfo
 import com.zouhu.speedlimit.domain.model.CameraType
 import com.zouhu.speedlimit.domain.model.GpsSample
@@ -8,16 +9,24 @@ import com.zouhu.speedlimit.domain.model.LaneDirection
 import com.zouhu.speedlimit.domain.model.RoadData
 import kotlin.math.asin
 import kotlin.math.cos
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 object BaiduMappers {
-    fun toRoadData(resp: BaiduResponse, gps: GpsSample, now: Long): RoadData {
+    fun toRoadData(
+        resp: BaiduResponse,
+        gps: GpsSample,
+        now: Long,
+        navRouteGcj02: List<Pair<Double, Double>> = emptyList(),
+    ): RoadData {
         if (resp.status != 0) return RoadData(timestampMs = now, isValid = false)
-        val route = resp.result?.routes?.firstOrNull() ?: return RoadData(timestampMs = now, isValid = false)
+        val routes = resp.result?.routes.orEmpty()
+        val route = selectRoute(routes, navRouteGcj02) ?: return RoadData(timestampMs = now, isValid = false)
         val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
-        val cameras = route.camera_list.mapNotNull { c ->
+        val parsedCameras = route.camera_list.mapNotNull { c ->
             val (lng, lat) = parsePosOrNull(c.position) ?: return@mapNotNull null
             CameraInfo(
                 type = CameraType.fromBaiduCode(c.type),
@@ -31,7 +40,30 @@ object BaiduMappers {
                 rawType = c.type,
             )
         }
-        val speedCams = cameras.filter { it.type.isSpeedEnforcement }
+        val cameras = if (navRouteGcj02.size >= 2) {
+            parsedCameras.filter { cam ->
+                val corridor = if (cam.rawType == INTERVAL_START_TYPE || cam.rawType == INTERVAL_END_TYPE) {
+                    NAV_INTERVAL_CORRIDOR_M
+                } else {
+                    NAV_CAMERA_CORRIDOR_M
+                }
+                distanceToPolylineM(cam.latitude, cam.longitude, navRouteGcj02) <= corridor
+            }
+        } else {
+            parsedCameras
+        }
+        val speedCams = cameras.filter { cam ->
+            cam.type.isSpeedEnforcement &&
+                !PassedCameraTracker.isBehindMovingVehicle(
+                    cam = cam,
+                    carLatGcj02 = gLat,
+                    carLngGcj02 = gLng,
+                    speedMps = gps.speedMps,
+                    hasSpeed = gps.hasSpeed,
+                    bearingDeg = gps.bearingDeg,
+                    hasBearing = gps.hasBearing,
+                )
+        }
         // One selected camera supplies type, distance and its own limit. Do not pick a
         // second, farther camera just because it happens to carry a speed_limit.
         val nearest = speedCams.minByOrNull { it.distanceM }
@@ -60,6 +92,132 @@ object BaiduMappers {
             timestampMs = now,
             isValid = true,
         )
+    }
+
+    internal fun selectRoute(
+        routes: List<BaiduRoute>,
+        navRouteGcj02: List<Pair<Double, Double>>,
+    ): BaiduRoute? {
+        if (routes.isEmpty()) return null
+        if (routes.size == 1 || navRouteGcj02.size < 2) return routes.first()
+
+        var bestRoute: BaiduRoute? = null
+        var bestRatio = -1.0
+        var bestMeanDist = Double.POSITIVE_INFINITY
+
+        for (candidate in routes) {
+            val samples = sampleCandidatePoints(candidate)
+            if (samples.isEmpty()) continue
+            var inCorridor = 0
+            var distSum = 0.0
+            for ((lat, lng) in samples) {
+                val d = distanceToPolylineM(lat, lng, navRouteGcj02)
+                if (d <= NAV_ROUTE_CORRIDOR_M) inCorridor++
+                distSum += d
+            }
+            val ratio = inCorridor.toDouble() / samples.size
+            val meanDist = distSum / samples.size
+            val isBetter = ratio > bestRatio + ROUTE_RATIO_EPSILON ||
+                (kotlin.math.abs(ratio - bestRatio) <= ROUTE_RATIO_EPSILON && meanDist < bestMeanDist)
+            if (isBetter) {
+                bestRatio = ratio
+                bestMeanDist = meanDist
+                bestRoute = candidate
+            }
+        }
+        return bestRoute ?: routes.first()
+    }
+
+    private fun sampleCandidatePoints(route: BaiduRoute): List<Pair<Double, Double>> {
+        val rawPath = ArrayList<Pair<Double, Double>>()
+        for (step in route.steps) {
+            if (step.path.isNotBlank()) {
+                parsePathPointsInto(step.path, rawPath)
+            }
+        }
+        val source = if (rawPath.isNotEmpty()) {
+            rawPath
+        } else {
+            route.camera_list.mapNotNull { c ->
+                val (lng, lat) = parsePosOrNull(c.position) ?: return@mapNotNull null
+                lat to lng
+            }
+        }
+        if (source.size <= ROUTE_SAMPLE_LIMIT) return source
+        val sampled = ArrayList<Pair<Double, Double>>(ROUTE_SAMPLE_LIMIT)
+        val lastIdx = source.size - 1
+        for (i in 0 until ROUTE_SAMPLE_LIMIT) {
+            val idx = (i.toLong() * lastIdx / (ROUTE_SAMPLE_LIMIT - 1)).toInt()
+            sampled.add(source[idx])
+        }
+        return sampled
+    }
+
+    private fun parsePathPointsInto(path: String, out: MutableList<Pair<Double, Double>>) {
+        var start = 0
+        val len = path.length
+        while (start < len) {
+            var end = path.indexOf(';', start)
+            if (end < 0) end = len
+            if (end > start) {
+                val comma = path.indexOf(',', start)
+                if (comma in (start + 1) until end) {
+                    val lng = path.substring(start, comma).trim().toDoubleOrNull()
+                    val lat = path.substring(comma + 1, end).trim().toDoubleOrNull()
+                    if (lng != null && lat != null && !(lat == 0.0 && lng == 0.0)) {
+                        out.add(lat to lng)
+                    }
+                }
+            }
+            start = end + 1
+        }
+    }
+
+    /** Minimum flat-earth perpendicular distance in meters from `(lat, lng)` to a GCJ-02 polyline. */
+    internal fun distanceToPolylineM(
+        lat: Double,
+        lng: Double,
+        polyline: List<Pair<Double, Double>>,
+    ): Double {
+        if (polyline.isEmpty()) return Double.POSITIVE_INFINITY
+        if (polyline.size == 1) {
+            val (pLat, pLng) = polyline[0]
+            return haversine(lat, lng, pLat, pLng)
+        }
+        val mPerDegLat = 111_320.0
+        val mPerDegLng = 111_320.0 * cos(Math.toRadians(lat)).coerceAtLeast(0.01)
+        var minDistSq = Double.POSITIVE_INFINITY
+        var bestMarginDeg = Double.POSITIVE_INFINITY
+
+        for (i in 0 until polyline.size - 1) {
+            val (latA, lngA) = polyline[i]
+            val (latB, lngB) = polyline[i + 1]
+            if (bestMarginDeg.isFinite()) {
+                val minLat = min(latA, latB) - bestMarginDeg
+                val maxLat = max(latA, latB) + bestMarginDeg
+                if (lat < minLat || lat > maxLat) continue
+                val minLng = min(lngA, lngB) - bestMarginDeg * 2.0
+                val maxLng = max(lngA, lngB) + bestMarginDeg * 2.0
+                if (lng < minLng || lng > maxLng) continue
+            }
+            val ax = (lngA - lng) * mPerDegLng
+            val ay = (latA - lat) * mPerDegLat
+            val bx = (lngB - lng) * mPerDegLng
+            val by = (latB - lat) * mPerDegLat
+            val dx = bx - ax
+            val dy = by - ay
+            val lenSq = dx * dx + dy * dy
+            val t = if (lenSq > 1e-9) (-(ax * dx + ay * dy) / lenSq).coerceIn(0.0, 1.0) else 0.0
+            val px = ax + t * dx
+            val py = ay + t * dy
+            val distSq = px * px + py * py
+            if (distSq < minDistSq) {
+                minDistSq = distSq
+                bestMarginDeg = sqrt(distSq) / mPerDegLat + 1e-4
+                if (distSq <= 1.0) return sqrt(distSq)
+            }
+        }
+        return if (minDistSq.isFinite()) sqrt(minDistSq) else Double.POSITIVE_INFINITY
     }
 
     private fun selectCruiseLanes(route: BaiduRoute, gLat: Double, gLng: Double): List<Lane> {
@@ -154,3 +312,8 @@ object BaiduMappers {
 private const val INTERVAL_START_TYPE = 5
 private const val INTERVAL_END_TYPE = 9
 private const val LANE_DISPLAY_RANGE_M = 500.0
+private const val NAV_ROUTE_CORRIDOR_M = 45.0
+private const val NAV_CAMERA_CORRIDOR_M = 45.0
+private const val NAV_INTERVAL_CORRIDOR_M = 60.0
+private const val ROUTE_SAMPLE_LIMIT = 24
+private const val ROUTE_RATIO_EPSILON = 1e-3

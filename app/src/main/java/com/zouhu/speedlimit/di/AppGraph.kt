@@ -7,6 +7,7 @@ import com.zouhu.speedlimit.data.map.baidu.BaiduCruiseApi
 import com.zouhu.speedlimit.data.nav.NavTrace
 import com.zouhu.speedlimit.data.service.ServiceStatusStore
 import com.zouhu.speedlimit.data.settings.SettingsRepository
+import com.zouhu.speedlimit.domain.model.NavPoint
 import com.zouhu.speedlimit.provider.NoOpProvider
 import com.zouhu.speedlimit.provider.SpeedLimitProvider
 import com.zouhu.speedlimit.provider.baidu.BaiduCruiseProvider
@@ -49,8 +50,15 @@ object AppGraph {
     private var uiOwners = 0
     @Volatile
     private var serviceActive = false
+    @Volatile
+    private var currentNavRoute: List<NavPoint> = emptyList()
     val isServiceActive: Boolean get() = serviceActive
     private val active: Boolean get() = uiOwners > 0 || serviceActive
+
+    fun updateNavRoute(route: List<NavPoint>) {
+        currentNavRoute = route
+        provider.updateNavRoute(route)
+    }
 
     fun locationRepository(context: Context): LocationRepository =
         locationRepo ?: synchronized(this) {
@@ -82,6 +90,8 @@ object AppGraph {
     private fun startProvider(feedCachedFix: Boolean) {
         provider.connect()
         provider.startCruise()
+        val navRoute = currentNavRoute
+        if (navRoute.isNotEmpty()) provider.updateNavRoute(navRoute)
         if (feedCachedFix) locationRepo?.latest?.value?.let { provider.updateLocation(it) }
     }
 

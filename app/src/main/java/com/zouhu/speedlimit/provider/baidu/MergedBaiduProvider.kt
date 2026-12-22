@@ -5,6 +5,7 @@ import com.zouhu.speedlimit.domain.model.ConnectionStatus
 import com.zouhu.speedlimit.domain.model.GpsSample
 import com.zouhu.speedlimit.domain.model.IntervalPhase
 import com.zouhu.speedlimit.domain.model.IntervalSnapshot
+import com.zouhu.speedlimit.domain.model.NavPoint
 import com.zouhu.speedlimit.domain.model.RoadData
 import com.zouhu.speedlimit.provider.SpeedLimitProvider
 import kotlinx.coroutines.CoroutineScope
@@ -165,6 +166,12 @@ class MergedBaiduProvider(
         if (closed) return
         http.updateLocation(sample)
         horizon.updateLocation(sample)
+    }
+
+    override fun updateNavRoute(route: List<NavPoint>) {
+        if (closed) return
+        http.updateNavRoute(route)
+        horizon.updateNavRoute(route)
     }
 
     /**

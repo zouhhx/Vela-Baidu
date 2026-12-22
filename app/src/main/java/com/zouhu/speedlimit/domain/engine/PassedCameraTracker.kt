@@ -22,8 +22,8 @@ import kotlin.math.sin
  *    and has since receded by at least `25 m`, with the camera no longer ahead (`>= 95°` off
  *    heading when bearing is available).
  *  - **Path B (rear-hemisphere receding)**: when moving (`>= 2.5 m/s`) with valid bearing, the
- *    camera sits firmly in the rear cone (`>= 125°` off heading), was observed within `120 m`,
- *    and recedes for at least 2 consecutive moving ticks to `>= minDistance + 20 m`.
+ *    camera sits firmly in the rear cone (`>= 120°` off heading) and recedes for at least
+ *    2 consecutive moving ticks to `>= minDistance + 20 m`, regardless of initial distance.
  */
 internal class PassedCameraTracker {
     private data class Observation(
@@ -107,7 +107,6 @@ internal class PassedCameraTracker {
                 obs.behindTicks = 0
             }
             val passedRearCone = obs.behindTicks >= REAR_CONE_CONFIRM_TICKS &&
-                obs.minDistanceM <= REAR_CONE_MAX_MIN_DIST_M &&
                 dist >= obs.minDistanceM + REAR_CONE_RECEDE_DELTA_M
 
             if (passedCloseBy || passedRearCone) {
@@ -134,11 +133,36 @@ internal class PassedCameraTracker {
         private const val PASS_CLOSE_MIN_ANGLE_DEG = 95.0
 
         private const val REAR_CONE_MIN_SPEED_MPS = 2.5
-        private const val REAR_CONE_MIN_ANGLE_DEG = 125.0
+        private const val REAR_CONE_MIN_ANGLE_DEG = 120.0
         private const val REAR_CONE_MIN_STEP_M = 2.0
         private const val REAR_CONE_CONFIRM_TICKS = 2
-        private const val REAR_CONE_MAX_MIN_DIST_M = 120.0
         private const val REAR_CONE_RECEDE_DELTA_M = 20.0
+
+        private const val BEHIND_SELECT_GRACE_RADIUS_M = 35.0
+        private const val BEHIND_SELECT_MIN_ANGLE_DEG = 115.0
+
+        /**
+         * Returns true when a point enforcement camera sits clearly behind a moving vehicle
+         * (> 35 m away and >= 115 deg off heading) so it must not be chosen as the upcoming
+         * nearest camera on the alert strip even before 2-tick sticky eviction completes.
+         * Interval start/end cameras (rawType 5/9) are strictly exempt.
+         */
+        internal fun isBehindMovingVehicle(
+            cam: CameraInfo,
+            carLatGcj02: Double,
+            carLngGcj02: Double,
+            speedMps: Double,
+            hasSpeed: Boolean,
+            bearingDeg: Double,
+            hasBearing: Boolean,
+        ): Boolean {
+            if (cam.rawType == INTERVAL_START_RAW || cam.rawType == INTERVAL_END_RAW) return false
+            if (cam.latitude == 0.0 && cam.longitude == 0.0) return false
+            if (!hasSpeed || speedMps < MIN_MOVING_SPEED_MPS || !hasBearing) return false
+            if (!cam.distanceM.isFinite() || cam.distanceM <= BEHIND_SELECT_GRACE_RADIUS_M) return false
+            val bearingToCam = bearingDeg(carLatGcj02, carLngGcj02, cam.latitude, cam.longitude)
+            return angleDiffDeg(bearingDeg, bearingToCam) >= BEHIND_SELECT_MIN_ANGLE_DEG
+        }
 
         internal fun cameraKey(cam: CameraInfo): String =
             "${cam.rawType}|${cam.linkId.orEmpty()}|${cam.offsetM.toInt()}|" +

@@ -3,6 +3,7 @@ package com.zouhu.speedlimit.domain.engine
 import com.zouhu.speedlimit.domain.model.CameraInfo
 import com.zouhu.speedlimit.domain.model.CameraType
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import kotlin.math.asin
@@ -164,6 +165,92 @@ class PassedCameraTrackerTest {
         // After session reset (e.g. clearState/stopCruise), camera is tracked fresh.
         tracker.reset()
         assertEquals(1, tick(tracker, list, eastM = 0.0).size)
+    }
+
+    @Test
+    fun `far-behind receding camera beyond 120m is evicted by Path B`() {
+        val tracker = PassedCameraTracker()
+        val list = listOf(speedCamAt(eastM = 0.0))
+
+        // First observation already 245 m behind the vehicle (matches 15:02 drive-test Fig 3 -> Fig 4).
+        assertEquals(1, tick(tracker, list, eastM = 245.0, speedMps = 22.0, bearingDeg = 90.0).size)
+        assertEquals(1, tick(tracker, list, eastM = 267.0, speedMps = 22.0, bearingDeg = 90.0).size)
+        assertTrue(tick(tracker, list, eastM = 289.0, speedMps = 22.0, bearingDeg = 90.0).isEmpty())
+    }
+
+    @Test
+    fun `isBehindMovingVehicle rejects rear point cameras beyond 35m while preserving ahead close stationary and interval`() {
+        val (carLat, carLng) = gcjAt(eastM = 250.0)
+        val behindFar = speedCamAt(eastM = 0.0).copy(distanceM = 250.0)
+        val behindClose = speedCamAt(eastM = 230.0).copy(distanceM = 20.0)
+        val aheadFar = speedCamAt(eastM = 600.0).copy(distanceM = 350.0)
+        val (ivLat, ivLng) = gcjAt(eastM = 0.0)
+        val intervalStartBehind = CameraInfo(
+            type = CameraType.INTERVAL,
+            rawType = 5,
+            speedLimit = 80,
+            distanceM = 250.0,
+            linkId = "iv1",
+            offsetM = 10.0,
+            latitude = ivLat,
+            longitude = ivLng,
+        )
+
+        assertTrue(
+            PassedCameraTracker.isBehindMovingVehicle(
+                cam = behindFar,
+                carLatGcj02 = carLat,
+                carLngGcj02 = carLng,
+                speedMps = 20.0,
+                hasSpeed = true,
+                bearingDeg = 90.0,
+                hasBearing = true,
+            ),
+        )
+        assertFalse(
+            PassedCameraTracker.isBehindMovingVehicle(
+                cam = behindClose,
+                carLatGcj02 = carLat,
+                carLngGcj02 = carLng,
+                speedMps = 20.0,
+                hasSpeed = true,
+                bearingDeg = 90.0,
+                hasBearing = true,
+            ),
+        )
+        assertFalse(
+            PassedCameraTracker.isBehindMovingVehicle(
+                cam = aheadFar,
+                carLatGcj02 = carLat,
+                carLngGcj02 = carLng,
+                speedMps = 20.0,
+                hasSpeed = true,
+                bearingDeg = 90.0,
+                hasBearing = true,
+            ),
+        )
+        assertFalse(
+            PassedCameraTracker.isBehindMovingVehicle(
+                cam = behindFar,
+                carLatGcj02 = carLat,
+                carLngGcj02 = carLng,
+                speedMps = 0.5,
+                hasSpeed = true,
+                bearingDeg = 90.0,
+                hasBearing = true,
+            ),
+        )
+        assertFalse(
+            PassedCameraTracker.isBehindMovingVehicle(
+                cam = intervalStartBehind,
+                carLatGcj02 = carLat,
+                carLngGcj02 = carLng,
+                speedMps = 20.0,
+                hasSpeed = true,
+                bearingDeg = 90.0,
+                hasBearing = true,
+            ),
+        )
     }
 
     private fun haversineM(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {

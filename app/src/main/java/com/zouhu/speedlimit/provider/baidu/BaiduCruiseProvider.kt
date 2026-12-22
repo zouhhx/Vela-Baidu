@@ -15,6 +15,7 @@ import com.zouhu.speedlimit.domain.model.ConnectionStatus
 import com.zouhu.speedlimit.domain.model.GpsSample
 import com.zouhu.speedlimit.domain.model.IntervalPhase
 import com.zouhu.speedlimit.domain.model.IntervalSnapshot
+import com.zouhu.speedlimit.domain.model.NavPoint
 import com.zouhu.speedlimit.data.nav.NavTrace
 import com.zouhu.speedlimit.data.service.ServiceFailureKind
 import com.zouhu.speedlimit.data.service.ServiceFailurePolicy
@@ -62,6 +63,8 @@ class BaiduCruiseProvider(
     private val roadLock = Any()
     @Volatile
     private var latestGps: GpsSample? = null
+    @Volatile
+    private var navRouteGcj02: List<Pair<Double, Double>> = emptyList()
     private var lastGpsAt = 0L
     private var intervalCooldownUntil = 0L
 
@@ -177,7 +180,7 @@ class BaiduCruiseProvider(
                                     )
                                 }
                             } else {
-                                val mapped = BaiduMappers.toRoadData(resp, gps, now)
+                                val mapped = BaiduMappers.toRoadData(resp, gps, now, navRouteGcj02)
                                 synchronized(roadLock) {
                                     if (generation == runGeneration && isActive &&
                                         dataGen == dataGeneration
@@ -194,9 +197,12 @@ class BaiduCruiseProvider(
                                             bearingDeg = gps.bearingDeg,
                                             hasBearing = gps.hasBearing,
                                         )
-                                        val nearest = activeCameras
-                                            .filter { it.type.isSpeedEnforcement }
-                                            .minByOrNull { it.distanceM }
+                                        val nearest = selectNearestForwardCamera(
+                                            cameras = activeCameras,
+                                            carLatGcj02 = carLat,
+                                            carLngGcj02 = carLng,
+                                            gps = gps,
+                                        )
                                         // A refresh replaces the whole RoadData; keep the
                                         // interval accumulator only when the same section
                                         // is still present.
@@ -279,9 +285,25 @@ class BaiduCruiseProvider(
         runCatching { trace?.onGps(sample) }
         synchronized(trackLock) {
             track.add(sample)
-            if (track.size > 25) track.removeAt(0)
+            if (track.size > MAX_TRACK_POINTS) track.removeAt(0)
         }
         recomputeCameraDistances(sample)
+    }
+
+    override fun updateNavRoute(route: List<NavPoint>) {
+        navRouteGcj02 = if (route.size >= 2) {
+            route.mapNotNull { pt ->
+                if (!pt.lat.isFinite() || !pt.lng.isFinite() ||
+                    pt.lat !in -90.0..90.0 || pt.lng !in -180.0..180.0
+                ) {
+                    null
+                } else {
+                    CoordUtil.bd09ToGcj02(pt.lat, pt.lng)
+                }
+            }
+        } else {
+            emptyList()
+        }
     }
 
     /**
@@ -352,9 +374,12 @@ class BaiduCruiseProvider(
                 bearingDeg = gps.bearingDeg,
                 hasBearing = gps.hasBearing,
             )
-            val nearest = cameras
-                .filter { it.type.isSpeedEnforcement }
-                .minByOrNull { it.distanceM }
+            val nearest = selectNearestForwardCamera(
+                cameras = cameras,
+                carLatGcj02 = lat,
+                carLngGcj02 = lng,
+                gps = gps,
+            )
             val intervalSpeedLimit = cameras
                 .filter { (it.rawType == INTERVAL_START_RAW || it.rawType == INTERVAL_END_RAW) &&
                     (it.speedLimit ?: 0) > 0 }
@@ -392,6 +417,26 @@ class BaiduCruiseProvider(
         }
     }
 
+    private fun selectNearestForwardCamera(
+        cameras: List<CameraInfo>,
+        carLatGcj02: Double,
+        carLngGcj02: Double,
+        gps: GpsSample,
+    ): CameraInfo? = cameras
+        .filter { cam ->
+            cam.type.isSpeedEnforcement &&
+                !PassedCameraTracker.isBehindMovingVehicle(
+                    cam = cam,
+                    carLatGcj02 = carLatGcj02,
+                    carLngGcj02 = carLngGcj02,
+                    speedMps = gps.speedMps,
+                    hasSpeed = gps.hasSpeed,
+                    bearingDeg = gps.bearingDeg,
+                    hasBearing = gps.hasBearing,
+                )
+        }
+        .minByOrNull { it.distanceM }
+
     override fun close() {
         stopCruise()
         api.cancelCurrent()
@@ -401,6 +446,7 @@ class BaiduCruiseProvider(
     private companion object {
         const val TAG = "VeloraCruise"
         const val INTERVAL_COOLDOWN_MS = 60_000L
+        const val MAX_TRACK_POINTS = 12
     }
 }
 

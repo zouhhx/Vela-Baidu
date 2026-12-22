@@ -1609,9 +1609,11 @@ private fun LiveBaiduMap(
 
             val target = mapTarget(latitude, longitude)
             val marker = markerHolder[0]
-            if (!hasPosition || target == null) {
-                // A stale car marker is worse than no marker: remove it as soon as the
-                // position is no longer usable instead of leaving it on the map.
+            if (!shouldShowBrowseCarMarker(navActive, hasPosition, target != null) || target == null) {
+                // Remove our 1 Hz flat 2D blue dot whenever position is unusable OR active
+                // navigation is running (Baidu's native 60fps 3D triangle car logo renders
+                // the vehicle during guidance; keeping the 2D dot underneath leaks a lagging
+                // circle shadow on curves). Exits nav -> automatically recreated on next tick.
                 marker?.remove()
                 markerHolder[0] = null
                 lastMarkerTarget[0] = null
@@ -1634,6 +1636,12 @@ private fun LiveBaiduMap(
         },
     )
 }
+
+internal fun shouldShowBrowseCarMarker(
+    navActive: Boolean,
+    hasPosition: Boolean,
+    hasTarget: Boolean,
+): Boolean = !navActive && hasPosition && hasTarget
 
 private data class OverviewCameraTarget(
     val centerPtX: Double,

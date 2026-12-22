@@ -2,6 +2,7 @@ package com.zouhu.speedlimit.provider
 
 import com.zouhu.speedlimit.domain.model.ConnectionStatus
 import com.zouhu.speedlimit.domain.model.GpsSample
+import com.zouhu.speedlimit.domain.model.NavPoint
 import com.zouhu.speedlimit.domain.model.RoadData
 import kotlinx.coroutines.flow.StateFlow
 
@@ -13,6 +14,12 @@ interface SpeedLimitProvider {
     fun stopCruise()
     fun updateLocation(sample: GpsSample)
     fun observeRoadData(): StateFlow<RoadData>
+
+    /**
+     * Optional active navigation route polyline (BD-09) so HTTP cruise providers can match
+     * multi-route responses and reject off-corridor branch cameras during active guidance.
+     */
+    fun updateNavRoute(route: List<NavPoint>) = Unit
 
     /**
      * Permanent teardown of this instance. Unlike [disconnect] (which must stay
