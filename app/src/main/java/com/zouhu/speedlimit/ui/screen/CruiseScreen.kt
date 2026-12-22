@@ -195,7 +195,13 @@ fun CruiseScreen(
     }
     val shellSettings by shellSettingsFlow.collectAsStateWithLifecycle(initialValue = initialShellSettings)
     val navActive by navSource.active.collectAsStateWithLifecycle()
-    val realNav by navSource.state.collectAsStateWithLifecycle()
+    val initialShellNav = remember(navSource) { CruiseShellNavState.from(navSource.state.value) }
+    val shellNavFlow = remember(navSource) {
+        navSource.state
+            .map { CruiseShellNavState.from(it) }
+            .distinctUntilChanged()
+    }
+    val shellNav by shellNavFlow.collectAsStateWithLifecycle(initialValue = initialShellNav)
     val sceneRevision by navSource.sceneRevision.collectAsStateWithLifecycle()
     val sdkNightMode by navSource.sdkNightMode.collectAsStateWithLifecycle()
     val systemDark = isSystemInDarkTheme()
@@ -344,13 +350,13 @@ fun CruiseScreen(
             loadStatic = mapExpanded,
             homeSettled = homeSettled,
             landscape = landscape,
-            route = realNav.route,
+            route = shellNav.route,
             // Route fit belongs to the search preview map. Keeping the persistent
             // map camera untouched avoids changing home/detail zoom continuity.
             fitRoute = false,
             resetKey = sceneRevision,
             navActive = navActive,
-            navFullView = navActive && realNav.fullView,
+            navFullView = navActive && shellNav.fullView,
             navCameraHeight = shellSettings.navCameraHeight,
             onFinishExitFullView = onFinishExitFullView,
             onNavUserGesture = onNavUserGesture,
@@ -504,7 +510,6 @@ fun CruiseScreen(
                         navRecenterKey += 1
                     },
                     navSource = navSource,
-                    nav = realNav,
                     navActive = navActive,
                     navDark = resolvedTheme.navDark,
                 )
@@ -820,11 +825,21 @@ private fun CruiseLayer(
     Box(Modifier.fillMaxSize()) {
         if (landscape) {
             Row(Modifier.fillMaxSize()) {
-                CruiseContent(state, true, Modifier.weight(1f).fillMaxHeight())
+                CruiseContent(
+                    state = state,
+                    landscape = true,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    visible = visible,
+                )
                 Spacer(Modifier.weight(1f))
             }
         } else {
-            CruiseContent(state, false, Modifier.fillMaxSize())
+            CruiseContent(
+                state = state,
+                landscape = false,
+                modifier = Modifier.fillMaxSize(),
+                visible = visible,
+            )
         }
 
         // The map region itself is the entry (tap the map to open it), with ripple suppressed
@@ -879,6 +894,18 @@ internal data class CruiseShellSettings(
             navCameraHeight = state.navCameraHeight,
             mapTrafficEnabled = state.mapTrafficEnabled,
             mapStyle = state.mapStyle,
+        )
+    }
+}
+
+internal data class CruiseShellNavState(
+    val route: List<NavPoint>,
+    val fullView: Boolean,
+) {
+    companion object {
+        fun from(state: NavUiState): CruiseShellNavState = CruiseShellNavState(
+            route = state.route,
+            fullView = state.fullView,
         )
     }
 }
@@ -1008,7 +1035,6 @@ private fun MapChromeHost(
     navDetached: Boolean,
     onNavRecenter: () -> Unit,
     navSource: BaiduNavSource,
-    nav: NavUiState,
     navActive: Boolean,
     navDark: Boolean,
 ) {
@@ -1102,6 +1128,7 @@ private fun MapChromeHost(
             enter = fadeIn(enterFade),
             exit = fadeOut(exitFade),
         ) {
+            val nav by navSource.state.collectAsStateWithLifecycle()
             val navCruise by viewModel.state.collectAsStateWithLifecycle()
             val navAlert = remember(nav, navCruise.navEnforcement, navCruise.thresholdPct) {
                 NavAlertResolver.resolve(
@@ -1180,7 +1207,12 @@ private fun MapChromeHost(
 }
 
 @Composable
-internal fun CruiseContent(state: CruiseUiState, landscape: Boolean, modifier: Modifier = Modifier) {
+internal fun CruiseContent(
+    state: CruiseUiState,
+    landscape: Boolean,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+) {
     val reducedMotion = rememberReducedMotion()
     // Interval UI is governed by the interval state machine itself, not the nearest
     // point camera type (a regular speed camera inside a section must not hide the avg ring).
@@ -1210,7 +1242,7 @@ internal fun CruiseContent(state: CruiseUiState, landscape: Boolean, modifier: M
                         SlmMotion.motionOrSnap(reducedMotion, SlmMotion.interactiveSpring()),
                     ),
                 ) {
-                    GaugeWithSign(state, gaugeSize, signSize)
+                    GaugeWithSign(state, gaugeSize, signSize, animateInfinite = visible)
                     AnimatedVisibility(
                         visible = showAvg,
                         enter = avgEnter,
@@ -1249,6 +1281,7 @@ internal fun CruiseContent(state: CruiseUiState, landscape: Boolean, modifier: M
                 TrafficLightCapsule(
                     info = state.trafficLight,
                     compact = true,
+                    active = visible,
                 )
             }
         }
@@ -1283,6 +1316,7 @@ internal fun CruiseContent(state: CruiseUiState, landscape: Boolean, modifier: M
                     gaugeSize = portraitGauge,
                     signSize = portraitSign,
                     safePad = signSafePad,
+                    animateInfinite = visible,
                 )
             }
 
@@ -1355,6 +1389,7 @@ internal fun CruiseContent(state: CruiseUiState, landscape: Boolean, modifier: M
                                     info = state.trafficLight,
                                     compact = true,
                                     fromTop = true,
+                                    active = visible,
                                 )
                             }
                         }
@@ -1379,6 +1414,7 @@ internal fun CruiseContent(state: CruiseUiState, landscape: Boolean, modifier: M
                             info = state.trafficLight,
                             compact = metrics.compactCapsules,
                             spacious = metrics.spaciousCapsules,
+                            active = visible,
                         )
                     }
                 }
@@ -1472,6 +1508,7 @@ private fun GaugeWithSign(
     gaugeSize: Dp,
     signSize: Dp,
     safePad: Dp = 14.dp,
+    animateInfinite: Boolean = true,
 ) {
     val reducedMotion = rememberReducedMotion()
     var lastValidLimit by remember { mutableIntStateOf(state.limit?.takeIf { it > 0 } ?: 80) }
@@ -1504,6 +1541,7 @@ private fun GaugeWithSign(
             overSpeed = state.overSpeed,
             diameter = gaugeSize,
             hasSpeed = state.showSpeed,
+            animateInfinite = animateInfinite,
         )
         LimitSign(
             state.limit,

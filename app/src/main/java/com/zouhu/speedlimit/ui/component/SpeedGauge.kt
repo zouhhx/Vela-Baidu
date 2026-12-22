@@ -58,6 +58,17 @@ internal fun speedGaugeAngleDeg(speedKmh: Float): Float {
     return SPEED_GAUGE_START_ANGLE_DEG + SPEED_GAUGE_SWEEP_ANGLE_DEG * frac
 }
 
+internal fun shouldRunSeverePulse(
+    hasSpeed: Boolean,
+    overSpeed: OverSpeedState,
+    animateInfinite: Boolean,
+): Boolean = animateInfinite && hasSpeed && overSpeed == OverSpeedState.SEVERE
+
+internal fun shouldRunSearchingBreath(
+    hasSpeed: Boolean,
+    animateInfinite: Boolean,
+): Boolean = animateInfinite && !hasSpeed
+
 @Composable
 fun SpeedGauge(
     speedKmh: Int,
@@ -65,6 +76,7 @@ fun SpeedGauge(
     modifier: Modifier = Modifier,
     diameter: Dp = 296.dp,
     hasSpeed: Boolean = true,
+    animateInfinite: Boolean = true,
 ) {
     val colors = LocalSlmColors.current
     val reducedMotion = rememberReducedMotion()
@@ -81,8 +93,14 @@ fun SpeedGauge(
         animationSpec = SlmMotion.motionOrSnap(reducedMotion, SlmMotion.FadeInSpec),
         label = "speedGaugeOver",
     )
-    val pulseState = rememberSeverePulseAlpha(active = severe, label = "gaugeSevere")
-    val searchingState = rememberSearchingBreathAlpha(active = !hasSpeed, label = "gaugeSearching")
+    val pulseState = rememberSeverePulseAlpha(
+        active = shouldRunSeverePulse(hasSpeed, overSpeed, animateInfinite),
+        label = "gaugeSevere",
+    )
+    val searchingState = rememberSearchingBreathAlpha(
+        active = shouldRunSearchingBreath(hasSpeed, animateInfinite),
+        label = "gaugeSearching",
+    )
     val severeScale = remember { Animatable(1f) }
     LaunchedEffect(severe, reducedMotion) {
         if (severe && !reducedMotion) {

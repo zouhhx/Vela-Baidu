@@ -1,6 +1,6 @@
 # BUG_TRACKER.md — 现行已知限制、SDK 硬边界与待验证项
 
-> 基线：**v3.2.3 / versionCode 52**（发行 tag `v3.2.3` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-21 更新）。
+> 基线：**v3.2.4 / versionCode 53**（`main` 已推送 `origin` 并本地构建 `Vela-v3.2.4-public.apk`，暂未发 GitHub Release；GitHub Release 最新为 `v3.2.3`，2026-12-22 更新）。
 > 本文**只保留当前仍生效的已知限制、SDK/商务硬边界、以及待真机/真实道路验证项**。
 > 已修复并已验证的历史条目、2.9.2 时代正文与冻结期结论已冷归档至 **`archive/BUG_TRACKER_2.9.2_TO_2.9.5.md`**（完整保留，含编号历史）。
 > 状态：✅ 真机/单测确认（必注明验证方式）；🟡 代码已改/已实现、待真机或**真实道路路测**；⛔ 外部阻塞；❌ 未修/已知缺口；ℹ️ 非 Bug/架构边界；❓ 待确认；⏸ 暂缓。
@@ -98,7 +98,8 @@
 | **Q-03 / ENG-05 2.9.2 历史开发日志清理** | ✅ 已关闭 | 旧 `docs/VELORA_MAP_SPEC_2.9.2.md` 及 `docs/legacy/`、`docs/evidence/`、`backend/`、`prototype/` 已于 2026-12-20 彻底清理删除。 |
 | **Q-31 统一 Release 打包与签名脚本** | ✅ 已落地 | 已新增零密钥脚本 `tools/release-apk.ps1`（单测 + `assembleRelease` + `zipalign -P 16` + `apksigner` + 安全校验），并清理过期的 `dist/Velora-preview-debug.apk` 冻结包。 |
 | **Q-32 Baseline Profile / `profileinstaller`** | ⏸ 已搁置 | B19 已解决可观测首次展开掉帧，macrobenchmark 维护成本大于收益，按用户决策暂不做。 |
-| **单测基线 379 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **379**，2026-12-21 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 377 passed / 0 failures / 2 live skipped（较 v3.2.2 基线 375 / 373 净增 +4：`BaiduMapStyleTest` 水系 `water1/2/3` 零残留、紧凑路名字号 `<=21`、深色桥涵压暗、中低缩放缺失 `fid` 升序补全、高缩放路面隔离带与三角岛柔和绿断言）；`assembleDebug` 与 `release-apk.ps1`（v3.2.3/52 复测包）均通过。 |
+| **单测基线 381 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **381**，2026-12-22 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 379 passed / 0 failures / 2 live skipped（较 v3.2.3 基线 379 / 377 净增 +2：`MapExpandPolicyTest` 锁定 `CruiseShellNavState` 隔离 1Hz 导航态与隐藏 `CruiseLayer` 停掉全部无限动画及红绿灯 250ms ticker）；`assembleDebug` 与 `release-apk.ps1`（v3.2.4/53 签名包）均通过。 |
+| **Compose 隐藏层动画停转与根部导航态低频隔离（v3.2.4 / `CE-011`）** | ✅ 单测确认 / 🟡 真机【未验证】 | 将 `CruiseLayer` 的 `visible` 透传至 `CruiseContent` → `SpeedGauge(animateInfinite)` 与 `TrafficLightCapsule(active)`，停掉离布局隐藏主页层的未锁速呼吸/严重超速闪烁/黄闪无限动画与 250ms 倒计时循环；`CruiseScreen` 根部改为订阅低频 `CruiseShellNavState(route, fullView)`，全量 `navSource.state` 下沉至 `NavHud` 的 `AnimatedVisibility(visible = navActive)` 内按需订阅。双端单测与 `release-apk.ps1` 通过，真机体验待顺路确认。 |
 | **极简自定义离线 `.sty` 底图与右下角风格切换（v3.2.2 + v3.2.3 样式与切换修复）** | ✅ 真机确认（2026-12-21）+ 单测确认 | v3.2.2 落地双套 `.sty` 与右下角 `MapStyleButton`/`MapStylePopover` 后，v3.2.3 经两轮真机复测完成全部修补：① 高缩放黑河（剥离水系 `field 7`）、② 路名字号收小至 `18–21`、③ 深色桥涵与亮白设施线压暗、④ 浅→深→浅回切后部分通道短条卡死深色 `#415168`（补全 `z=14–17` 缺失 `fid` + 浏览态切主题前先关自定义样式并 `forceSetMapThemeScene` 复位基座）、⑤ 高缩放精细路面绿化隔离带与三角岛偏亮（`501723, 501778, 501785, 61848–61949` 等调柔和为 `#DCE6DD` / `#1F2A24`），并升 `CACHE_VERSION = 3`。**2026-12-21 用户覆盖安装 `Vela-v3.2.3-public.apk` 真机实测确认全部通过。** |
 | **三向组合车道箭头重绘与 MiMo TTS 转向读音加固（v3.1.5，2026-12-17）** | ✅ 单测确认 / 🟡 真机与听感【未验证】 | ① `LaneGuide` 重绘 `FORK_BOTH`（左转+直行+右行）为 `1.28:1` 宽画布、`armY = 0.57` 平滑 90° 圆角与竖向锚定线宽 `h * 0.105f`，仅对三向单格微扩 `iconWidth + 14.dp`（嵌入式约 `50.5dp × 46dp`，托盘总高 `60dp` 与其余单格不变），消除直行与左右箭头翼片圆头粘连；② `NavVoiceText` 在 `米` 后加逗号停顿、`TtsPlayer` 对含 `左转`/`右转`/`转弯`/`转向` 的播报在 `user` 风格指令追加第三声 `zhuǎn` 发音提示（同时覆盖精简与百度原生播报）。双端单测与 `tools/release-apk.ps1` 通过，真机实景与实机听感待验证。 |
 | **路线预览横向卡片与预估过路费（v3.1.4，2026-12-17）** | ✅ 真机确认 + 单测确认 | 3+ 条路线切换横向 `LazyRow`（2 满卡 + 第 3 卡露边，消除长途时间/公里/红绿灯截断），接入 `BNRoutePlanItem.getToll()`（小客车模式无 `hasEtcPermission` 门控）于卡片首行右侧仅 `> 0` 显示 `¥金额` 并写 `NavTrace`；**2026-12-17 正式版签名包真机实测通过**。 |

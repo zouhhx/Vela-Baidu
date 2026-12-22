@@ -2,8 +2,18 @@ package com.zouhu.speedlimit.ui.screen
 
 import com.zouhu.speedlimit.data.map.baidu.BaiduMapStyle
 import com.zouhu.speedlimit.domain.model.CameraType
+import com.zouhu.speedlimit.domain.model.NavEta
+import com.zouhu.speedlimit.domain.model.NavManeuver
+import com.zouhu.speedlimit.domain.model.NavPoint
+import com.zouhu.speedlimit.domain.model.NavState
+import com.zouhu.speedlimit.domain.model.NavTurn
+import com.zouhu.speedlimit.domain.model.NavUiState
 import com.zouhu.speedlimit.domain.model.OverSpeedState
 import com.zouhu.speedlimit.ui.CruiseUiState
+import com.zouhu.speedlimit.ui.component.shouldRunSearchingBreath
+import com.zouhu.speedlimit.ui.component.shouldRunSeverePulse
+import com.zouhu.speedlimit.ui.component.shouldRunTrafficLightFlash
+import com.zouhu.speedlimit.ui.component.shouldRunTrafficLightTicker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -249,5 +259,48 @@ class MapExpandPolicyTest {
         assertTrue(isCruiseLayerVisible(mapExpanded = false, cruiseAlpha = 0f))
         assertTrue(isCruiseLayerVisible(mapExpanded = true, cruiseAlpha = 0.3f))
         assertFalse(isCruiseLayerVisible(mapExpanded = true, cruiseAlpha = 0.0005f))
+    }
+
+    @Test
+    fun `CruiseShellNavState ignores 1Hz guidance ticks and reacts only to route or fullView`() {
+        val route = listOf(NavPoint(31.23, 121.47), NavPoint(31.24, 121.48))
+        val tick1 = NavUiState(
+            navState = NavState.TURN,
+            speedKmh = 42,
+            speedLimit = 60,
+            turn = NavTurn(distanceM = 320, roadName = "中山路", maneuver = NavManeuver.LEFT),
+            eta = NavEta(remainingSec = 600, distanceM = 5000, arrivalEpoch = 1_700_000_000_000L),
+            route = route,
+            fullView = false,
+        )
+        val tick2 = tick1.copy(
+            speedKmh = 46,
+            turn = NavTurn(distanceM = 305, roadName = "中山路", maneuver = NavManeuver.LEFT),
+            eta = NavEta(remainingSec = 599, distanceM = 4985, arrivalEpoch = 1_700_000_000_000L),
+        )
+        assertEquals(CruiseShellNavState.from(tick1), CruiseShellNavState.from(tick2))
+
+        val toggledFullView = tick2.copy(fullView = true)
+        assertNotEquals(CruiseShellNavState.from(tick2), CruiseShellNavState.from(toggledFullView))
+
+        val rerouted = tick2.copy(route = listOf(NavPoint(31.25, 121.49)))
+        assertNotEquals(CruiseShellNavState.from(tick2), CruiseShellNavState.from(rerouted))
+    }
+
+    @Test
+    fun `hidden CruiseLayer disables infinite gauge animations and traffic light ticker`() {
+        // Visible on home screen: active when conditions match
+        assertTrue(shouldRunSearchingBreath(hasSpeed = false, animateInfinite = true))
+        assertFalse(shouldRunSearchingBreath(hasSpeed = true, animateInfinite = true))
+        assertTrue(shouldRunSeverePulse(hasSpeed = true, overSpeed = OverSpeedState.SEVERE, animateInfinite = true))
+        assertFalse(shouldRunSeverePulse(hasSpeed = true, overSpeed = OverSpeedState.OVER, animateInfinite = true))
+        assertTrue(shouldRunTrafficLightTicker(active = true, inRange = true))
+        assertTrue(shouldRunTrafficLightFlash(active = true, visible = true, hasFlashingYellow = true))
+
+        // Off-layout while expanded or navigating: all infinite animations and tickers stop
+        assertFalse(shouldRunSearchingBreath(hasSpeed = false, animateInfinite = false))
+        assertFalse(shouldRunSeverePulse(hasSpeed = true, overSpeed = OverSpeedState.SEVERE, animateInfinite = false))
+        assertFalse(shouldRunTrafficLightTicker(active = false, inRange = true))
+        assertFalse(shouldRunTrafficLightFlash(active = false, visible = true, hasFlashingYellow = true))
     }
 }
