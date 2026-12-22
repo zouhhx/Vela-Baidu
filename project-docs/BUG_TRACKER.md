@@ -1,6 +1,6 @@
 # BUG_TRACKER.md — 现行已知限制、SDK 硬边界与待验证项
 
-> 基线：**v3.2.4 / versionCode 53**（发行 tag `v3.2.4` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-22 更新）。
+> 基线：**v3.2.5 / versionCode 54**（发行 tag `v3.2.5` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-22 更新）。
 > 本文**只保留当前仍生效的已知限制、SDK/商务硬边界、以及待真机/真实道路验证项**。
 > 已修复并已验证的历史条目、2.9.2 时代正文与冻结期结论已冷归档至 **`archive/BUG_TRACKER_2.9.2_TO_2.9.5.md`**（完整保留，含编号历史）。
 > 状态：✅ 真机/单测确认（必注明验证方式）；🟡 代码已改/已实现、待真机或**真实道路路测**；⛔ 外部阻塞；❌ 未修/已知缺口；ℹ️ 非 Bug/架构边界；❓ 待确认；⏸ 暂缓。
@@ -53,7 +53,7 @@
 | 项 | 状态 | 待验证内容 |
 |---|---|---|
 | **NAV-19 导航态电子眼 / 区间测速 / 超速提醒**（`a19f41f` / v3.1.1 口径统一） | ✅ UI/动效/交互（Debug 演示页真机复测）+ 单测 / 🟡 真实道路【未验证】 | 真实道路上 `MergedBaiduProvider` 的 HTTP 巡航下发、顶部内嵌提醒栏、左下角竖向三卡、仅以电子眼/区间自身限速触发的标红与 `SEVERE` 全屏四边红光闪烁、共享阈值联动（超速提示音已于 v3.1.1 移除） |
-| **CRUISE-06 HTTP 巡航：码值 53 / 丢星重置 / 过点淘汰**（`a19f41f`） | 🟡 | 实车经过单点测速与区间测速路段：确认 `53` 非测速过滤、丢星/隧道 >5s 恢复即时重查（不再空等 30s）、`PassedCameraTracker` 通过后约 25–40m 自动淘汰且路口等红灯不误删、不淘汰区间起终点（`rawType 5/9`） |
+| **CRUISE-06 HTTP 巡航：码值 53 / 丢星重置 / 过点淘汰 / 导航路线匹配 / 高速提前刷新**（`a19f41f` + 2026-12-22 路测修补） | ✅ 单测确认 / 🟡 真实道路【未验证】 | 2026-12-22 实车路测暴露：无 Horizon/SDK 电子眼权限时，纯 HTTP `/api_cruise` 曾因 Path B `120 m` 上限与无前方半球门控导致已过相机距离反向增长（245m→393m），多候选 `routes` 盲取首条及 25 点长轨迹导致岔路/60-80 串道，30s 刷新在 80 km/h 存在 667m 盲区。现已补齐：① 去掉 Path B `120 m` 上限并加前方半球门控（`> 35 m` 且 `≥ 115°` 不选作前方电子眼，区间 `5/9` 豁免）；② 导航态透传激活路线做多候选匹配 + 走廊过滤（单点 `45 m` / 区间 `60 m`）+ `point_list` 收紧至 12 点；③ `CruiseRequestPolicy` 增加 `≥ 350 m && ≥ 15 s` 高速提前刷新；④ 导航态隐藏自绘 1 Hz 蓝点 `markerHolder` 消除拐弯滞后圆圈露边。2D 纯 HTTP 对高架/地面同向正叠路段仍有天然物理上限，全部实车表现待下次路测验证。 |
 | **CRUISE-03 区间测速** | 🟡 | 跨 link、终点缺失、60s cooldown、70% 速度覆盖率隐藏平均圆盘 |
 | **CRUISE-04 电子眼 800m / 提示与警示分离 / 巡航全屏红光 / 纯 HTTP 降级**（v3.1.1） | ✅ 真机演示 + 单测 / 🟡 真实道路【未验证】 | 800m 逐段验证；道路限速仅展示、警示唯一依据电子眼/区间自身限速（不回退道路限速）、巡航 `SEVERE` 全屏四边红光闪烁（已真机演示确认）、以及超视距过期降级纯 HTTP 巡航实车表现均为【未验证】 |
 | **CRUISE-05 HTTP 巡航 `lane_info` / 区间中点 / 残留 `cameraSpeedLimit` / 配额 302** | 🟡 | `287d06b`/`c33ea81` 代码 + 单测通过，待真机 |
@@ -98,7 +98,7 @@
 | **Q-03 / ENG-05 2.9.2 历史开发日志清理** | ✅ 已关闭 | 旧 `docs/VELORA_MAP_SPEC_2.9.2.md` 及 `docs/legacy/`、`docs/evidence/`、`backend/`、`prototype/` 已于 2026-12-20 彻底清理删除。 |
 | **Q-31 统一 Release 打包与签名脚本** | ✅ 已落地 | 已新增零密钥脚本 `tools/release-apk.ps1`（单测 + `assembleRelease` + `zipalign -P 16` + `apksigner` + 安全校验），并清理过期的 `dist/Velora-preview-debug.apk` 冻结包。 |
 | **Q-32 Baseline Profile / `profileinstaller`** | ⏸ 已搁置 | B19 已解决可观测首次展开掉帧，macrobenchmark 维护成本大于收益，按用户决策暂不做。 |
-| **单测基线 381 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **381**，2026-12-22 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 379 passed / 0 failures / 2 live skipped（较 v3.2.3 基线 379 / 377 净增 +2：`MapExpandPolicyTest` 锁定 `CruiseShellNavState` 隔离 1Hz 导航态与隐藏 `CruiseLayer` 停掉全部无限动画及红绿灯 250ms ticker）；`assembleDebug` 与 `release-apk.ps1`（v3.2.4/53 签名包）均通过。 |
+| **单测基线 389 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **389**，2026-12-22 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 387 passed / 0 failures / 2 live skipped（较 v3.2.4 基线 381 / 379 净增 +8：覆盖 Path B 远端淘汰、前方半球门控、`bd09ToGcj02` 往返精度、导航路线多候选匹配与走廊过滤、高速 15s/350m 提前刷新、12 点轨迹上限与导航态隐藏自绘蓝点）；`assembleDebug` 与 `release-apk.ps1`（v3.2.5/54 签名包）均通过。 |
 | **Compose 隐藏层动画停转与根部导航态低频隔离（v3.2.4 / `CE-011`）** | ✅ 单测确认 / 🟡 真机【未验证】 | 将 `CruiseLayer` 的 `visible` 透传至 `CruiseContent` → `SpeedGauge(animateInfinite)` 与 `TrafficLightCapsule(active)`，停掉离布局隐藏主页层的未锁速呼吸/严重超速闪烁/黄闪无限动画与 250ms 倒计时循环；`CruiseScreen` 根部改为订阅低频 `CruiseShellNavState(route, fullView)`，全量 `navSource.state` 下沉至 `NavHud` 的 `AnimatedVisibility(visible = navActive)` 内按需订阅。双端单测与 `release-apk.ps1` 通过，真机体验待顺路确认。 |
 | **极简自定义离线 `.sty` 底图与右下角风格切换（v3.2.2 + v3.2.3 样式与切换修复）** | ✅ 真机确认（2026-12-21）+ 单测确认 | v3.2.2 落地双套 `.sty` 与右下角 `MapStyleButton`/`MapStylePopover` 后，v3.2.3 经两轮真机复测完成全部修补：① 高缩放黑河（剥离水系 `field 7`）、② 路名字号收小至 `18–21`、③ 深色桥涵与亮白设施线压暗、④ 浅→深→浅回切后部分通道短条卡死深色 `#415168`（补全 `z=14–17` 缺失 `fid` + 浏览态切主题前先关自定义样式并 `forceSetMapThemeScene` 复位基座）、⑤ 高缩放精细路面绿化隔离带与三角岛偏亮（`501723, 501778, 501785, 61848–61949` 等调柔和为 `#DCE6DD` / `#1F2A24`），并升 `CACHE_VERSION = 3`。**2026-12-21 用户覆盖安装 `Vela-v3.2.3-public.apk` 真机实测确认全部通过。** |
 | **三向组合车道箭头重绘与 MiMo TTS 转向读音加固（v3.1.5，2026-12-17）** | ✅ 单测确认 / 🟡 真机与听感【未验证】 | ① `LaneGuide` 重绘 `FORK_BOTH`（左转+直行+右行）为 `1.28:1` 宽画布、`armY = 0.57` 平滑 90° 圆角与竖向锚定线宽 `h * 0.105f`，仅对三向单格微扩 `iconWidth + 14.dp`（嵌入式约 `50.5dp × 46dp`，托盘总高 `60dp` 与其余单格不变），消除直行与左右箭头翼片圆头粘连；② `NavVoiceText` 在 `米` 后加逗号停顿、`TtsPlayer` 对含 `左转`/`右转`/`转弯`/`转向` 的播报在 `user` 风格指令追加第三声 `zhuǎn` 发音提示（同时覆盖精简与百度原生播报）。双端单测与 `tools/release-apk.ps1` 通过，真机实景与实机听感待验证。 |
