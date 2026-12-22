@@ -1,6 +1,6 @@
 # DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.2.4 现行版）
 
-> 基线：**v3.2.4 / versionCode 53**（`main` 已推送 `origin` 并构建本地 `Vela-v3.2.4-public.apk`，暂未发 GitHub Release；GitHub Release 最新仍为 `v3.2.3`，2026-12-22 更新）。
+> 基线：**v3.2.4 / versionCode 53**（发行 tag `v3.2.4` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-22 更新）。
 > 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.2.4 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
@@ -143,10 +143,10 @@
 
 ### 2.15 版本与发布节奏（2026-12-22 更新）
 
-- 当前代码版本基线：**3.2.4（versionCode 53）**（`main` 已推送 `origin` 并本地构建签名包 `Vela-v3.2.4-public.apk`，暂未打 tag / 未发 GitHub Release）；GitHub Release 最新发行 tag 为 `v3.2.3`（`5ea0559`，3.2.3 / 52），历史 tag `v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.2.4（versionCode 53）**，发行 tag `v3.2.4`（已推送 `origin` 且公开包已上传 GitHub Release `v3.2.4`）；历史 tag `v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
-- 本地最新公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.4-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，暂未上传 GitHub Release）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.4-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.4`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）

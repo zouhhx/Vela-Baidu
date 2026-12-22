@@ -1,7 +1,7 @@
-# HANDOFF.md — Vela 开发交接基线（v3.2.4 / 53 已构建本地公开包，待发 GitHub Release）
+# HANDOFF.md — Vela 开发交接基线（v3.2.4 / 53 已发版）
 
-> 版本：`app/build.gradle` = **3.2.4 / versionCode 53**（`main` 已推送 `origin`，暂未打 tag / 未发 GitHub Release；GitHub Release 当前最新仍为 **`v3.2.3`**）。本轮对照 Jetpack Compose 性能规范完成两项根因修补（`CE-011`，【单测确认 / 真机未验证】）：① 将 `CruiseLayer` 的 `visible` 透传至 `CruiseContent` → `SpeedGauge(animateInfinite)` 与 `TrafficLightCapsule(active)`，确保大地图/导航期间离布局隐藏的主页层停掉全部无限动画（未锁速呼吸 / 严重超速闪烁 / 黄闪）与 250ms 红绿灯倒计时循环；② 在 `CruiseScreen` 根部新增低频投影 `CruiseShellNavState(route, fullView)` 并经 `distinctUntilChanged()` 隔离 1Hz 导航态更新，将全量 `navSource.state` 下沉至 `MapChromeHost` 的 `AnimatedVisibility(visible = navActive)` 内按需订阅。上一版本 `v3.2.3`（52）全部离线 `.sty` 样式修复与浅↔深来回切换已于 2026-12-21 由用户真机实测通过；`2.10.0` 按既定规则跳过。
-> 产物：本地最新构建公开包 `<工作区>/Velora-Baidu/Vela-v3.2.4-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，暂未上传 GitHub Release；`125,472,795` bytes / 119.66 MiB，SHA-256 `F8C2D67EBBB539D467595600C06B8E9EA19E512C0A428C9E75D39670B9F3BF79`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；GitHub Release 当前最新包仍为 `v3.2.3`（`Vela-v3.2.3-public.apk`）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
+> 版本：`app/build.gradle` = **3.2.4 / versionCode 53**（发行 tag **`v3.2.4`**，已推送 `origin` 并发布 GitHub Release `v3.2.4`）。本轮对照 Jetpack Compose 性能规范完成两项根因修补（`CE-011`，【单测确认 / 真机未验证】）：① 将 `CruiseLayer` 的 `visible` 透传至 `CruiseContent` → `SpeedGauge(animateInfinite)` 与 `TrafficLightCapsule(active)`，确保大地图/导航期间离布局隐藏的主页层停掉全部无限动画（未锁速呼吸 / 严重超速闪烁 / 黄闪）与 250ms 红绿灯倒计时循环；② 在 `CruiseScreen` 根部新增低频投影 `CruiseShellNavState(route, fullView)` 并经 `distinctUntilChanged()` 隔离 1Hz 导航态更新，将全量 `navSource.state` 下沉至 `MapChromeHost` 的 `AnimatedVisibility(visible = navActive)` 内按需订阅。上一版本 `v3.2.3`（52）全部离线 `.sty` 样式修复与浅↔深来回切换已于 2026-12-21 由用户真机实测通过；`2.10.0` 按既定规则跳过。
+> 产物：GitHub Release 最新公开包 `<工作区>/Velora-Baidu/Vela-v3.2.4-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.4`；`125,472,795` bytes / 119.66 MiB，SHA-256 `F8C2D67EBBB539D467595600C06B8E9EA19E512C0A428C9E75D39670B9F3BF79`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
 > 自动化：JVM **381 / 379 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.2.3 基线 379 / 377 净增 +2 条 `MapExpandPolicyTest` 回归断言）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
@@ -9,17 +9,17 @@
 
 ## 1. 一句话现状
 
-v3.2.4（53，已推送 `main` 并本地构建签名包 `Vela-v3.2.4-public.apk`，暂未打 tag / 未发 GitHub Release；GitHub Release 当前仍为 `v3.2.3`）。本轮完成 Compose 性能隔离修补（`CE-011`：停掉离布局隐藏 `CruiseLayer` 的无限动画与 250ms 红绿灯倒计时循环、根部 `CruiseScreen` 拆离 1Hz `navSource.state` 改订阅低频 `CruiseShellNavState`，当前【单测确认 / 真机未验证】）。2026-12-21 用户真机实测已确认通过 `v3.2.3` 离线 `.sty` 自定义底图全链路。`v3.2.1` 展开过渡丝滑度与 `v3.2.0` 新图标桌面观感仍【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
+v3.2.4（53，tag `v3.2.4`）已推送并发布 GitHub Release（`Vela-v3.2.4-public.apk`）。本轮完成 Compose 性能隔离修补（`CE-011`：停掉离布局隐藏 `CruiseLayer` 的无限动画与 250ms 红绿灯倒计时循环、根部 `CruiseScreen` 拆离 1Hz `navSource.state` 改订阅低频 `CruiseShellNavState`，当前【单测确认 / 真机未验证】）。2026-12-21 用户真机实测已确认通过 `v3.2.3` 离线 `.sty` 自定义底图全链路。`v3.2.1` 展开过渡丝滑度与 `v3.2.0` 新图标桌面观感仍【未验证】；**仍为【未验证】项**：全部真实道路/实车项（HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
 v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.8 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main`（当前代码版本 **`3.2.4`（53）**，已推送 `origin` 并构建本地 `Vela-v3.2.4-public.apk`，暂未打 tag；GitHub Release 最新 tag 为 **`v3.2.3`（52）**） |
+| 分支 / 发版 tag | `main`（发行 tag **`v3.2.4`（53）** 已推送 `origin` 并发布 GitHub Release `v3.2.4`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 历史发行 tag | `v3.2.3`（3.2.3 / 52）；`v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 历史发行 tag | `v3.2.4`（3.2.4 / 53）；`v3.2.3`（`5ea0559`，3.2.3 / 52）；`v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
 | 自动化验证 | JVM **381 / 379 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.3 发版基线 379 / 377 净增 +2）；`assembleDebug` & `assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
