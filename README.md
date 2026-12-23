@@ -7,7 +7,7 @@
 
 <br>
 
-### [▶ 观看在线演示](https://zouhhx.github.io/Vela-Baidu/?v=3.2.0)
+### [▶ 观看在线演示](https://zouhhx.github.io/Vela-Baidu/?v=3.2.5)
 
 <sub>宽屏短片，电脑观看体验更佳 </sub>
 
