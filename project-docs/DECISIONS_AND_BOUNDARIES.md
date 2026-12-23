@@ -81,10 +81,11 @@
 
 ### 2.6 车道
 
-- 巡航车道依赖百度车信 `lane_arrow`；当前账号无该能力，百度明确为商业收费；用户已决定不再讨论/不采购，**不是代码可绕过**。
+- **巡航态车道（免费 HTTP `/api_cruise` 提供，无需 WebSocket 超视距服务）**：此前误将“超视距 WebSocket 车信 `lane_arrow` 商业收费不采购”笼统写成了“巡航车道不可用”。实证与源码核对均已确认：**百度巡航态路口车道数据只需要免费 HTTP 小客车巡航接口**（`/api_cruise/v1/detection` & `/refresh`，路径 `steps[].guidance.visual_instructions[].lane_info[]`），完全不依赖 WebSocket 超视距或车信商业授权；`MergedBaiduProvider` 在 Horizon 无车道/过期时自动使用 HTTP 车道，已于 2026-12-23 真实道路实测证实可下发并展示（v3.2.6 补齐 `CruiseLaneTracker` 1Hz 本地推进、转弯提前刷新与顺向分支择优，【单测确认 / 真实道路复测待验证】）。仅超视距 WebSocket 通道的商业 `lane_arrow` 维持不采购。
+- **巡航态车道展示口径**：巡航无导航目的地，接口内 `direction_highlight[].highlight` 仅是百度对预测分支的猜测，故巡航态全车道等权显示（保持白底黑图标独立卡片，不做蓝色推荐高亮），仅在百度收录并下发该路口数据时展示，未知即隐藏。
 - 导航车道仍用 `LaneDrawableMapper`（drawable 方向，不切换为结构化数据源）；按 `carnavi:9.0.2` 字节码查表（`5c8d497`）：须先解码 `2cross_turn_left`/`2cross_turn_right`/`3cross*` 缩写，方向型车道按 `!isGray` 判推荐高亮，特殊车道（HOV/可变/潮汐/公交）按 `_bright` 判推荐高亮。
 - **复合车道分支级高亮（v3.1.6，2026-12-18）**：`carnavi:9.0.2` 的 `model.m` / `nplane.a` / `nplane.b` 证实 `resName` 1:1 对应 15 位方向位掩码（每个方向含 active/bright 位），因此可解析 `NavLane.recommendedDirections`（如 `2cross_turn_left`=左亮直暗、`2cross_left_straight`=直亮左暗、`2cross_left_straight_bright`=全亮、`3cross_*` 单支/全亮、`*_gray` 无推荐；`nsdk_ic_lane_`/`nsdk_np_ic_lane_`/`ba_ic_lane_` 同名位掩码一致）。仅当推荐方向是复合箭头可见分支的真子集时，`LaneGuide` 双层分色（推荐分支原色，其余分支半透明置灰：嵌入推荐格 `White 36%`、非嵌入 `tint 32%`）；单方向、非推荐、特殊车道、空推荐、全覆盖、无交集一律回退整支统一色。`BaiduLane.direction_highlight` 仅用于 HTTP 巡航 `lane_info`，不用于导航车道回调。
-- 不要把“导航 drawable 车道可用”当成“巡航车道已解决”。
+- 巡航态车道与导航态车道属两条独立数据链（前者来自 HTTP `/api_cruise`，无推荐高亮；后者来自 Navi SDK drawable，带推荐与分支高亮），不得混为一谈。
 
 ### 2.7 限速对象三分（用户已确认，B2/B3 已按此实现）
 
@@ -224,7 +225,7 @@
 ## 9. 2.9.2 冻结期产品决策 → 已归档
 
 > 2026-11-19 的“冻结修补、只做报告”阶段性规则（含 §9.1–§9.7 全部原文）已被后续 B1–B19 的授权开发与 v3.0.0 发版事实推翻，**不再生效**。
-> 其中仍有效的结论已并入本文现行条目：单指拖动已修复（§1.4）、搜索排序已修复并真机验收（§2.14）、巡航车道关闭讨论（§2.6）、导航原生红绿灯接受缺失（§3）、个性化地图未排期（§6）。
+> 其中仍有效的结论已并入本文现行条目：单指拖动已修复（§1.4）、搜索排序已修复并真机验收（§2.14）、超视距车信商业 `lane_arrow` 不采购但免费 HTTP 巡航车道已可用（§2.6）、导航原生红绿灯接受缺失（§3）、离线自定义 `.sty` 底图已于 v3.2.2/v3.2.3 落地（§6 / §12.12）。
 > 完整历史原文见 `archive/DECISIONS_2.9.2_TO_2.9.5.md` §9。
 
 ## 10. 16 KB 页大小兼容
@@ -279,7 +280,7 @@
 - 纯函数 `ThemePolicy.resolve` 唯一裁决（6 条单测锁定）：**深色模式**全天强制 UI 深色 + 巡航/导航底图深色 + `DAY_NIGHT_MODE_NIGHT (3)`；**浅色模式**进入导航启用 `DAY_NIGHT_MODE_AUTO (1)`（优先 SDK `onDayNightChanged`，兜底 `18:00–06:00`），退出导航立即恢复浅色；**跟随系统**随系统变化，系统夜晚仍浅色时进入导航同样触发防眩目。
 - 切换用 Compose StateFlow 驱动 `SpeedLimitMeterTheme(darkTheme)` + 窗口背景色 + `WindowCompat` 状态栏图标；**不调用** `AppCompatDelegate.setDefaultNightMode`。
 
-### 12.3 退出导航浏览态参数纠偏（`09d23d3`，待真机复核 MAP-01）
+### 12.3 退出导航浏览态参数纠偏（`09d23d3`，2026-12-20 已真机确认通过 MAP-01）
 
 - `NavMapManager.handleMapThemeAndScene(1)` / `setNaviMapMode(1)` 中的 `1` 是专业导航态（`mapToNav=true`），普通浏览态参数应为 **`0`**（`NAVI_MAP_MODE_BROWSE`）。
 - 退出导航现改为 `handleMapThemeAndScene(0, 0)`、`setNaviMapMode(0)`、`removeNaviMapListener()`、`handleRoadCondition(0)`、`NavMapModeManager.restoreMapMode()`、`BNRouteGuider.setBrowseStatus(true)` 及 `MapController.forceSetMapThemeScene(themeId, 0, Bundle)` + `setMapControlMode(DEFAULT)`。仍严禁重建 `TextureMapView`；2026-12-20 用户真机确认恢复正常。

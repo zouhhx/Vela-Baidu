@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Vela 真实技术架构
 
-> 基线：**v3.2.1 / versionCode 50**（发行 tag `v3.2.1` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-21 更新）。
+> 基线：**v3.2.6 / versionCode 55**（发行 tag `v3.2.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-23 更新）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
@@ -48,13 +48,13 @@ AppGraph (direct-only)
 | `provider/baidu/` | 百度 HTTP/超视距/lamp 实现 | `BaiduCruiseProvider`、`BaiduHorizonProvider`、`BaiduMappers`、`LampDynamicClient`、`CruiseRequestPolicy` |
 | `data/location/` | 多源定位与可用性 | `MultiSourceLocationSource`、`LocationRepository`、`LocationQuality` |
 | `data/nav/` | 导航桥接/启动门控/相机策略 | `BaiduNavSource`、`MapSceneController`、`NavCameraConfig`、`GuideStartGate`、`LaneDrawableMapper`、`NavSentinels`、`NavTrace` |
-| `data/map/baidu/` | 百度地图初始化/协议/缓存/时间门控 | `BaiduMapSdk`、`BaiduCruiseApi`、`BaiduHorizonProtocol`、`HorizonLocStamp`、`MapImageCache`、`CoordUtil` |
+| `data/map/baidu/` | 百度地图初始化/协议/样式/缓存/时间门控 | `BaiduMapSdk`、`BaiduMapStyle`、`BaiduCruiseApi`、`BaiduHorizonProtocol`、`HorizonLocStamp`、`MapImageCache`、`CoordUtil` |
 | `data/settings/` | DataStore 与加密凭据存储 | `SettingsRepository`、`SecretStore`、`AppSigningInfo`、`SecretRedaction`、`GatewaySettingsMigration`（仅迁移） |
 | `data/search/` | 搜索模型/子POI/历史/双模式排序 | `SearchPlace`、`SearchChildPlace`、`SearchHistoryStore`、`SearchRanking` |
 | `data/tts/` | MiMo 语音与播报调度 | `TtsPlayer`、`NavSpeaker`、`NavVoiceText`、`VoiceConfig`、`NativeTtsDispatcher` |
 | `data/audio/` | 百度原生 TTS 音效占位符提示音 | `BeepPlayer`（仅 `BaiduNavSource` 使用，超速提示音已移除） |
 | `domain/model/` | 数据模型 | `RoadData`、`GpsSample`、`TrafficLightInfo`、`IntervalSnapshot`、`NavUiState`、`Lane`、`CameraInfo` |
-| `domain/engine/` | 纯逻辑 | `OverspeedDetector`、`SpeedFilter`、`IntervalEngine`、`IntervalTracker`、`NavAlertResolver`、`PassedCameraTracker`、`TrafficLightResolver`、`DistanceFormat` |
+| `domain/engine/` | 纯逻辑 | `OverspeedDetector`、`SpeedFilter`、`IntervalEngine`、`IntervalTracker`、`NavAlertResolver`、`PassedCameraTracker`、`CruiseLaneTracker`、`TrafficLightResolver`、`DistanceFormat` |
 | `service/` | 前台巡航服务 | `CruiseService` |
 | `di/` | 依赖装配 | `AppGraph` |
 
@@ -82,8 +82,8 @@ AppGraph (direct-only)
 
 | Provider | 来源 | 主要数据 |
 |---|---|---|
-| `BaiduHorizonProvider` | 超视距 WebSocket + lamp `static_lamp_search`/`dynamic_lamp_search` | position/link/限速/坡度/曲率/warning、相机、WS 红绿灯、lamp 多方向红绿灯；1Hz/10s 轮询切档经 `hasNearbyTrafficLight` 按实时 `offset`/GPS 距离与 20s/30s/5s 新鲜度窗口判定，防止静态 `distanceToPos` 冻结 |
-| `BaiduCruiseProvider` | HTTP 小客车巡航 `detection`/`refresh` | `camera_list`、区间相机、`link_info`/限速；`CruiseRequestPolicy` 门控（移动 30s、静止 25m/无结果 30s、302 退避 15min；`clearState`/世代重置同步 `resetSession()` 避免隧道恢复空等 30s）；`PassedCameraTracker` 30s 刷新窗口内保守本地淘汰已驶过点状测速相机（不淘汰区间 5/9） |
+| `BaiduHorizonProvider` | 超视距 WebSocket + lamp `static_lamp_search`/`dynamic_lamp_search`（均需服务端 AK 对应 15 天试用高级服务） | position/link/当前道路限速/坡度/曲率/warning、相机、WS 红绿灯、lamp 多方向红绿灯（商业 `lane_arrow` 未授权不采购）；1Hz/10s 轮询切档经 `hasNearbyTrafficLight` 按实时 `offset`/GPS 距离与 20s/30s/5s 新鲜度窗口判定，防止静态 `distanceToPos` 冻结 |
+| `BaiduCruiseProvider` | 免费 HTTP 小客车巡航 `/api_cruise/v1/detection` & `/refresh`（仅需服务端 AK，**不依赖 WebSocket 超视距服务**） | `camera_list`（单点测速电子眼与区间起终点 5/9，**无当前道路限速字段**）、`steps[].guidance.visual_instructions[].lane_info[]`（免费巡航路口车道，经 `CruiseLaneTracker` 1Hz 本地推进/过线与转弯淘汰/同路空回包抗闪断）、`steps[].path`（导航路线匹配 & 巡航顺向择优）；`CruiseRequestPolicy` 门控（移动 30s、高速 `15s/350m`、转弯 `8s/40m/45°`、静止 25m/无结果 30s、302 退避 15min；`clearState`/世代重置同步 `resetSession()`）；`trimTrackAfterTurn` 裁剪大转弯前旧路轨迹；`PassedCameraTracker` 30s 刷新窗口内保守本地淘汰已驶过点状测速相机（不淘汰区间 5/9） |
 
 `MergedBaiduProvider` 合并规则（`RoadDataMerger.merge`，post-2.9.2 / B3 之后）：
 
@@ -126,8 +126,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 `MapScreen.kt`：
 
 - `MapLayer` 对外组件；`LiveBaiduMap` 持有 `TextureMapView`（`BaiduMapSdk.available` 时）或静态/占位降级；对 `setTrafficEnabled`、`marker.position` 与 `lastAppliedDarkMap` 保持变更守卫避免首帧冗余 JNI；
-- 主页角落与展开地图是**同一个 View**：`CruiseScreen.MapTransitionLayer` 用 `scaleX/scaleY + graphicsLayer` 做 580ms 临界阻尼弹簧过渡，不重建；`CruiseScreen` 根部仅订阅低频 6 字段 `CruiseShellSettings` 避免 1Hz 遥测整树重组；`MapChromeHost` 在首页冷启动空闲 750ms 后离布局（`layout(0, 0) {}` + `clearAndSetSemantics` + `emptyFlow()`）预热，展开切换为纯 GPU `graphicsLayer { alpha }` 淡入；`BaiduNavSource` 在 `CruiseScreen` 启动时先零 I/O `bindHost`，重型 `attach()` / `BaiduNaviManager.init()` 延后至展开弹簧落稳（`shouldTriggerNaviInit`）或显式进入搜索/导航时触发；
-- `HOME_MAP_ZOOM=18f`；`detailMapZoom(homeScale)=18+log2(0.38)≈16.60`；横屏 `homeScale=1f`；
+- 主页角落与展开地图是**同一个 `TextureMapView`**：v3.2.1 起采用统一 `MAP_DEFAULT_ZOOM = 16.8f` + 1:1 纯 GPU 平移 + 零离屏 `MapFeatherCurtains` 滑开揭示（移除旧 `HOME_MAP_ZOOM=18f` / `detailMapZoom` 双 Zoom 缩放与全屏快照）；`CruiseScreen` 根部仅订阅低频 `CruiseShellSettings` 与 `CruiseShellNavState`（v3.2.4 隔离 1Hz 遥测与导航态）；`CruiseLayer` 与 `MapChromeHost` 均在隐藏态离布局常驻（`layout(0, 0) {}` + `clearAndSetSemantics` + `emptyFlow()`，并停转隐藏态无限动画与 250ms 红绿灯 ticker）；`BaiduNavSource` 在 `CruiseScreen` 启动时先零 I/O `bindHost`，重型 `attach()` / `BaiduNaviManager.init()` 延后至展开弹簧落稳（`shouldTriggerNaviInit`）或显式进入搜索/导航时触发；
+- 底图风格（v3.2.2/v3.2.3）：默认启用双套离线极简 `.sty` 自定义底图（`BaiduMapStyle` / `BaiduMapStyleFiles`），大地图右下角提供 2 档 `极简自定义 / 百度标准` 切换；进入导航强制关闭 `.sty` 交回标准导航配色并隐藏自绘 1Hz 浏览蓝点 `markerHolder`（v3.2.5 `CE-012`），退出导航自动恢复；
 - 相机与手势：
   - 巡航/浏览/搜索预览：`BaiduMap.setMapStatus`；
   - 导航中：`navActive` 阻止巡航相机写入；单指拖动/双指缩放通过 `ensureNavBrowseUnlocked` 取消 250ms 延迟 pin 并核对 C++ 真实 `isNavBrowseStatus()` 后解锁 `setBrowseStatus(true)`，以 `MapController.mapStatus` 保留原生 `yOffset` 平移；手动点击「回正」与 6 秒闲置自动回正共享平滑 3D 滑行至 `NavCameraConfig.resolveReturnZoom` 后再恢复 `setBrowseStatus(false)` 并应用设定相机高度；进入总览按 `shouldCaptureDrivingPose` 禁止脱离态覆盖行车快照；
@@ -164,7 +164,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 
 - `setIsOnlyDisplayMainRoute` 已移除：`carnavi:9.0.2` 的 .so 未实现 JNI，真机 `UnsatisfiedLinkError`；改以 `setMultiRouteEnable(false)` + 气泡层清理抑制备选气泡。
 - `setMapTrafficLightEnable(true)` 仍保留；原生灯数据/渲染不作承诺，HUD 灯是独立链。
-- 导航中 `yOffset` 单指拖动已于 `b81fd2b` 真机复测通过；退出复位（浏览态 `0` + `restoreTextureMapController`）已在 `09d23d3` 落地代码，**待真机复验**；仍严禁重建 `TextureMapView`。
+- 导航中 `yOffset` 单指拖动已于 `b81fd2b` 真机复测通过；退出复位（浏览态 `0` + `restoreTextureMapController`）已于 2026-12-20 真机确认恢复正常（`MAP-01`）；仍严禁重建 `TextureMapView`。
 
 ### 3.6 搜索
 
@@ -232,8 +232,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
 - `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；公开 Release 包经 `tools/release-apk.ps1` 一键执行单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与安全校验。
 - `build.ps1` → `dist/Vela-preview-debug.apk`（本地调试预览包）；`test.ps1` → `testDebugUnitTest`；`tools/release-apk.ps1` → `Vela-v<version>-public.apk`。
-- 当前版本基线：**3.2.1 / 50**（发行 tag `v3.2.1` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
-- 备份：旧 `backups/` 已清理；历史 2.9.2 以 tag `v2.9.2` 为准，v3.0.0 以 `v3.0.0`（`069c57f`）为准，v3.1.0 以 `v3.1.0`（`4e2e071`）为准，v3.1.1 以 `v3.1.1` 为准，v3.1.2 以 `v3.1.2`（`e8ae5bd`）为准，v3.1.3 以 `v3.1.3`（`bf93a8a`）为准，v3.1.4 以 `v3.1.4`（`7a42824`）为准，v3.1.5 以 `v3.1.5`（`8af6a35`）为准，v3.1.6 以 `v3.1.6`（`5b31133`）为准，v3.1.7 以 `v3.1.7`（`6850a1b`）为准，v3.1.8 以 `v3.1.8`（`03ca5c5`）为准，v3.1.9 以 `v3.1.9`（`1957db4`）为准，v3.2.0 以 `v3.2.0`（`0b469e8`）为准，当前以 `v3.2.1` 为准。
+- 当前版本基线：**3.2.6 / 55**（发行 tag `v3.2.6` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
+- 备份：旧 `backups/` 已清理；各历史发行 tag 均保留（详见 `IMPLEMENTATION_STATUS.md` §2），当前以 `v3.2.6` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
 
@@ -242,7 +242,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 3. **导航相机高度与商业 HD 车道权限**：百度商业高精车道导航（`enableHdNavi`）需 `ak_permission & 262144`（当前 AK 为 `0`）；当前通过免费官方 `setAutoScale` + `setFixedLevelEnable/setFixedLevel`（附 `setLevel` 回读兜底）实现 4 档「导航视角高度」（自动 / 高 16.8 / 标准 18.2 / 近景 20.0），`b81fd2b` 已真机复测通过。
 4. **不要在 `setMapType(MAP_TYPE_NORMAL)` 后遗漏 `applyMapTheme`**：`BaseMapInner` 会内部重置底图主题为 `1`（白天）；必须紧随其后重新应用 `BMThemeMode` + `switchDayOrDarkTheme`。
 5. **不要在 Compose 父容器消费 `PointerEventPass.Final`**：会破坏子控件点击与滚动；应使用 `.pointerInput(Unit) {}` 或独立 Activity。
-6. **巡航车道不等于导航车道**：巡航依赖车信 `lane_arrow`（未授权）；导航用 drawable mapper。
+6. **巡航车道与导航车道数据链独立**：巡航态路口车道由免费 HTTP `/api_cruise`（`steps[].guidance.visual_instructions[].lane_info[]`）提供，**不依赖 WebSocket 超视距服务**（仅超视距 WS 商业 `lane_arrow` 未授权不采购），经 `CruiseLaneTracker` 1Hz 本地推进且全车道等权显示；导航态由 Navi SDK drawable（`LaneDrawableMapper`）提供带推荐高亮与分支级分色的车道。
 7. **共享引擎**：导航退出必须按 `appDark` 清理图层/场景并复位 `TextureMapView` 控制器。
 8. **架构描述不等于验收**：本文只描述结构；各项的验证状态与证据等级统一见 `BUG_TRACKER.md` §3 与 `HANDOFF.md` §3（多项已真机复测通过，其余为代码 + 单测通过、待真机/真实道路验证）。
 9. **启动门控**：`GuideStartGate` 要求宿主 RESUMED；`NavStartGate` 管 320ms token。
