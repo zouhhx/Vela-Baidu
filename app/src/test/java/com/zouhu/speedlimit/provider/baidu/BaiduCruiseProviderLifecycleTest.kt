@@ -1,10 +1,15 @@
 package com.zouhu.speedlimit.provider.baidu
 
 import com.zouhu.speedlimit.data.map.baidu.BaiduCamera
+import com.zouhu.speedlimit.data.map.baidu.BaiduGuidance
+import com.zouhu.speedlimit.data.map.baidu.BaiduLane
+import com.zouhu.speedlimit.data.map.baidu.BaiduLaneDirectionHighlight
+import com.zouhu.speedlimit.data.map.baidu.BaiduLaneInfo
 import com.zouhu.speedlimit.data.map.baidu.BaiduResponse
 import com.zouhu.speedlimit.data.map.baidu.BaiduResult
 import com.zouhu.speedlimit.data.map.baidu.BaiduRoute
 import com.zouhu.speedlimit.data.map.baidu.BaiduStep
+import com.zouhu.speedlimit.data.map.baidu.BaiduVisualInstruction
 import com.zouhu.speedlimit.data.map.baidu.CoordUtil
 import com.zouhu.speedlimit.data.map.baidu.CruiseRoadApi
 import com.zouhu.speedlimit.data.service.ServiceHealth
@@ -12,6 +17,7 @@ import com.zouhu.speedlimit.data.service.ServiceStatus
 import com.zouhu.speedlimit.data.service.ServiceStatusSink
 import com.zouhu.speedlimit.domain.model.ConnectionStatus
 import com.zouhu.speedlimit.domain.model.GpsSample
+import com.zouhu.speedlimit.domain.model.LaneDirection
 import com.zouhu.speedlimit.domain.model.LocationSource
 import com.zouhu.speedlimit.domain.model.NavPoint
 import com.zouhu.speedlimit.domain.model.RoadData
@@ -488,6 +494,108 @@ class BaiduCruiseProviderLifecycleTest {
             waitUntil { provider.observeRoadData().value.cameraSpeedLimit == 80 }
             assertEquals("r1-nav", provider.observeRoadData().value.roadId)
             assertTrue("track should cap at <= 12, got ${lastTrackSize.get()}", lastTrackSize.get() in 1..12)
+        } finally {
+            provider.stopCruise()
+            scope.cancel()
+        }
+    }
+
+    @Test
+    fun `trimTrackAfterTurn discards pre-turn samples once three aligned post-turn points exist`() {
+        val base = validSample(1_000_000L)
+        val eastPoints = (0 until 5).map { i ->
+            base.copy(timestampMs = 1_000_000L + i * 1_000L, bearingDeg = 90.0)
+        }
+        val northPoints = (0 until 3).map { i ->
+            base.copy(timestampMs = 1_005_000L + i * 1_000L, bearingDeg = 5.0)
+        }
+        val trimmed = trimTrackAfterTurn(eastPoints + northPoints)
+        assertEquals(3, trimmed.size)
+        assertTrue(trimmed.all { it.bearingDeg == 5.0 })
+
+        // Fewer than 3 post-turn points -> keeps full track intact.
+        val shortTurn = trimTrackAfterTurn(eastPoints + northPoints.take(2))
+        assertEquals(7, shortTurn.size)
+    }
+
+    @Test
+    fun `1Hz gps advances cruise lanes even when camera_list is empty`() {
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(31.0, 121.0)
+        val dLng1m = 1.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val laneOnlyResp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(
+                total = 1,
+                routes = listOf(
+                    BaiduRoute(
+                        route_id = "r-lanes-only",
+                        steps = listOf(
+                            BaiduStep(
+                                path = "$gLng,$gLat;${gLng + dLng1m * 300.0},$gLat",
+                                guidance = BaiduGuidance(
+                                    visual_instructions = listOf(
+                                        BaiduVisualInstruction(
+                                            distance_to_origin = 60,
+                                            position = "${gLng + dLng1m * 60.0},$gLat",
+                                            lane_info = listOf(
+                                                BaiduLaneInfo(
+                                                    position = "${gLng + dLng1m * 10.0},$gLat",
+                                                    hide_position = "${gLng + dLng1m * 60.0},$gLat",
+                                                    lanes = listOf(
+                                                        BaiduLane(direction_highlight = listOf(BaiduLaneDirectionHighlight(4, false))),
+                                                    ),
+                                                ),
+                                            ),
+                                        ),
+                                        BaiduVisualInstruction(
+                                            distance_to_origin = 200,
+                                            position = "${gLng + dLng1m * 200.0},$gLat",
+                                            lane_info = listOf(
+                                                BaiduLaneInfo(
+                                                    position = "${gLng + dLng1m * 110.0},$gLat",
+                                                    hide_position = "${gLng + dLng1m * 200.0},$gLat",
+                                                    lanes = listOf(
+                                                        BaiduLane(direction_highlight = listOf(BaiduLaneDirectionHighlight(1, true))),
+                                                    ),
+                                                ),
+                                            ),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val calls = AtomicInteger(0)
+        val api = object : CruiseRoadApi {
+            override fun detection(track: List<GpsSample>): BaiduResponse {
+                calls.incrementAndGet()
+                return laneOnlyResp
+            }
+            override fun refresh(track: List<GpsSample>): BaiduResponse = detection(track)
+            override fun cancelCurrent() = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        var clock = System.currentTimeMillis()
+        val provider = provider(api, scope) { clock }
+        try {
+            provider.connect()
+            provider.startCruise()
+            provider.updateLocation(validSample(clock))
+            waitUntil {
+                provider.observeRoadData().value.lanes.firstOrNull()?.directions == setOf(LaneDirection.LEFT)
+            }
+            assertEquals(1, calls.get())
+
+            // Drive 95 m east (35 m past first stop-line) -> locally switches to second intersection without new HTTP call.
+            clock += 2_000L
+            provider.updateLocation(validSample(clock).copy(longitude = 121.0 + dLng1m * 95.0))
+            waitUntil {
+                provider.observeRoadData().value.lanes.firstOrNull()?.directions == setOf(LaneDirection.STRAIGHT)
+            }
+            assertEquals(1, calls.get())
         } finally {
             provider.stopCruise()
             scope.cancel()

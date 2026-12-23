@@ -1271,8 +1271,8 @@ internal fun CruiseContent(
                 LaneGuide(
                     lanes = state.lanes,
                     visible = state.lanes.isNotEmpty(),
-                    cellHeight = 42.dp,
-                    cellMinWidth = 34.dp,
+                    cellHeight = 48.dp,
+                    cellMinWidth = 42.dp,
                 )
                 CameraCapsule(
                     visible = state.cameraAhead,
@@ -1458,12 +1458,13 @@ internal fun resolveCruiseLowerMetrics(
         (if (hasLanes) 1 else 0) +
         (if (hasCamera) 1 else 0) +
         (if (hasTrafficLight && !pairAvgAndLight) 1 else 0)
-    val tightBelow = belowHeight < 225.dp
+    val tightForDense = belowHeight < 215.dp
+    val tightForAvgTwo = showAvg && totalSlots >= 2 && belowHeight < 210.dp
 
     val tier = when {
-        tightBelow || totalSlots >= 3 || pairAvgAndLight -> CruiseLowerTier.COMPACT
-        belowHeight >= 220.dp && totalSlots <= 1 && !multiDirLight -> CruiseLowerTier.SPACIOUS
-        belowHeight >= 245.dp && !showAvg && totalSlots == 2 && !multiDirLight -> CruiseLowerTier.SPACIOUS
+        belowHeight < 170.dp || totalSlots >= 3 || pairAvgAndLight || tightForAvgTwo -> CruiseLowerTier.COMPACT
+        belowHeight >= 180.dp && totalSlots <= 1 && !multiDirLight -> CruiseLowerTier.SPACIOUS
+        belowHeight >= 200.dp && !showAvg && totalSlots == 2 && !multiDirLight -> CruiseLowerTier.SPACIOUS
         else -> CruiseLowerTier.BALANCED
     }
 
@@ -1474,8 +1475,8 @@ internal fun resolveCruiseLowerMetrics(
             compactCapsules = false,
             spaciousCapsules = true,
             avgDiameter = 128.dp,
-            laneCellHeight = 58.dp,
-            laneCellMinWidth = 50.dp,
+            laneCellHeight = 68.dp,
+            laneCellMinWidth = 58.dp,
             avgBottomGap = 12.dp,
         )
         CruiseLowerTier.BALANCED -> CruiseLowerMetrics(
@@ -1484,8 +1485,8 @@ internal fun resolveCruiseLowerMetrics(
             compactCapsules = false,
             spaciousCapsules = false,
             avgDiameter = 116.dp,
-            laneCellHeight = 52.dp,
-            laneCellMinWidth = 46.dp,
+            laneCellHeight = 58.dp,
+            laneCellMinWidth = 50.dp,
             avgBottomGap = 10.dp,
         )
         CruiseLowerTier.COMPACT -> CruiseLowerMetrics(
@@ -1493,14 +1494,14 @@ internal fun resolveCruiseLowerMetrics(
             pairAvgAndLight = pairAvgAndLight,
             compactCapsules = true,
             spaciousCapsules = false,
-            // Explicit readability floors: avg >= 84dp, lane >= 40x36dp.
+            // Explicit readability floors: avg >= 84dp, lane >= 42x38dp.
             avgDiameter = when {
-                tightBelow -> 84.dp
+                tightForDense -> 84.dp
                 pairAvgAndLight -> 90.dp
                 else -> 94.dp
             },
-            laneCellHeight = if (tightBelow && showAvg) 40.dp else 44.dp,
-            laneCellMinWidth = if (tightBelow && showAvg) 36.dp else 40.dp,
+            laneCellHeight = if (tightForDense && showAvg) 42.dp else 48.dp,
+            laneCellMinWidth = if (tightForDense && showAvg) 38.dp else 42.dp,
             avgBottomGap = 8.dp,
         )
     }

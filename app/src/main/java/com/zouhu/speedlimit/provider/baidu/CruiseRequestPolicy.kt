@@ -1,5 +1,6 @@
 package com.zouhu.speedlimit.provider.baidu
 
+import com.zouhu.speedlimit.domain.engine.PassedCameraTracker
 import com.zouhu.speedlimit.domain.model.GpsSample
 import kotlin.math.atan2
 import kotlin.math.cos
@@ -16,8 +17,10 @@ import kotlin.math.sqrt
  *
  * Rules:
  *  - first request of a session: allow;
- *  - moving (>= 5 km/h): at most one request per 30 s, or an early refresh once
- *    >= 15 s elapsed and >= 350 m travelled (cuts expressway/highway blind spots in half);
+ *  - moving (>= 5 km/h): at most one request per 30 s, an early refresh once
+ *    >= 15 s elapsed and >= 350 m travelled (cuts expressway/highway blind spots in half),
+ *    or a turn-triggered early refresh once >= 8 s elapsed, >= 40 m travelled, and heading
+ *    changed >= 45 deg from the previous request (fetches new-road lanes/cameras promptly);
  *  - stationary with a valid road result: no request until moved >= 25 m;
  *  - stationary without a valid result: retry at most every 30 s;
  *  - HTTP status 302 (daily quota): block this process for 15 minutes.
@@ -27,6 +30,9 @@ internal class CruiseRequestPolicy(
     private val movingIntervalMs: Long = 30_000L,
     private val earlyRefreshMinIntervalMs: Long = 15_000L,
     private val earlyRefreshDistanceM: Double = 350.0,
+    private val turnRefreshMinIntervalMs: Long = 8_000L,
+    private val turnRefreshMinDistanceM: Double = 40.0,
+    private val turnRefreshMinAngleDeg: Double = 45.0,
     private val stationaryIntervalMs: Long = 30_000L,
     private val movementThresholdM: Double = 25.0,
     private val quotaBackoffMs: Long = 15 * 60_000L,
@@ -41,6 +47,7 @@ internal class CruiseRequestPolicy(
     private var lastRequestAt = 0L
     private var lastRequestLat: Double? = null
     private var lastRequestLng: Double? = null
+    private var lastRequestBearingDeg: Double? = null
     private var lastSuccessAt = 0L
     private var quotaBlockedUntil = 0L
 
@@ -50,6 +57,7 @@ internal class CruiseRequestPolicy(
         lastRequestAt = 0L
         lastRequestLat = null
         lastRequestLng = null
+        lastRequestBearingDeg = null
         lastSuccessAt = 0L
     }
 
@@ -60,10 +68,18 @@ internal class CruiseRequestPolicy(
         val moving = sample.speedKmh >= movingSpeedKmh
         val distance = distanceFromLastRequest(sample)
         val elapsed = nowMs - lastRequestAt
+        val prevBearing = lastRequestBearingDeg
+        val turned = moving &&
+            sample.hasBearing &&
+            prevBearing != null &&
+            elapsed >= turnRefreshMinIntervalMs &&
+            distance >= turnRefreshMinDistanceM &&
+            PassedCameraTracker.angleDiffDeg(sample.bearingDeg, prevBearing) >= turnRefreshMinAngleDeg
         val due = when {
             first -> true
             moving -> elapsed >= movingIntervalMs ||
-                (elapsed >= earlyRefreshMinIntervalMs && distance >= earlyRefreshDistanceM)
+                (elapsed >= earlyRefreshMinIntervalMs && distance >= earlyRefreshDistanceM) ||
+                turned
             distance >= movementThresholdM -> elapsed >= movingIntervalMs
             !hasValidRoadData -> elapsed >= stationaryIntervalMs
             else -> false
@@ -75,8 +91,9 @@ internal class CruiseRequestPolicy(
         lastRequestAt = nowMs
         lastRequestLat = sample.latitude
         lastRequestLng = sample.longitude
+        lastRequestBearingDeg = if (moving && sample.hasBearing) sample.bearingDeg else null
         val detection = lastSuccessAt == 0L || nowMs - lastSuccessAt > 60_000L
-        return Decision(true, detection, "due")
+        return Decision(true, detection, if (turned) "turn" else "due")
     }
 
     /**

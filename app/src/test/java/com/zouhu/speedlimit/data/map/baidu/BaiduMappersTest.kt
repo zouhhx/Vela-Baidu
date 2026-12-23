@@ -371,4 +371,128 @@ class BaiduMappersTest {
         assertTrue("expected ~720m ahead camera, got ${road.distanceToCameraM}", road.distanceToCameraM > 600.0)
         assertFalse(road.distanceToCameraM < 300.0)
     }
+
+    @Test
+    fun `cruise route selection prefers heading-aligned branch over turned primary route`() {
+        val now = 1_700_000_000_000L
+        val gps = GpsSample(
+            latitude = 31.2685,
+            longitude = 120.8600,
+            speedMps = 8.0,
+            bearingDeg = 90.0,
+            accuracyM = 5f,
+            timestampMs = now,
+            hasFix = true,
+            hasAccuracy = true,
+            hasSpeed = true,
+            hasBearing = true,
+            source = LocationSource.GPS,
+        )
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
+        val dLng100m = 100.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val dLat100m = 100.0 / 111_320.0
+
+        // Primary route turns sharply north (off eastbound heading), secondary continues east with lanes.
+        val turnedPrimary = BaiduRoute(
+            route_id = "r0-north",
+            steps = listOf(
+                BaiduStep(path = "$gLng,$gLat;$gLng,${gLat + dLat100m * 1.5}"),
+            ),
+        )
+        val straightSecondary = BaiduRoute(
+            route_id = "r1-east",
+            steps = listOf(
+                BaiduStep(
+                    path = "$gLng,$gLat;${gLng + dLng100m * 2.0},$gLat",
+                    guidance = BaiduGuidance(
+                        visual_instructions = listOf(
+                            BaiduVisualInstruction(
+                                distance_to_origin = 200,
+                                position = "${gLng + dLng100m * 2.0},$gLat",
+                                lane_info = listOf(
+                                    BaiduLaneInfo(
+                                        position = "${gLng + dLng100m * 0.5},$gLat",
+                                        hide_position = "${gLng + dLng100m * 2.0},$gLat",
+                                        lanes = listOf(
+                                            BaiduLane(direction_highlight = listOf(BaiduLaneDirectionHighlight(1, true))),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val resp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(total = 2, routes = listOf(turnedPrimary, straightSecondary)),
+        )
+
+        val road = BaiduMappers.toRoadData(resp, gps, now)
+        assertEquals("r1-east", road.roadId)
+        assertEquals(1, road.lanes.size)
+        assertEquals(listOf(LaneDirection.STRAIGHT), road.lanes[0].directions.toList())
+    }
+
+    @Test
+    fun `cruise route selection never borrows cross-street lanes from turned alternative branch`() {
+        val now = 1_700_000_000_000L
+        val gps = GpsSample(
+            latitude = 31.2685,
+            longitude = 120.8600,
+            speedMps = 6.0,
+            bearingDeg = 85.0,
+            accuracyM = 5f,
+            timestampMs = now,
+            hasFix = true,
+            hasAccuracy = true,
+            hasSpeed = true,
+            hasBearing = true,
+            source = LocationSource.GPS,
+        )
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
+        val dLng100m = 100.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val dLat100m = 100.0 / 111_320.0
+
+        // Matches real 14:53:31 log: primary goes straight east with 0 lanes, alt turns north with northbound lanes.
+        val straightEmpty = BaiduRoute(
+            route_id = "r0-straight-empty",
+            steps = listOf(BaiduStep(path = "$gLng,$gLat;${gLng + dLng100m * 3.0},$gLat")),
+        )
+        val turnedNorthWithLanes = BaiduRoute(
+            route_id = "r1-turn-north",
+            steps = listOf(
+                BaiduStep(path = "$gLng,$gLat;${gLng + dLng100m * 0.5},$gLat"),
+                BaiduStep(
+                    path = "${gLng + dLng100m * 0.5},$gLat;${gLng + dLng100m * 0.5},${gLat + dLat100m * 3.0}",
+                    guidance = BaiduGuidance(
+                        visual_instructions = listOf(
+                            BaiduVisualInstruction(
+                                distance_to_origin = 250,
+                                position = "${gLng + dLng100m * 0.5},${gLat + dLat100m * 2.0}",
+                                lane_info = listOf(
+                                    BaiduLaneInfo(
+                                        position = "${gLng + dLng100m * 0.5},${gLat + dLat100m * 0.5}",
+                                        hide_position = "${gLng + dLng100m * 0.5},${gLat + dLat100m * 2.0}",
+                                        lanes = listOf(
+                                            BaiduLane(direction_highlight = listOf(BaiduLaneDirectionHighlight(4, false))),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val resp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(total = 2, routes = listOf(straightEmpty, turnedNorthWithLanes)),
+        )
+
+        val road = BaiduMappers.toRoadData(resp, gps, now)
+        assertEquals("r0-straight-empty", road.roadId)
+        assertTrue(road.lanes.isEmpty())
+    }
 }

@@ -641,7 +641,7 @@ private fun UnifiedLaneCell(
     }
     val special = activeDirs.firstOrNull { it.isSpecial }
     val arrowDirs = activeDirs.filter { !it.isSpecial }
-    val iconSize = (cellHeight * if (embedded) 0.62f else 0.59f).coerceAtLeast(24.dp)
+    val iconSize = (cellHeight * if (embedded) 0.62f else 0.64f).coerceAtLeast(24.dp)
     val glyph = if (arrowDirs.isNotEmpty()) resolveSharedLaneGlyph(arrowDirs) else null
     val resolvedMinWidth = laneCellMinWidthFor(
         glyph = glyph,

@@ -7,6 +7,7 @@ import com.zouhu.speedlimit.data.map.baidu.BaiduMappers
 import com.zouhu.speedlimit.data.map.baidu.CruiseRoadApi
 import com.zouhu.speedlimit.data.map.baidu.CruiseTraceSink
 import com.zouhu.speedlimit.data.map.baidu.CoordUtil
+import com.zouhu.speedlimit.domain.engine.CruiseLaneTracker
 import com.zouhu.speedlimit.domain.engine.IntervalTracker
 import com.zouhu.speedlimit.domain.engine.PassedCameraTracker
 import com.zouhu.speedlimit.domain.model.CameraInfo
@@ -40,7 +41,7 @@ class BaiduCruiseProvider(
     private val api: CruiseRoadApi,
     private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     private val nowMs: () -> Long = { System.currentTimeMillis() },
-    private val pollIntervalMs: Long = 5_000L,
+    private val pollIntervalMs: Long = 2_000L,
     /** VA-C01 capture; null in production defaults and in most tests. */
     private val trace: CruiseTraceSink? = null,
     /** AppGraph passes false when the server AK is blank; no request is attempted. */
@@ -51,6 +52,7 @@ class BaiduCruiseProvider(
     private val policyLock = Any()
     private val requestPolicy = CruiseRequestPolicy()
     private val passedCameraTracker = PassedCameraTracker()
+    private val laneTracker = CruiseLaneTracker()
     private val _roadData = MutableStateFlow(RoadData())
     private val _status = MutableStateFlow(ConnectionStatus.OFFLINE)
     override val connectionStatus: StateFlow<ConnectionStatus> = _status
@@ -144,7 +146,8 @@ class BaiduCruiseProvider(
                     if (decision.request) {
                         try {
                             val dataGen = synchronized(roadLock) { dataGeneration }
-                            val resp = if (decision.detection) api.detection(snapshot) else api.refresh(snapshot)
+                            val requestTrack = trimTrackAfterTurn(snapshot)
+                            val resp = if (decision.detection) api.detection(requestTrack) else api.refresh(requestTrack)
                             if (generation != runGeneration || !isActive) return@launch
                             val quotaBlocked = synchronized(policyLock) {
                                 requestPolicy.onResponse(now, resp.status)
@@ -180,7 +183,8 @@ class BaiduCruiseProvider(
                                     )
                                 }
                             } else {
-                                val mapped = BaiduMappers.toRoadData(resp, gps, now, navRouteGcj02)
+                                val mappedResult = BaiduMappers.toRoadDataWithLanes(resp, gps, now, navRouteGcj02)
+                                val mapped = mappedResult.roadData
                                 synchronized(roadLock) {
                                     if (generation == runGeneration && isActive &&
                                         dataGen == dataGeneration
@@ -203,11 +207,19 @@ class BaiduCruiseProvider(
                                             carLngGcj02 = carLng,
                                             gps = gps,
                                         )
+                                        val activeLanes = laneTracker.onRefresh(
+                                            newSegments = mappedResult.laneSegments,
+                                            carLatGcj02 = carLat,
+                                            carLngGcj02 = carLng,
+                                            gps = gps,
+                                            nowMs = now,
+                                        )
                                         // A refresh replaces the whole RoadData; keep the
                                         // interval accumulator only when the same section
                                         // is still present.
                                         val road = mapped.copy(
                                             cameras = activeCameras,
+                                            lanes = activeLanes,
                                             cameraSpeedLimit = nearest?.speedLimit?.takeIf { it > 0 },
                                             cameraAhead = nearest != null,
                                             cameraType = nearest?.type ?: CameraType.OTHER,
@@ -329,6 +341,7 @@ class BaiduCruiseProvider(
             lastGpsAt = 0L
             intervalCooldownUntil = 0L
             passedCameraTracker.reset()
+            laneTracker.reset()
             _roadData.value = RoadData()
         }
         synchronized(policyLock) {
@@ -350,69 +363,84 @@ class BaiduCruiseProvider(
         if (!usable(gps)) return
         synchronized(roadLock) {
             val current = _roadData.value
-            if (!current.isValid || current.cameras.isEmpty()) return
-            val dtS = if (lastGpsAt > 0L) {
-                ((gps.timestampMs - lastGpsAt) / 1000.0).coerceIn(0.0, 5.0)
-            } else {
-                0.0
-            }
-            lastGpsAt = gps.timestampMs
+            if (!current.isValid) return
+            val hasCameras = current.cameras.isNotEmpty()
+            val hasTrackedLanes = laneTracker.hasSegments
+            if (!hasCameras && !hasTrackedLanes) return
+
             val (lat, lng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
-            val measuredCameras = current.cameras.map { camera ->
-                if (camera.latitude == 0.0 && camera.longitude == 0.0) {
-                    camera
-                } else {
-                    camera.copy(distanceM = BaiduMappers.haversine(lat, lng, camera.latitude, camera.longitude))
-                }
-            }
-            val cameras = passedCameraTracker.filterActive(
-                cameras = measuredCameras,
-                carLatGcj02 = lat,
-                carLngGcj02 = lng,
-                speedMps = gps.speedMps,
-                hasSpeed = gps.hasSpeed,
-                bearingDeg = gps.bearingDeg,
-                hasBearing = gps.hasBearing,
-            )
-            val nearest = selectNearestForwardCamera(
-                cameras = cameras,
-                carLatGcj02 = lat,
-                carLngGcj02 = lng,
-                gps = gps,
-            )
-            val intervalSpeedLimit = cameras
-                .filter { (it.rawType == INTERVAL_START_RAW || it.rawType == INTERVAL_END_RAW) &&
-                    (it.speedLimit ?: 0) > 0 }
-                .minByOrNull { it.distanceM }
-                ?.speedLimit
-            val interval = if (current.interval.phase == IntervalPhase.NONE &&
-                gps.timestampMs < intervalCooldownUntil
-            ) {
-                current.interval
+            val activeLanes = if (hasTrackedLanes) {
+                laneTracker.recompute(lat, lng, gps)
             } else {
-                val next = IntervalTracker.update(
-                    current = current.interval,
-                    cameras = cameras,
-                    speedMps = gps.speedMps,
-                    dtS = dtS,
-                    hasSpeed = gps.hasSpeed,
-                )
-                if (current.interval.phase == IntervalPhase.INSIDE && next.phase == IntervalPhase.NONE) {
-                    // The end camera may stay in the list for a while; do not immediately
-                    // restart the same section from its start camera.
-                    intervalCooldownUntil = gps.timestampMs + INTERVAL_COOLDOWN_MS
-                }
-                next
+                current.lanes
             }
-            val updated = current.copy(
-                cameras = cameras,
-                interval = interval,
-                cameraSpeedLimit = nearest?.speedLimit?.takeIf { it > 0 },
-                intervalSpeedLimit = intervalSpeedLimit,
-                cameraAhead = nearest != null,
-                cameraType = nearest?.type ?: CameraType.OTHER,
-                distanceToCameraM = nearest?.distanceM ?: 0.0,
-            )
+
+            val updated = if (hasCameras) {
+                val dtS = if (lastGpsAt > 0L) {
+                    ((gps.timestampMs - lastGpsAt) / 1000.0).coerceIn(0.0, 5.0)
+                } else {
+                    0.0
+                }
+                lastGpsAt = gps.timestampMs
+                val measuredCameras = current.cameras.map { camera ->
+                    if (camera.latitude == 0.0 && camera.longitude == 0.0) {
+                        camera
+                    } else {
+                        camera.copy(distanceM = BaiduMappers.haversine(lat, lng, camera.latitude, camera.longitude))
+                    }
+                }
+                val cameras = passedCameraTracker.filterActive(
+                    cameras = measuredCameras,
+                    carLatGcj02 = lat,
+                    carLngGcj02 = lng,
+                    speedMps = gps.speedMps,
+                    hasSpeed = gps.hasSpeed,
+                    bearingDeg = gps.bearingDeg,
+                    hasBearing = gps.hasBearing,
+                )
+                val nearest = selectNearestForwardCamera(
+                    cameras = cameras,
+                    carLatGcj02 = lat,
+                    carLngGcj02 = lng,
+                    gps = gps,
+                )
+                val intervalSpeedLimit = cameras
+                    .filter { (it.rawType == INTERVAL_START_RAW || it.rawType == INTERVAL_END_RAW) &&
+                        (it.speedLimit ?: 0) > 0 }
+                    .minByOrNull { it.distanceM }
+                    ?.speedLimit
+                val interval = if (current.interval.phase == IntervalPhase.NONE &&
+                    gps.timestampMs < intervalCooldownUntil
+                ) {
+                    current.interval
+                } else {
+                    val next = IntervalTracker.update(
+                        current = current.interval,
+                        cameras = cameras,
+                        speedMps = gps.speedMps,
+                        dtS = dtS,
+                        hasSpeed = gps.hasSpeed,
+                    )
+                    if (current.interval.phase == IntervalPhase.INSIDE && next.phase == IntervalPhase.NONE) {
+                        // The end camera may stay in the list for a while; do not immediately
+                        // restart the same section from its start camera.
+                        intervalCooldownUntil = gps.timestampMs + INTERVAL_COOLDOWN_MS
+                    }
+                    next
+                }
+                current.copy(
+                    cameras = cameras,
+                    lanes = activeLanes,
+                    interval = interval,
+                    cameraSpeedLimit = nearest?.speedLimit?.takeIf { it > 0 },
+                    intervalSpeedLimit = intervalSpeedLimit,
+                    cameraAhead = nearest != null,
+                    cameraType = nearest?.type ?: CameraType.OTHER,
+                    distanceToCameraM = nearest?.distanceM ?: 0.0,
+                )
+            } else {
+                current.copy(lanes = activeLanes)
+            }
             if (updated != current) _roadData.value = updated
         }
     }
@@ -489,3 +517,34 @@ internal fun carryIntervalAcrossRefresh(previous: RoadData, next: RoadData): Int
 private const val INTERVAL_START_RAW = 5
 private const val INTERVAL_END_RAW = 9
 private const val INTERVAL_ENDPOINT_TOLERANCE_M = 1.0
+private const val TRACK_TURN_TRIM_MIN_SPEED_MPS = 1.5
+private const val TRACK_TURN_TRIM_ANGLE_DEG = 50.0
+private const val MIN_POST_TURN_POINTS = 3
+
+/**
+ * After a clear road turn (>= 50 deg heading change while moving), discard older pre-turn
+ * GPS points from `point_list` once at least [MIN_POST_TURN_POINTS] aligned samples exist on
+ * the new road so Baidu's server map-matching snaps promptly to the new street.
+ */
+internal fun trimTrackAfterTurn(track: List<GpsSample>): List<GpsSample> {
+    if (track.size <= MIN_POST_TURN_POINTS) return track
+    val latest = track.last()
+    if (!latest.hasSpeed || latest.speedMps < TRACK_TURN_TRIM_MIN_SPEED_MPS || !latest.hasBearing) {
+        return track
+    }
+    for (i in (track.lastIndex - 1) downTo 0) {
+        val sample = track[i]
+        if (sample.hasSpeed && sample.speedMps >= TRACK_TURN_TRIM_MIN_SPEED_MPS && sample.hasBearing) {
+            val diff = PassedCameraTracker.angleDiffDeg(latest.bearingDeg, sample.bearingDeg)
+            if (diff >= TRACK_TURN_TRIM_ANGLE_DEG) {
+                val postTurnCount = track.size - (i + 1)
+                return if (postTurnCount >= MIN_POST_TURN_POINTS) {
+                    track.subList(i + 1, track.size).toList()
+                } else {
+                    track
+                }
+            }
+        }
+    }
+    return track
+}

@@ -1,5 +1,7 @@
 package com.zouhu.speedlimit.data.map.baidu
 
+import com.zouhu.speedlimit.domain.engine.CruiseLaneSegment
+import com.zouhu.speedlimit.domain.engine.CruiseLaneTracker
 import com.zouhu.speedlimit.domain.engine.PassedCameraTracker
 import com.zouhu.speedlimit.domain.model.CameraInfo
 import com.zouhu.speedlimit.domain.model.CameraType
@@ -16,15 +18,30 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 object BaiduMappers {
+    internal data class MappedCruiseRoad(
+        val roadData: RoadData,
+        val laneSegments: List<CruiseLaneSegment>,
+    )
+
     fun toRoadData(
         resp: BaiduResponse,
         gps: GpsSample,
         now: Long,
         navRouteGcj02: List<Pair<Double, Double>> = emptyList(),
-    ): RoadData {
-        if (resp.status != 0) return RoadData(timestampMs = now, isValid = false)
+    ): RoadData = toRoadDataWithLanes(resp, gps, now, navRouteGcj02).roadData
+
+    internal fun toRoadDataWithLanes(
+        resp: BaiduResponse,
+        gps: GpsSample,
+        now: Long,
+        navRouteGcj02: List<Pair<Double, Double>> = emptyList(),
+    ): MappedCruiseRoad {
+        if (resp.status != 0) {
+            return MappedCruiseRoad(RoadData(timestampMs = now, isValid = false), emptyList())
+        }
         val routes = resp.result?.routes.orEmpty()
-        val route = selectRoute(routes, navRouteGcj02) ?: return RoadData(timestampMs = now, isValid = false)
+        val route = selectRoute(routes, navRouteGcj02, gps)
+            ?: return MappedCruiseRoad(RoadData(timestampMs = now, isValid = false), emptyList())
         val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
         val parsedCameras = route.camera_list.mapNotNull { c ->
             val (lng, lat) = parsePosOrNull(c.position) ?: return@mapNotNull null
@@ -75,8 +92,9 @@ object BaiduMappers {
             .minByOrNull { it.distanceM }
             ?.speedLimit
             ?.takeIf { it > 0 }
-        val lanes = selectCruiseLanes(route, gLat, gLng)
-        return RoadData(
+        val laneSegments = extractCruiseLaneSegments(route)
+        val lanes = CruiseLaneTracker.selectActiveLanes(laneSegments, gLat, gLng, gps)
+        val road = RoadData(
             roadId = route.route_id,
             dataVersion = route.data_version,
             // This response has no current-link speed limit field. A camera's
@@ -92,14 +110,19 @@ object BaiduMappers {
             timestampMs = now,
             isValid = true,
         )
+        return MappedCruiseRoad(road, laneSegments)
     }
 
     internal fun selectRoute(
         routes: List<BaiduRoute>,
         navRouteGcj02: List<Pair<Double, Double>>,
+        gps: GpsSample? = null,
     ): BaiduRoute? {
         if (routes.isEmpty()) return null
-        if (routes.size == 1 || navRouteGcj02.size < 2) return routes.first()
+        if (routes.size == 1) return routes.first()
+        if (navRouteGcj02.size < 2) {
+            return selectCruiseRouteByHeading(routes, gps)
+        }
 
         var bestRoute: BaiduRoute? = null
         var bestRatio = -1.0
@@ -220,18 +243,161 @@ object BaiduMappers {
         return if (minDistSq.isFinite()) sqrt(minDistSq) else Double.POSITIVE_INFINITY
     }
 
-    private fun selectCruiseLanes(route: BaiduRoute, gLat: Double, gLng: Double): List<Lane> {
-        val candidates = ArrayList<Pair<Double, List<Lane>>>()
-        fun consider(info: BaiduLaneInfo, extraPos: String?, fallbackDistM: Double) {
+    private fun selectCruiseRouteByHeading(
+        routes: List<BaiduRoute>,
+        gps: GpsSample?,
+    ): BaiduRoute {
+        if (gps == null || !gps.hasSpeed || gps.speedMps < CRUISE_ROUTE_MIN_SPEED_MPS || !gps.hasBearing) {
+            return routes.first()
+        }
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
+        val primary = routes.first()
+        val primaryDiff = initialRouteHeadingDiffDeg(primary, gLat, gLng, gps.bearingDeg)
+            ?: return primary
+
+        // Case 1: Baidu's primary route diverges strongly from the car's actual heading
+        // (e.g. predicted a turn while the car continues straight). Prefer a clearly
+        // heading-aligned candidate route.
+        if (primaryDiff > CRUISE_ROUTE_MISALIGNED_DEG) {
+            var bestAligned: BaiduRoute? = null
+            var bestDiff = Double.POSITIVE_INFINITY
+            for (i in 1 until routes.size) {
+                val cand = routes[i]
+                val diff = initialRouteHeadingDiffDeg(cand, gLat, gLng, gps.bearingDeg) ?: continue
+                if (diff <= CRUISE_ROUTE_STRONG_ALIGN_DEG &&
+                    diff + CRUISE_ROUTE_SWITCH_MARGIN_DEG <= primaryDiff &&
+                    diff < bestDiff
+                ) {
+                    bestDiff = diff
+                    bestAligned = cand
+                }
+            }
+            if (bestAligned != null) return bestAligned
+        }
+
+        // Case 2: primary route is heading-aligned but carries no upcoming heading-aligned lane
+        // info (short prediction). Only prefer another candidate that is ALSO heading-aligned
+        // along the same forward corridor and provides aligned upcoming lanes.
+        if (primaryDiff <= CRUISE_ROUTE_ALIGNED_DEG) {
+            val primaryHasLanes = CruiseLaneTracker.selectActiveLanes(
+                extractCruiseLaneSegments(primary),
+                gLat,
+                gLng,
+                gps,
+            ).isNotEmpty()
+            if (!primaryHasLanes) {
+                var bestWithLanes: BaiduRoute? = null
+                var bestDiff = Double.POSITIVE_INFINITY
+                for (i in 1 until routes.size) {
+                    val cand = routes[i]
+                    val diff = initialRouteHeadingDiffDeg(cand, gLat, gLng, gps.bearingDeg) ?: continue
+                    if (diff > CRUISE_ROUTE_ALIGNED_DEG) continue
+                    val hasLanes = CruiseLaneTracker.selectActiveLanes(
+                        extractCruiseLaneSegments(cand),
+                        gLat,
+                        gLng,
+                        gps,
+                    ).isNotEmpty()
+                    if (hasLanes && diff < bestDiff) {
+                        bestDiff = diff
+                        bestWithLanes = cand
+                    }
+                }
+                if (bestWithLanes != null) return bestWithLanes
+            }
+        }
+        return primary
+    }
+
+    /**
+     * Compute the angle difference (0..180 deg) between the vehicle heading and the candidate
+     * route's forward polyline direction over the next ~80..200 m from the car's nearest point.
+     */
+    private fun initialRouteHeadingDiffDeg(
+        route: BaiduRoute,
+        carLatGcj02: Double,
+        carLngGcj02: Double,
+        carBearingDeg: Double,
+    ): Double? {
+        val points = ArrayList<Pair<Double, Double>>()
+        for (step in route.steps) {
+            if (step.path.isNotBlank()) {
+                parsePathPointsInto(step.path, points)
+            }
+        }
+        if (points.size < 2) return null
+
+        var startIdx = 0
+        var minStartDist = Double.POSITIVE_INFINITY
+        for (i in points.indices) {
+            val (pLat, pLng) = points[i]
+            val d = haversine(carLatGcj02, carLngGcj02, pLat, pLng)
+            if (d < minStartDist) {
+                minStartDist = d
+                startIdx = i
+            }
+        }
+        if (minStartDist > CRUISE_ROUTE_START_MAX_OFFSET_M) return null
+
+        val (originLat, originLng) = points[startIdx]
+        var probeLat: Double? = null
+        var probeLng: Double? = null
+        var traveled = 0.0
+        for (i in (startIdx + 1) until points.size) {
+            val (prevLat, prevLng) = points[i - 1]
+            val (curLat, curLng) = points[i]
+            traveled += haversine(prevLat, prevLng, curLat, curLng)
+            if (traveled >= CRUISE_ROUTE_PROBE_MIN_M) {
+                probeLat = curLat
+                probeLng = curLng
+                if (traveled >= CRUISE_ROUTE_PROBE_TARGET_M) break
+            }
+        }
+        if (probeLat == null || probeLng == null) return null
+        val routeBearing = PassedCameraTracker.bearingDeg(originLat, originLng, probeLat, probeLng)
+        return PassedCameraTracker.angleDiffDeg(carBearingDeg, routeBearing)
+    }
+
+    internal fun extractCruiseLaneSegments(route: BaiduRoute): List<CruiseLaneSegment> {
+        val segments = ArrayList<CruiseLaneSegment>()
+        fun addSegment(info: BaiduLaneInfo, extraPos: String?, fallbackDistM: Double) {
             if (info.lanes.isEmpty()) return
             val mappedLanes = mapBaiduLanes(info.lanes)
             if (mappedLanes.isEmpty()) return
-            val distM = laneInfoDistanceM(info, extraPos, gLat, gLng) ?: fallbackDistM
-            if (distM <= LANE_DISPLAY_RANGE_M) {
-                candidates.add(distM to mappedLanes)
+            val showPos = parsePosOrNull(info.position)
+            val hidePos = parsePosOrNull(info.hide_position)
+            val guidePos = extraPos?.let { parsePosOrNull(it) }
+            val endPos = hidePos ?: guidePos
+            val approachBearing = if (showPos != null && endPos != null) {
+                val span = haversine(showPos.second, showPos.first, endPos.second, endPos.first)
+                if (span >= LANE_APPROACH_MIN_SPAN_M) {
+                    PassedCameraTracker.bearingDeg(
+                        showPos.second,
+                        showPos.first,
+                        endPos.second,
+                        endPos.first,
+                    )
+                } else {
+                    null
+                }
+            } else {
+                null
             }
+            segments.add(
+                CruiseLaneSegment(
+                    lanes = mappedLanes,
+                    showLatGcj02 = showPos?.second,
+                    showLngGcj02 = showPos?.first,
+                    hideLatGcj02 = hidePos?.second,
+                    hideLngGcj02 = hidePos?.first,
+                    guideLatGcj02 = guidePos?.second,
+                    guideLngGcj02 = guidePos?.first,
+                    fallbackDistanceM = fallbackDistM,
+                    approachBearingDeg = approachBearing,
+                ),
+            )
         }
-        route.lane_info.forEach { info -> consider(info, null, 0.0) }
+        route.lane_info.forEach { info -> addSegment(info, null, 0.0) }
         route.steps.forEach { step ->
             step.guidance?.visual_instructions.orEmpty().forEach { vi ->
                 val fallback = if (vi.distance_to_origin > 0) {
@@ -239,10 +405,10 @@ object BaiduMappers {
                 } else {
                     Double.POSITIVE_INFINITY
                 }
-                vi.lane_info.forEach { info -> consider(info, vi.position, fallback) }
+                vi.lane_info.forEach { info -> addSegment(info, vi.position, fallback) }
             }
         }
-        return candidates.minByOrNull { it.first }?.second ?: emptyList()
+        return segments
     }
 
     private fun mapBaiduLanes(rawLanes: List<BaiduLane>): List<Lane> {
@@ -262,21 +428,6 @@ object BaiduMappers {
                 .sortedBy { laneOrder(it) }
             if (mapped.isEmpty()) null else Lane(directions = mapped.toCollection(LinkedHashSet()))
         }
-    }
-
-    private fun laneInfoDistanceM(
-        info: BaiduLaneInfo,
-        extraPos: String?,
-        gLat: Double,
-        gLng: Double,
-    ): Double? {
-        val showPos = parsePosOrNull(info.position)
-        val hidePos = parsePosOrNull(info.hide_position)
-        val guidePos = extraPos?.let { parsePosOrNull(it) }
-        val dShow = showPos?.let { (lng, lat) -> haversine(gLat, gLng, lat, lng) }
-        val dHide = hidePos?.let { (lng, lat) -> haversine(gLat, gLng, lat, lng) }
-        val dGuide = guidePos?.let { (lng, lat) -> haversine(gLat, gLng, lat, lng) }
-        return listOfNotNull(dShow, dHide, dGuide).minOrNull()
     }
 
     private fun laneOrder(d: LaneDirection): Int = when (d) {
@@ -311,9 +462,17 @@ object BaiduMappers {
 
 private const val INTERVAL_START_TYPE = 5
 private const val INTERVAL_END_TYPE = 9
-private const val LANE_DISPLAY_RANGE_M = 500.0
+private const val LANE_APPROACH_MIN_SPAN_M = 15.0
 private const val NAV_ROUTE_CORRIDOR_M = 45.0
 private const val NAV_CAMERA_CORRIDOR_M = 45.0
 private const val NAV_INTERVAL_CORRIDOR_M = 60.0
 private const val ROUTE_SAMPLE_LIMIT = 24
 private const val ROUTE_RATIO_EPSILON = 1e-3
+private const val CRUISE_ROUTE_MIN_SPEED_MPS = 1.5
+private const val CRUISE_ROUTE_MISALIGNED_DEG = 45.0
+private const val CRUISE_ROUTE_STRONG_ALIGN_DEG = 30.0
+private const val CRUISE_ROUTE_ALIGNED_DEG = 35.0
+private const val CRUISE_ROUTE_SWITCH_MARGIN_DEG = 25.0
+private const val CRUISE_ROUTE_START_MAX_OFFSET_M = 120.0
+private const val CRUISE_ROUTE_PROBE_MIN_M = 25.0
+private const val CRUISE_ROUTE_PROBE_TARGET_M = 120.0

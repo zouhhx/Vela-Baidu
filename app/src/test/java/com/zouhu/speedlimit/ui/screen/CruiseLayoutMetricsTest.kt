@@ -80,4 +80,32 @@ class CruiseLayoutMetricsTest {
         assertTrue(extremeShort.laneCellHeight >= 40.dp)
         assertTrue(extremeShort.laneCellMinWidth >= 36.dp)
     }
+
+    @Test
+    fun `standard 360x780 phone gives spacious enlarged lanes when space below gauge is uncrowded`() {
+        // Galaxy S24-class portrait lower region (~205dp below centered gauge) with lanes only.
+        val lanesOnly = resolveCruiseLowerMetrics(
+            belowHeight = 205.dp,
+            showAvg = false,
+            hasLanes = true,
+            hasCamera = false,
+            hasTrafficLight = false,
+            multiDirLight = false,
+        )
+        assertEquals(CruiseLowerTier.SPACIOUS, lanesOnly.tier)
+        assertEquals(68.dp, lanesOnly.laneCellHeight)
+        assertEquals(58.dp, lanesOnly.laneCellMinWidth)
+
+        // Same screen with lanes + single camera capsule still fits spaciously without crowding.
+        val lanesAndCam = resolveCruiseLowerMetrics(
+            belowHeight = 205.dp,
+            showAvg = false,
+            hasLanes = true,
+            hasCamera = true,
+            hasTrafficLight = false,
+            multiDirLight = false,
+        )
+        assertEquals(CruiseLowerTier.SPACIOUS, lanesAndCam.tier)
+        assertEquals(68.dp, lanesAndCam.laneCellHeight)
+    }
 }

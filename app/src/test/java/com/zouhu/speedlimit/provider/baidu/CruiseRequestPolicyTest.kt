@@ -14,12 +14,16 @@ class CruiseRequestPolicyTest {
         speedKmh: Double = 0.0,
         lat: Double = 32.0,
         lng: Double = 118.0,
+        bearingDeg: Double = 0.0,
+        hasBearing: Boolean = false,
     ) = GpsSample(
         latitude = lat,
         longitude = lng,
         speedMps = speedKmh / 3.6,
+        bearingDeg = bearingDeg,
         hasFix = true,
         hasSpeed = true,
+        hasBearing = hasBearing,
     )
 
     @Test
@@ -111,5 +115,52 @@ class CruiseRequestPolicyTest {
 
         // ~400 m north after 16 s -> early refresh allowed!
         assertTrue(policy.shouldRequest(t0 + 16_000, gps(speedKmh = 80.0, lat = 32.0036), true).request)
+    }
+
+    @Test
+    fun `turning onto a new road triggers early refresh once 8s, 40m and 45 deg met`() {
+        val policy = CruiseRequestPolicy()
+        assertTrue(
+            policy.shouldRequest(
+                t0,
+                gps(speedKmh = 25.0, lat = 32.0000, bearingDeg = 90.0, hasBearing = true),
+                hasValidRoadData = false,
+            ).request,
+        )
+
+        // Too soon (5 s) even with 90-deg turn and 60 m travel -> blocked.
+        assertFalse(
+            policy.shouldRequest(
+                t0 + 5_000,
+                gps(speedKmh = 25.0, lat = 32.00055, bearingDeg = 5.0, hasBearing = true),
+                hasValidRoadData = true,
+            ).request,
+        )
+
+        // Gentle curve (25 deg) after 10 s and 60 m -> stays on normal 30 s cadence.
+        assertFalse(
+            policy.shouldRequest(
+                t0 + 10_000,
+                gps(speedKmh = 25.0, lat = 32.00055, bearingDeg = 65.0, hasBearing = true),
+                hasValidRoadData = true,
+            ).request,
+        )
+
+        // Clear turn (85 deg) after 10 s but only ~20 m travel -> blocked.
+        assertFalse(
+            policy.shouldRequest(
+                t0 + 10_000,
+                gps(speedKmh = 25.0, lat = 32.00018, bearingDeg = 5.0, hasBearing = true),
+                hasValidRoadData = true,
+            ).request,
+        )
+
+        // Clear turn (85 deg) after 10 s and ~60 m travel -> early turn refresh allowed.
+        val decision = policy.shouldRequest(
+            t0 + 10_000,
+            gps(speedKmh = 25.0, lat = 32.00055, bearingDeg = 5.0, hasBearing = true),
+            hasValidRoadData = true,
+        )
+        assertTrue(decision.request)
     }
 }
