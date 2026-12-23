@@ -1,7 +1,7 @@
-# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.2.5 现行版）
+# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.2.6 现行版）
 
-> 基线：**v3.2.5 / versionCode 54**（发行 tag `v3.2.5` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-22 更新）。
-> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.2.5 源码逐条对齐。
+> 基线：**v3.2.6 / versionCode 55**（发行 tag `v3.2.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-23 更新）。
+> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.2.6 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
 
@@ -141,12 +141,12 @@
 - 子 POI 芯片（最多 4 个）、无坐标子点按需 `searchPoiDetail(uid)`（1.8s 超时回退父坐标）、算路优先 `naviLocation` 与真实终点名、路线预览终点红色 `destinationDot`；路线预览底部 3+ 条路线采用横向 `LazyRow`（2 满卡 + 露边）并接入 `BNRoutePlanItem.getToll()`（字节码核实小客车模式 `Vehicle.CAR=1` 无 `hasEtcPermission` 门控，仅 `tollYuan > 0` 于首行右侧显示 `¥金额`）。
 - **Q-30 已修复（2026-12-13）**：`AUXILIARY_INTENT_TOKENS` 已移除裸字符 `"门"`，改为具体方位/类型门词（`东门/西门/南门/北门/东南门/东北门/西南门/西北门/正门/侧门/大门/后门/小门/校门/门岗`）并补充数字门牌正则 `NUMBERED_GATE_INTENT`（`1号门`/`东2门`），确保「厦门北站」「澳门」等含“门”地名查询仍正确降权外围停车场，同时显式搜门入口不受影响（`SearchRankingTest` +2 单测锁定）。
 
-### 2.15 版本与发布节奏（2026-12-22 更新）
+### 2.15 版本与发布节奏（2026-12-23 更新）
 
-- 当前版本基线：**3.2.4（versionCode 53）**，发行 tag `v3.2.4`（已推送 `origin` 且公开包已上传 GitHub Release `v3.2.4`）；历史 tag `v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.2.6（versionCode 55）**，发行 tag `v3.2.6`（已推送 `origin` 且公开包已上传 GitHub Release `v3.2.6`）；历史 tag `v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
-- 公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.4-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.4`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.6-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.6`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）
@@ -207,7 +207,7 @@
 ## 7. 密钥与分发
 
 - `local.properties` / `keystore.properties` 均 gitignored，**严禁进 git**。
-- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Vela-v3.2.5-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
+- 调试 APK 的 `BuildConfig` 内含 `local.properties` 凭据且 `debuggable=true`（含 `ProbeActivity`），**调试包不外发**。公开发布包（`Vela-v3.2.6-public.apk`）为 `debuggable=false` 的正式签名 Release 包，按统一策略内置全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`），Git 源码严禁出现任何真实密钥。
 - 地图 AK 绑定包名 + SHA1；不要改包名/签名。debug/release 签名变化需回百度控制台更新 SHA1。
 - **统一 Release 打包/签名脚本（Q-31 已关闭）**：`tools/release-apk.ps1` 负责一键执行 `testReleaseUnitTest`、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Android Debug 证书）与 `debuggable=false` / 无 `ProbeActivity` 校验。
 
@@ -216,7 +216,7 @@
 - 当前分支 `main`；远端 `origin` = `https://github.com/zouhhx/Vela-Baidu.git`；历史基线 commit `bbdc2a6` / tag `v2.9.2` 不要 reset/覆盖。
 - 改代码前先确认工作区；2.9.2 开发日志不是实现证明，遇日志/代码冲突以代码为准。
 - 本项目文档以 `project-docs/` 为准；**根目录只有 `README.md`，没有旧版 `HANDOFF.md`/`BUG_TRACKER.md` 快照**（旧 `docs/legacy/` 已于 2026-12-20 清理）。
-- 文档冷热分离：主目录为 v3.2.5 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
+- 文档冷热分离：主目录为 v3.2.6 现行热文档，`archive/` 为历史冷归档（索引见 `IMPLEMENTATION_STATUS.md` §3）。
 - **只读原件**：`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` 禁止修改。
 - **跨端工作区目录隔离（2026-12-15 重组）**：本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`；上级工作区根目录已新增全局 `README.md` 统筹三端总览。百度安卓端工作边界严格限定在 `Velora-Baidu/` 内，严禁触碰 `Velora-AMap/`、`Velora-Web/` 与工作区根目录 `README.md`。
 - **跨端问题台账白名单（2026-12-19 用户批准）**：工作区根目录 `CROSS_END_REGISTRY.md` 是唯一允许跨端读写的白名单文件；各端只更新自己那一列（Baidu / AMap / Web），不得读其他端源码目录；其余隔离规则不变。百度端修复跨端可复用根因级问题时须登记并把其他端标为 `待查`。
@@ -249,7 +249,7 @@
 
 ### 11.3 HTTP 巡航静止节流（`CruiseRequestPolicy`）
 
-- 首次请求立即；移动 ≥5 km/h 常规最多 30s 一次，当已移动 `≥ 350 m` 且距上次请求 `≥ 15 s` 时允许提前刷新（80 km/h 盲区由 667 m 压半至 ~350–444 m，120 km/h 上限仍锁 4 次/分）；静止且已有有效结果位移 <25m 不发；静止无有效结果最多 30s 重试；`status=302` 暂停 15 分钟。
+- 首次请求立即；移动 ≥5 km/h 常规最多 30s 一次，当已移动 `≥ 350 m` 且距上次请求 `≥ 15 s` 时允许高速提前刷新（80 km/h 盲区由 667 m 压半至 ~350–444 m，120 km/h 上限仍锁 4 次/分），当已移动 `≥ 40 m`、距上次请求 `≥ 8 s` 且相对上次请求航向变化 `≥ 45°` 时允许转弯换路提前刷新一次；静止且已有有效结果位移 <25m 不发；静止无有效结果最多 30s 重试；`status=302` 暂停 15 分钟。
 - 目的：避免开发挂机/原地待机耗尽百度日配额；不改变道路数据语义。
 - **丢星/隧道恢复必须同步 `requestPolicy.resetSession()`**（`a19f41f` 已补），否则新 fix 要空等旧 30s 定时器。
 
@@ -319,6 +319,7 @@
 - **导航态复用巡航链路 + 800m 近端优先合并 + 严格三分限速**：`RoadDataMerger` 按 800m 近端测速相机优先合并（`f1a658d`，防止 Horizon `> 800m` 远端相机遮蔽 HTTP `≤ 800m` 近端相机，同时保留 Horizon 道路限速/车道/红绿灯）；`CruiseViewModel` 在位置质量 `GOOD` 时经 `CruiseUiState.navEnforcement` 透出 `MergedBaiduProvider` 800m 电子眼与区间数据，并与 `NavAlertResolver` 共享 `IntervalEngine.insideBannerLabel`（`≤ 500m` 切「区间测速结束」）；严格遵循 §2.7 与 §2.2，统一复用 `OverspeedDetector`、`IntervalEngine` 与设置页共享超速阈值（严重超速仅保留纯视觉全屏四边红光闪烁，超速提示音已移除；`BeepPlayer` 仅保留供 `BaiduNavSource` 百度原生 TTS 音效占位符使用）。
 - **HTTP 巡航码值 53、前方半球门控、导航路线匹配与保守本地过点淘汰**：`BNCameraInfo` 实证码值 `53` 为禁行限行，不得计入 `CameraType.SPEED`；丢星/重置必须调用 `requestPolicy.resetSession()`（保留 `quotaBlockedUntil`）；`PassedCameraTracker` 去掉 Path B `120 m` 初始距离上限（防远端已过相机距离反向递增）、后向锥角收至 `120°`，并新增 `isBehindMovingVehicle`（行驶中且带有效航向时，距车 `> 35 m` 且后向夹角 `≥ 115°` 的单点电子眼不选作前方最近电子眼），**仍严格豁免区间起终点（`rawType == 5/9`）且静止/蠕行（`<1.5 m/s`）永不淘汰**；导航态经 `CruiseScreen` → `AppGraph` → `SpeedLimitProvider.updateNavRoute` 透传激活路线（BD-09 → GCJ-02），`BaiduMappers` 对 `/api_cruise` 多候选 `routes` 按 `steps[].path` 择优匹配（`45 m` 走廊）并过滤偏离路线走廊的岔路电子眼（单点 `45 m` / 区间 `60 m`），`BaiduCruiseProvider` `point_list` 轨迹窗收紧至 12 点；导航态（`navActive == true`）下 `MapScreen` 移除自绘 1 Hz 平面蓝点 `markerHolder`（`shouldShowBrowseCarMarker`），仅留百度原生 60fps 3D 三角车标，退出导航自动恢复。
 - **导航态底图气泡与车标偏移边界（2026-12-22 字节码证实）**：左下角指标卡保持现位与现行三分口径（含当前道路限速牌），暂保留百度原生测速气泡供路测对标；单指拖离导致原生“即将抓拍”气泡消失属百度 `carnavi:9.0.2` C++ 引擎行为（`BNRouteGuider.setBrowseStatus(true)` 直调 JNI，无开关可在拖离态保留气泡）；`IBNProfessionalNaviSetting.setCarIconOffsetForNavi(x, y)` 在 `RGStateCar3D` 策略 `strategy.d` 中若任一分量非零会绕过 SDK 默认竖屏底部 Y 偏移计算并持久化进 SDK SharedPreferences，仅传 X 不传适配屏幕的负 Y 会把车标拉回垂直居中，暂不启用。
+- **HTTP 巡航车道 1 Hz 推进、转弯裁剪与顺向择优（v3.2.6 `7ab3f2e`，2026-12-23）**：`BaiduMappers.extractCruiseLaneSegments` 完整保留 `/api_cruise` 前方所有路口的 `show/hide` 坐标与路口航向，交由 `CruiseLaneTracker` 随 1 Hz GPS 本地推进（即使 `camera_list` 为空也执行）：停止线落到车后（`> 20 m` 且 `≥ 110°`）或转入交叉路（航向差 `≥ 65°`）即时清除旧车道，等红灯静止（`speed = 0`）不误消，同路直行遭遇单次空 `lane_info` 回包时在 `≤ 45 s` 内平滑保持前方未过路口防闪断；巡航态无导航路线时 `selectCruiseRouteByHeading` 按车头航向校验候选路线，严格拒绝交叉支路车道；大转弯（`≥ 50°`）后新路满 3 点由 `trimTrackAfterTurn` 裁剪旧路轨迹，同时巡航主页车道保持用户确认的**白底黑图标独立卡片样式**，仅放大尺寸（`68×58 / 58×50 / 48×42 dp`，`iconSize` 占比 `0.64f`）并修复 360×780dp 机型分档误压 `COMPACT`（`CE-013`）。
 - 以上真实道路链路为**代码与单测通过、待真实道路路测验证**。
 
 ### 12.9 主页竖屏主表锚定、160 满表动态限速牌与 Debug 专属演示沙盒（`a19f41f`）

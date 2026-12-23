@@ -1,27 +1,27 @@
-# HANDOFF.md — Vela 开发交接基线（v3.2.5 / 54 已发版）
+# HANDOFF.md — Vela 开发交接基线（v3.2.6 / 55 已发版）
 
-> 版本：`app/build.gradle` = **3.2.5 / versionCode 54**（代码提交 `99aa0cc`，发行 tag **`v3.2.5`**，已推送 `origin` 并发布 GitHub Release `v3.2.5`）。本轮基于 2026-12-22 真实道路十几公里导航路测日志与截图完成专项修补（【单测确认 / 真实道路未验证】）：① `PassedCameraTracker` 去掉 Path B `120 m` 初始距离上限（锥角收至 `120°`）并新增 `isBehindMovingVehicle` 前方半球门控（`> 35 m` 且 `≥ 115°` 不选作前方最近电子眼，区间 `5/9` 严格豁免），消除已过电子眼距离反向增长；② 导航态透传激活路线（BD-09 → GCJ-02）至 `BaiduCruiseProvider`/`BaiduMappers`，对 `/api_cruise` 多候选 `routes` 按 `steps[].path` 走廊择优匹配并过滤偏离路线走廊的岔路电子眼（单点 `45 m` / 区间 `60 m`），同时将 `point_list` 轨迹窗由 `25` 收紧至 `12` 点；③ `CruiseRequestPolicy` 新增高速提前刷新（`≥ 15 s && ≥ 350 m`），将 80 km/h 刷新盲区由 667 m 压半至 ~350–444 m（静止 0 请求、302 退避与配额安全不变）；④ `MapScreen` 在 `navActive == true` 时移除自绘 1 Hz 平面蓝点 `markerHolder`（`shouldShowBrowseCarMarker`，登记 `CE-012`），消除拐弯时 3D 三角车标下方滞后圆圈露边；⑤ 字节码核查确认左下角 HUD 与原生气泡维持现状（`setCarIconOffsetForNavi` 若仅传 X 会覆盖默认 Y 偏移、单指拖离气泡消失属 C++ 引擎行为）。`2.10.0` 按既定规则跳过。
-> 产物：GitHub Release 最新公开包 `<工作区>/Velora-Baidu/Vela-v3.2.5-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.5`；`125,472,795` bytes / 119.66 MiB，SHA-256 `91CA67F31CCEAD6C965F649C154808AFD7AA8C9C6B0957EEC88F78711D38000C`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
-> 自动化：JVM **389 / 387 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.2.4 基线 381 / 379 净增 +8 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
+> 版本：`app/build.gradle` = **3.2.6 / versionCode 55**（代码提交 `7ab3f2e`，发行 tag **`v3.2.6`**，已推送 `origin` 并发布 GitHub Release `v3.2.6`）。本轮基于 2026-12-23 真实道路巡航实测日志与截图完成 2 项专项修补（【单测确认 / 真机与真实道路未验证】）：① 修复 `CruiseScreen.resolveCruiseLowerMetrics` 在 360×780dp 机型（`belowHeight ≈ 205dp`）上因 `belowHeight < 225dp` 一刀切压进 `COMPACT` 的分档问题（登记 `CE-013`），保留白底黑图标卡片样式并放大巡航车道至 `68×58 / 58×50 / 48×42 dp`、`LaneGuide` 非内嵌图标占格比提至 `0.64f`（横屏同步提至 `48×42 dp`）；② 巡航车道时机与稳定性 3 项联动：新增 `CruiseLaneTracker` 缓存全部前方路口 `show/hide` 坐标并随 1 Hz GPS 本地推进/过线与转弯即时淘汰/同路空回包抗闪断，`CruiseRequestPolicy` 新增转弯提前刷新（`≥ 8s && ≥ 40m && ≥ 45°`）与 `BaiduCruiseProvider` 轮询检查 `2s` + `trimTrackAfterTurn` 轨迹裁剪，以及 `BaiduMappers.selectCruiseRouteByHeading` 顺向分支择优（严格不借用交叉支路车道）。同时核实切后台 30–60s 回前台速度短暂归零系三星 MARs 后台定位挂起（`14:55:28 → 14:56:03` 零回调）叠加 5.5s 陈旧速度保护，按确认不加保活。`2.10.0` 按既定规则跳过。
+> 产物：GitHub Release 最新公开包 `<工作区>/Velora-Baidu/Vela-v3.2.6-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.6`；`125,489,179` bytes / 119.68 MiB，SHA-256 `F063E894D876A31309615E12B93753A8F11BBD05BF73AD7ADAA4EC3512ABD7D4`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
+> 自动化：JVM **399 / 397 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 v3.2.5 基线 389 / 387 净增 +10 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
 ---
 
 ## 1. 一句话现状
 
-v3.2.5（54，tag `v3.2.5`，代码提交 `99aa0cc`）已推送并发布 GitHub Release（`Vela-v3.2.5-public.apk`）。本轮针对 2026-12-22 真实道路导航路测发现的问题完成 4 项端侧修补（前方半球门控 + 去掉 Path B `120 m` 上限、导航路线多候选匹配与走廊过滤 + `point_list` 收紧至 12 点、高速 `15s/350m` 提前刷新、导航态移除自绘 1Hz 蓝点 `CE-012`，当前均【单测确认 / 真实道路未验证】）。2026-12-21 用户真机实测已确认通过 `v3.2.3` 离线 `.sty` 自定义底图全链路。`v3.2.4` Compose 性能隔离、`v3.2.1` 展开过渡丝滑度与 `v3.2.0` 新图标桌面观感仍【未验证】；**仍为【未验证】项**：全部真实道路/实车项（v3.2.5 导航态 HTTP 测速横条与车标复测、HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
+v3.2.6（55，tag `v3.2.6`，代码提交 `7ab3f2e`）已推送并发布 GitHub Release（`Vela-v3.2.6-public.apk`）。本轮针对 2026-12-23 真实道路巡航实测完成巡航车道尺寸放大（保持白底黑图标样式、修复 360×780dp 分档误压 `COMPACT`、`CE-013`）及 3 项稳定性联动（`CruiseLaneTracker` 1Hz 本地推进/过线与转弯淘汰/空回包防闪断、`CruiseRequestPolicy` `8s/40m/45°` 转弯提前刷新 + `trimTrackAfterTurn`、巡航顺向路线择优，当前均【单测确认 / 真机与真实道路未验证】）。2026-12-21 用户真机实测已确认通过 `v3.2.3` 离线 `.sty` 自定义底图全链路。`v3.2.5` 导航态 HTTP 测速横条与车标、`v3.2.4` Compose 性能隔离、`v3.2.1` 展开过渡丝滑度与 `v3.2.0` 新图标桌面观感仍【未验证】；**仍为【未验证】项**：全部真实道路/实车项（v3.2.6 巡航车道放大观感与 1Hz/转弯切换、v3.2.5 导航态 HTTP 测速横条与车标复测、HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
 v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.8 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main`（发行 tag **`v3.2.5`（54）** 已推送 `origin` 并发布 GitHub Release `v3.2.5`） |
+| 分支 / 发版 tag | `main`（发行 tag **`v3.2.6`（55）** 已推送 `origin` 并发布 GitHub Release `v3.2.6`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 历史发行 tag | `v3.2.5`（3.2.5 / 54）；`v3.2.4`（`f80912b`，3.2.4 / 53）；`v3.2.3`（`5ea0559`，3.2.3 / 52）；`v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 历史发行 tag | `v3.2.6`（3.2.6 / 55）；`v3.2.5`（`5cbab91`，3.2.5 / 54）；`v3.2.4`（`f80912b`，3.2.4 / 53）；`v3.2.3`（`5ea0559`，3.2.3 / 52）；`v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
-| 自动化验证 | JVM **389 / 387 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.4 发版基线 381 / 379 净增 +8）；`assembleDebug` & `assembleRelease` 通过 |
+| 自动化验证 | JVM **399 / 397 passed / 0 failures / 2 live skipped**（debug + release 双端；较 v3.2.5 发版基线 389 / 387 净增 +10）；`assembleDebug` & `assembleRelease` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
 | 发布包签名 | `tools/release-apk.ps1` 一键完成 `zipalign -P 16` + `apksigner` 签名与安全核验（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Debug 证书，仓库零密钥） |
 
@@ -32,7 +32,7 @@ v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md
 
 ### P0（真实道路 / 实车路试）
 
-1. **巡航与导航态真实道路 HTTP 巡航电子眼 / 区间测速、纯 HTTP 降级、过点淘汰与导航态车标复测**（`a19f41f` / v3.1.1 / v3.2.5 `99aa0cc`）：UI 排版/动效/交互/阈值联动/电子眼自身限速标红与全屏四边红光闪烁**已通过 Debug 双演示页真机复测**（超速提示音已于 v3.1.1 移除）；v3.2.5 已落地的顶部横条前方半球门控与远端 Path B 淘汰、导航路线多候选匹配/走廊过滤与 12 点轨迹窗、高速 `15s/350m` 提前刷新、以及导航态隐藏自绘 1Hz 蓝点（`CE-012`）与其余 HTTP 巡航链路**仍待真实道路复测**。
+1. **巡航与导航态真实道路 HTTP 巡航车道 / 电子眼 / 区间测速、纯 HTTP 降级、过点淘汰与导航态车标复测**（`a19f41f` / v3.1.1 / v3.2.5 `99aa0cc` / v3.2.6 `7ab3f2e`）：UI 排版/动效/交互/阈值联动/电子眼自身限速标红与全屏四边红光闪烁**已通过 Debug 双演示页真机复测**（超速提示音已于 v3.1.1 移除）；v3.2.6 已落地的巡航大尺寸白底黑图标车道（`CE-013`）、`CruiseLaneTracker` 1Hz 本地推进/过线与转弯消除/防闪断、`8s/40m/45°` 转弯提前刷新 + 轨迹裁剪与顺向路线择优，以及 v3.2.5 顶部横条前方半球门控/导航路线匹配/高速提前刷新/导航态隐藏自绘蓝点（`CE-012`）与其余 HTTP 巡航链路**仍待真实道路复测**。
 2. **零百加速实车验证（v3.1.0，当前【未验证】）**：UI、自动待命逻辑、5 音色离线试听与历史单删弹窗**已通过真机 Debug 桌面模拟验收**；真实道路上的 1 Hz 0–100 成绩表现、听到「一百」立即松油门/电车动能回收减速与 `12 km/h` 终点容差匹配、实车振动下 `AccelAssistSensor` 误触情况、以及车载蓝牙闲置唤醒是否吞字**仍待实车验证**。
 
 ### P1（真机复测 / 顺路观察）
@@ -58,7 +58,7 @@ v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md
 
 - 主题与设计系统：`ui/theme/ThemePolicy.kt`、`Theme.kt`、`Color.kt`、`Motion.kt`（`SlmMotion` + `slmPressable` + `SlmReducedMotionCache`）、`Type.kt`、`Shape.kt`、`Space.kt`；自绘组件 `ui/component/Slm{Switch,Segmented,Dialog,Toast,TopBar}.kt`。规范见 `DESIGN_SYSTEM.md`。
 - 设置与原生子页：`ui/screen/SettingsActivity.kt`、`SettingsScreen.kt`、`data/settings/SettingsRepository.kt`、`SecretStore.kt`（`SecretRecoveryPolicy`）、`SecretRedaction.kt`。
-- 导航与地图场景：`data/nav/BaiduNavSource.kt`（`bindHost` / `attach` / `shouldTriggerNaviInit` / `runGuardedRouteCallback`）、`MapSceneController.kt`（含 `applyCustomMapStyle`）、`data/map/baidu/BaiduMapStyle.kt`（`BaiduMapStyle` / `BaiduMapStyleFiles` + `assets/vela_map_{light,dark}.sty` + `tools/patch_map_styles.py`）、`NavCameraConfig.kt`、`LaneDrawableMapper.kt`、`domain/engine/NavAlertResolver.kt`、`domain/engine/PassedCameraTracker.kt`、`ui/nav/NavHud.kt`、`ui/nav/NavSearchScreen.kt`、`data/search/SearchRanking.kt`、`SearchHistoryStore.kt`、`ui/screen/MapScreen.kt`（含 `MapStyleButton` / `MapStylePopover`）、`ui/screen/CruiseScreen.kt`（`CruiseShellSettings` / `MapChrome` 预热）。
+- 导航与地图场景：`data/nav/BaiduNavSource.kt`（`bindHost` / `attach` / `shouldTriggerNaviInit` / `runGuardedRouteCallback`）、`MapSceneController.kt`（含 `applyCustomMapStyle`）、`data/map/baidu/BaiduMapStyle.kt`（`BaiduMapStyle` / `BaiduMapStyleFiles` + `assets/vela_map_{light,dark}.sty` + `tools/patch_map_styles.py`）、`NavCameraConfig.kt`、`LaneDrawableMapper.kt`、`domain/engine/NavAlertResolver.kt`、`domain/engine/PassedCameraTracker.kt`、`domain/engine/CruiseLaneTracker.kt`、`ui/nav/NavHud.kt`、`ui/nav/NavSearchScreen.kt`、`data/search/SearchRanking.kt`、`SearchHistoryStore.kt`、`ui/screen/MapScreen.kt`（含 `MapStyleButton` / `MapStylePopover`）、`ui/screen/CruiseScreen.kt`（`CruiseShellSettings` / `MapChrome` 预热）。
 - 定位与数据：`data/location/LocationRepository.kt`（`LocationOwnerGate`）、`MultiSourceLocationSource.kt`、`LocationQuality.kt`、`provider/baidu/BaiduCruiseProvider.kt`（`PassedCameraTracker` / `resetSession`）、`BaiduHorizonProvider.kt`（`hasNearbyTrafficLight`）、`MergedBaiduProvider.kt`、`data/map/baidu/LampDynamicClient.kt`。
 - 语音播报链路：`data/tts/VoiceConfig.kt`、`NativeTtsDispatcher.kt`、`NavVoiceText.kt`、`NavSpeaker.kt`、`TtsPlayer.kt`（`TtsCacheCleaner`）。
 - 零百加速：`feature/accel/{AccelViewModel,AccelMilestoneTracker,AccelVoiceCuePlayer,AccelAssistSensor,AccelAssistPolicy}.kt`、`feature/accel/core/{ZeroHundredSession,PerformanceCalculator,TestStore}.java`、`AccelSpeedFilter.kt`、`feature/accel/ui/{AccelActivity,AccelScreen}.kt`、`res/raw/accel_*.wav`（5 音色 × 60/100，默认冰糖）。
