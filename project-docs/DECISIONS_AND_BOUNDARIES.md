@@ -1,7 +1,7 @@
-# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.2.6 现行版）
+# DECISIONS_AND_BOUNDARIES.md — 已确定决策与开发边界（v3.2.7 现行版）
 
-> 基线：**v3.2.6 / versionCode 55**（发行 tag `v3.2.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-23 更新）。
-> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.2.6 源码逐条对齐。
+> 基线：**v3.2.7 / versionCode 56**（发行 tag `v3.2.7` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-24 更新）。
+> 本文只保留**当前仍生效**的决策与禁止/高风险边界，并已与 v3.2.7 源码逐条对齐。
 > 已被后续版本推翻的历史阶段性决策（如 2.9.2 冻结期规则）已冷归档至 `archive/DECISIONS_2.9.2_TO_2.9.5.md`；未决问题见 `OPEN_QUESTIONS.md`。
 > **编号刻意沿用历史编号**（§1–§12），以便其它文档与归档文件中的交叉引用继续有效；§9 已改为归档指针。
 
@@ -96,12 +96,13 @@
 - 不允许为了保证界面始终有数字而混用数据；**未知就隐藏**。
 - 导航态同样严格遵循本条（`NavAlertResolver.displayRoadLimit` 仅取真实道路限速）。
 
-### 2.8 导航语音在后台/锁屏继续播报（2026-11-20 用户确认）
+### 2.8 导航语音在后台/锁屏继续播报（2026-11-20 用户确认，v3.2.7 锁屏保活加固）
 
 - 产品口径：**导航切到后台或手机锁屏后，导航语音仍需继续播报**。
 - 实现边界：语音触发放在 `BaiduNavSource`（观察自身 `NavUiState`），通过 `NavSpeaker` 调用 `TtsPlayer`；`TtsPlayer` 使用 application context，不依赖 Activity/Compose 生命周期。
 - UI 不再持有或触发导航播报；`collectAsStateWithLifecycle` 只服务显示。
-- 退出导航必须停止当前播报；TTS 开关仍受设置控制。**锁屏、切后台、开关切换、退出导航四项需真机听感确认。**
+- **锁屏保活与音频焦点（2026-12-24，登记 `CE-015`，【单测确认 / 实车未验证】）**：2026-12-24 实车日志证实锁屏 6–26 秒后因仅靠 `FLAG_KEEP_SCREEN_ON`（锁屏失效）且导航态未持续持有 `PARTIAL_WAKE_LOCK`，导致主线程与定位回调随 CPU 休眠冻结长达 400 秒（叠加三星 MARs 限制）。现改为：① 仅在主动导航进行中（`guideActive == true`）由 `BaiduNavSource` 持有有限时长 `PARTIAL_WAKE_LOCK`（`Velora:nav-guide`，退出导航/`failGuideStart`/`detach` 严格释放，巡航期绝不持锁）；② 宿主 `ON_STOP`/`ON_START` 同步通知 `guideManager.onBackground()` / `onForeground()`；③ `TtsPlayer` 为 `MediaPlayer` 声明 `AudioAttributes(USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, CONTENT_TYPE_SPEECH)` 并按播放生命周期严格申请/释放 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`，同时对偶发网络瞬断 `IOException` 做 1 次 250ms 快速重试。
+- 退出导航必须停止当前播报并释放导航 WakeLock；TTS 开关仍受设置控制。**锁屏 1–3 分钟持续播报、切后台、开关切换与退出导航需实车听感确认。**
 
 ### 2.9 区间缺速度时隐藏平均（Q-24）
 
@@ -119,12 +120,12 @@
 - 已删除 `GatewayApi`、`GatewayDtos`、`RemoteProvider` 及其 22 条测试；**保留** `GatewaySettingsMigration` 与 `AppSettings` 兼容字段（升级兼容，不是活动数据路径）。
 - 无 AK 时的占位为 `NoOpProvider`，不再保留“网关可恢复”的假路径。
 
-### 2.12 导航播报节点与双来源语音策略（Q-27，`5c8d497` 扩展）
+### 2.12 导航播报节点、防打断调度与双来源语音策略（Q-27，`5c8d497` 扩展，v3.2.7 精简播报与多音字加固）
 
 - 两种**播报内容来源**（默认精简播报）+ **MiMo-V2.5-TTS 音色**（`mimo_default`/`冰糖`/`茉莉`/`苏打`/`白桦`）：
-  1. **精简播报（`NavVoiceText`，默认）**：1000/500/300/100/50m 节点；550–1000m 共享单次 `1000` 去重桶但按最近百米四舍五入播报，501–549m 并入 `500` 桶；在 `米` 后加中文逗号停顿（`"前方300米，左转进入..."`）打断连续三声连读；按 `cue.key` 去重，到达与偏航立即播报。接近终点的 `NavManeuver.ARRIVE` 转向固定播报「前方X米，到达目的地」（key `turn|ARRIVE|目的地|${node}`，不拼接终点 `roadName`），`maneuverText(ARRIVE)` 仍为「到达」；`nav.arrived` 仍优先并播「已到达目的地」。
+  1. **精简播报（`NavVoiceText` + `CompactTtsDispatcher`，默认，登记 `CE-014`，【单测确认 / 实车听感未验证】）**：收拢为 `1000 / 500 / 200 / 50 m` 四档宽间距并按实际剩余距离取整（`550–1000 m` 最近百米、`501–549 m` 并入 `500`、`225–500 m` 最近 50m、`200–224 m` 并入 `200`、`100–199 m` 最近 50m、`65–99 m` 最近 10m、`0–64 m` 并入 `50 m`），彻底消除 `0–500 m` 向上虚报上限与 `100→50 m` 追报；经 `CompactTtsDispatcher` 走 `speakAndWait` 播完当前句不掐断路名、单待播槽覆盖防积压、同转向防连报冷却（非收口 `<6s` 或 `<80m`、收口 `<5s`）与 6s 过期丢弃，仅到达/偏航或 `≤100 m` 紧迫新路口允许抢占；`米` 后保留逗号停顿，接近终点 `NavManeuver.ARRIVE` 仍固定播报「前方X米，到达目的地」，`nav.arrived` 仍优先播「已到达目的地」；精简模式严守 §2.2 不加任何测速/超速人声或提示音。
   2. **百度原生播报（`IBNOuterTTSPlayerCallback`）**：4 档（`详细/NOVICE=1`、`简洁/VETERAN=0`、`仅警示/JustPlayWarning=3`、`静音/QUITE=2`），经 `BaiduTtsTextSanitizer` 清洗后由 `NativeTtsDispatcher`（有界顺序队列、`preempt` 打断、8s 过期、4s 去重）驱动 `TtsPlayer.speakAndWait()`；`BaiduTtsTextSanitizer` 同时将 SDK 可能下发的错误短语「到达进入目的地」精确改写为「到达目的地」，不影响普通「进入{道路名}」。
-- **MiMo TTS 转向多音字加固（v3.1.5）**：`TtsPlayer.ttsStyleInstruction` 对含 `左转`/`右转`/`转弯`/`转向` 的播报在 `user` 风格指令末尾追加第三声（`zhuǎn`）发音提示（同时覆盖精简与百度原生播报，且不误伤 `转盘` 等无关词）。
+- **MiMo TTS 转向多音字与生僻地名读音加固（v3.1.5 + 2026-12-24 方案 3A）**：`TtsPlayer.ttsStyleInstruction` 对含 `左转`/`右转`/`转弯`/`转向` 追加第三声 `zhuǎn` 提示（不误伤 `转盘`）；对精确整词生僻地名表（如 `甪直 → “甪”读第四声 lù`、`浒墅关`、`六安`、`莘庄` 等）追加读音引导；并在百度原生链路剥离 `(lu4)`/`（hang2）` 拼音标注前先提取为 `PolyphonicHint` 经 `formatNumberedPinyin` 转为声调提示写入 `user` 指令（正文仍洁净无拼音）。
 - 精简模式或语音关闭时把 SDK 置为 `QUITE (2)` 并忽略原生回调；百度原生模式时隔离 `NavVoiceText`，避免双轨互掐。
 - 播报仍由 `BaiduNavSource` 在后台驱动（§2.8）。
 
@@ -142,12 +143,12 @@
 - 子 POI 芯片（最多 4 个）、无坐标子点按需 `searchPoiDetail(uid)`（1.8s 超时回退父坐标）、算路优先 `naviLocation` 与真实终点名、路线预览终点红色 `destinationDot`；路线预览底部 3+ 条路线采用横向 `LazyRow`（2 满卡 + 露边）并接入 `BNRoutePlanItem.getToll()`（字节码核实小客车模式 `Vehicle.CAR=1` 无 `hasEtcPermission` 门控，仅 `tollYuan > 0` 于首行右侧显示 `¥金额`）。
 - **Q-30 已修复（2026-12-13）**：`AUXILIARY_INTENT_TOKENS` 已移除裸字符 `"门"`，改为具体方位/类型门词（`东门/西门/南门/北门/东南门/东北门/西南门/西北门/正门/侧门/大门/后门/小门/校门/门岗`）并补充数字门牌正则 `NUMBERED_GATE_INTENT`（`1号门`/`东2门`），确保「厦门北站」「澳门」等含“门”地名查询仍正确降权外围停车场，同时显式搜门入口不受影响（`SearchRankingTest` +2 单测锁定）。
 
-### 2.15 版本与发布节奏（2026-12-23 更新）
+### 2.15 版本与发布节奏（2026-12-24 更新）
 
-- 当前版本基线：**3.2.6（versionCode 55）**，发行 tag `v3.2.6`（已推送 `origin` 且公开包已上传 GitHub Release `v3.2.6`）；历史 tag `v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
+- 当前版本基线：**3.2.7（versionCode 56）**，发行 tag `v3.2.7`（已推送 `origin` 且公开包已上传 GitHub Release `v3.2.7`）；历史 tag `v3.2.6`（`2a31dcc`）/`v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1` / `v3.1.0`（`4e2e071`）/ `v3.0.0`（`069c57f`）/ `v2.9.5`（`d589dcd`）/ `v2.9.4`/`v2.9.3`/`v2.9.2` 保留。
 - **2.10.0 已跳过**（版本号由 `2.9.5` 直接升至 `3.0.0`）；后续版本不得使用 `2.10.0`。
 - 远端：`origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
-- 公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.6-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.6`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
+- 公开发行包 `<工作区>/Velora-Baidu/Vela-v3.2.7-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.7`）：`debuggable=false`，按统一发版策略内置 `local.properties` 全部公开体验密钥（地图 AK + 服务端 `HORIZON_AK` + MiMo Key，不含 `ProbeActivity`，含 7 连点版本号隐藏开发者选项及演示/零百模拟入口，沿用原签名 SHA-1）；**Git 源码仓库仍严格保持零密钥**。
 - 开发暂告一段落；**未验证项不得写成已解决**，后续只在实车道路数据齐备后重启道路项。
 
 ### 2.16 开源凭据、公开包统一内置策略与高级服务降级（2026-12-13 校准）

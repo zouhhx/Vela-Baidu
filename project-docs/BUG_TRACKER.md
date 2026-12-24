@@ -1,6 +1,6 @@
 # BUG_TRACKER.md — 现行已知限制、SDK 硬边界与待验证项
 
-> 基线：**v3.2.6 / versionCode 55**（发行 tag `v3.2.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-23 更新）。
+> 基线：**v3.2.7 / versionCode 56**（发行 tag `v3.2.7` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-24 更新）。
 > 本文**只保留当前仍生效的已知限制、SDK/商务硬边界、以及待真机/真实道路验证项**。
 > 已修复并已验证的历史条目、2.9.2 时代正文与冻结期结论已冷归档至 **`archive/BUG_TRACKER_2.9.2_TO_2.9.5.md`**（完整保留，含编号历史）。
 > 状态：✅ 真机/单测确认（必注明验证方式）；🟡 代码已改/已实现、待真机或**真实道路路测**；⛔ 外部阻塞；❌ 未修/已知缺口；ℹ️ 非 Bug/架构边界；❓ 待确认；⏸ 暂缓。
@@ -67,7 +67,7 @@
 | **NAV-15 起步 >500m 播报距离失真**（`5c8d497`） | ✅ 真机确认（2026-12-20） | 550–1000m 就近百米四舍五入 + `cue.key` 去重，用户真机实测通过 |
 | **NAV-16 组合车道 / 箭头造型 / 分支级高亮**（`5c8d497` / v3.1.5 / v3.1.6 / v3.1.8） | ✅ 真机确认（2026-12-20） | 组合车道解码、三向 `FORK_BOTH` 宽画布、复合车道推荐方向分支级高亮与三向掉头伴随分支优选均已单测通过，用户 2026-12-20 真机实测确认正常 |
 | **NAV-13 进导航视角/比例尺顿挫跳变**（`5c8d497`） | ✅ 真机确认（2026-12-20） | 移除启动期冗余相机写入与重复主题刷新，用户真机实测通过 |
-| **TTS-01 导航语音双来源 / 到达播报 / MiMo 音色**（v3.1.5 / v3.1.7） | ✅ 到达播报真机通过 / 🟡 其余听感 | v3.1.7 到达播报文案修复（`ARRIVE` 固定「前方X米，到达目的地」+ 原生清洗）已于 2026-12-20 用户真机实测通过；其余多档位切换、锁屏/切后台与 v3.1.5 转向读音 `zhuǎn` 听感顺路观察 |
+| **TTS-01 导航语音双来源 / 到达播报 / 精简节奏防打断 / 生僻地名 / 锁屏保活**（v3.1.5 / v3.1.7 / v3.2.7 `4c56a5f`） | ✅ 到达播报真机通过 / ✅ v3.2.7 修复单测确认 / 🟡 实车听感与锁屏【未验证】 | v3.1.7 到达播报文案已于 2026-12-20 真机通过；v3.2.7（2026-12-24）针对实车日志完成 3 项修补（`CE-014`/`CE-015`）：① 锁屏保活（导航态 `PARTIAL_WAKE_LOCK` + `onBackground/onForeground` + `AudioAttributes`/`AudioFocus` + `IOException` 单次快重试）；② 精简播报 4 档实距取整（`1000/500/200/50 m`）+ `CompactTtsDispatcher` 播完不掐断路名与同转向冷却；③ 「甪直」等生僻地名整词词表与百度原生拼音提取转 `user` 提示。全部听感、防打断与长时锁屏待实车复测（三星机型需同步核对系统电池不受限制） |
 
 ### 3.3 主题 / 设置 / 地图（P0–P1）
 
@@ -98,7 +98,8 @@
 | **Q-03 / ENG-05 2.9.2 历史开发日志清理** | ✅ 已关闭 | 旧 `docs/VELORA_MAP_SPEC_2.9.2.md` 及 `docs/legacy/`、`docs/evidence/`、`backend/`、`prototype/` 已于 2026-12-20 彻底清理删除。 |
 | **Q-31 统一 Release 打包与签名脚本** | ✅ 已落地 | 已新增零密钥脚本 `tools/release-apk.ps1`（单测 + `assembleRelease` + `zipalign -P 16` + `apksigner` + 安全校验），并清理过期的 `dist/Velora-preview-debug.apk` 冻结包。 |
 | **Q-32 Baseline Profile / `profileinstaller`** | ⏸ 已搁置 | B19 已解决可观测首次展开掉帧，macrobenchmark 维护成本大于收益，按用户决策暂不做。 |
-| **单测基线 399 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **399**，2026-12-23 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 397 passed / 0 failures / 2 live skipped（较 v3.2.5 基线 389 / 387 净增 +10：覆盖 `CruiseLaneTracker` 1Hz 跨路口推进/转弯淘汰/红灯保持/同路空回包抗闪断、巡航顺向路线择优与不借交叉支路、`CruiseRequestPolicy` 转弯提前刷新、`trimTrackAfterTurn`、无电子眼路段 1Hz 车道推进与 360×780dp 下方分档放大）；`assembleDebug` 与 `release-apk.ps1`（v3.2.6/55 签名包）均通过。 |
+| **单测基线 407 与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`app/src/test` **407**（2026-12-24 `v3.2.7 / 56` 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 405 passed / 0 failures / 2 live skipped，较 `v3.2.6` 基线 399 / 397 净增 +8：覆盖 `CompactTtsDispatcher` 不打断路名/单槽覆盖/同转向冷却/紧迫抢占/过期丢弃、`NavVoiceText` 4 档实距取整回归、`TtsStyleInstruction` 「甪直」等生僻地名与 `formatNumberedPinyin`、以及百度原生 `(lu4)` 提取透传）。 |
+| **导航 TTS 锁屏保活、精简播报 1A+2A 与多音字 3A（v3.2.7 `4c56a5f` / `CE-014` & `CE-015`）** | ✅ 单测确认 / 🟡 实车听感与锁屏【未验证】 | 基于 2026-12-24 实车诊断日志定位并修复：① 锁屏 6–26s 后因缺少导航态 `PARTIAL_WAKE_LOCK` 叠加三星 MARs 导致主线程冻结 400s——改为导航激活期间持有有限时长 `PARTIAL_WAKE_LOCK`（退出/失败/销毁严格释放）、`ON_STOP`/`ON_START` 联动 `guideManager.onBackground()/onForeground()`、`TtsPlayer` 补齐 `AudioAttributes` + `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` 与单次 `IOException` 250ms 快重试及轻量 `[TTS]` 埋点；② 精简播报改为 `1000/500/200/50 m` 4 档实距取整并接入 `CompactTtsDispatcher` 走 `speakAndWait` 防止路名被掐断与同转向连报；③ 「甪直」等整词词表与百度原生 `(pinyin)` 提取转 `user` 指令；不动百度原生简洁模板、不加超速人声或警示音。 |
 | **巡航主页车道尺寸放大与 360×780dp 分档修复（v3.2.6 / `CE-013`）** | ✅ 单测确认 / 🟡 真机与实车【未验证】 | 按 2026-12-23 用户确认保持白底黑图标卡片样式不变，修复 `CruiseScreen.resolveCruiseLowerMetrics` 中 `belowHeight < 225dp` 在 S24（`belowHeight ≈ 205dp`）单组件场景下误压进 `COMPACT` 的问题，将三档巡航车道放大为 `68×58 / 58×50 / 48×42 dp`（横屏 `48×42 dp`）、`LaneGuide` 非内嵌箭头占格比提至 `0.64f`；同时从同次日志证实切后台 30–60s 回前台速度短暂归零系三星 MARs 后台定位节流（`14:55:28 → 14:56:03` 零回调）叠加 5.5s 陈旧速度保护，属系统电源策略，不加保活。 |
 | **Compose 隐藏层动画停转与根部导航态低频隔离（v3.2.4 / `CE-011`）** | ✅ 单测确认 / 🟡 真机【未验证】 | 将 `CruiseLayer` 的 `visible` 透传至 `CruiseContent` → `SpeedGauge(animateInfinite)` 与 `TrafficLightCapsule(active)`，停掉离布局隐藏主页层的未锁速呼吸/严重超速闪烁/黄闪无限动画与 250ms 倒计时循环；`CruiseScreen` 根部改为订阅低频 `CruiseShellNavState(route, fullView)`，全量 `navSource.state` 下沉至 `NavHud` 的 `AnimatedVisibility(visible = navActive)` 内按需订阅。双端单测与 `release-apk.ps1` 通过，真机体验待顺路确认。 |
 | **极简自定义离线 `.sty` 底图与右下角风格切换（v3.2.2 + v3.2.3 样式与切换修复）** | ✅ 真机确认（2026-12-21）+ 单测确认 | v3.2.2 落地双套 `.sty` 与右下角 `MapStyleButton`/`MapStylePopover` 后，v3.2.3 经两轮真机复测完成全部修补：① 高缩放黑河（剥离水系 `field 7`）、② 路名字号收小至 `18–21`、③ 深色桥涵与亮白设施线压暗、④ 浅→深→浅回切后部分通道短条卡死深色 `#415168`（补全 `z=14–17` 缺失 `fid` + 浏览态切主题前先关自定义样式并 `forceSetMapThemeScene` 复位基座）、⑤ 高缩放精细路面绿化隔离带与三角岛偏亮（`501723, 501778, 501785, 61848–61949` 等调柔和为 `#DCE6DD` / `#1F2A24`），并升 `CACHE_VERSION = 3`。**2026-12-21 用户覆盖安装 `Vela-v3.2.3-public.apk` 真机实测确认全部通过。** |

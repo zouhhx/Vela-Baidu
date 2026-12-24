@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.2.6 / versionCode 55**（发行 tag `v3.2.6`，2026-12-23，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.2.7 / versionCode 56**（发行 tag `v3.2.7`，2026-12-24，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.2.6 / 55）
+## 2. 当前发版基线事实（v3.2.7 / 56）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.2.6"` / `versionCode 55`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.2.6`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.6`）；历史 tag `v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.2.7"` / `versionCode 56`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.2.7`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.7`）；历史 tag `v3.2.6`（`2a31dcc`）/`v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 自动化基线 | JVM **399 / 397 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；v3.2.6/55 较 v3.2.5 净增 +10 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.6-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.6`；`125,489,179` bytes / 119.68 MiB，SHA-256 `F063E894D876A31309615E12B93753A8F11BBD05BF73AD7ADAA4EC3512ABD7D4`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **407 / 405 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；v3.2.7/56 较 v3.2.6 净增 +8 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.7-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.7`；`125,489,179` bytes / 119.68 MiB，SHA-256 `992B62A6673D4B07FD517A97378BF54C11E2641D6A101B66088B986ED3FEDCCC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -339,6 +339,20 @@
   - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出本地签名包 `Vela-v3.2.6-public.apk`（`125,489,179` bytes / 119.68 MiB，SHA-256 `F063E894D876A31309615E12B93753A8F11BBD05BF73AD7ADAA4EC3512ABD7D4`）。
   - **【未验证】**：S24 真机巡航大尺寸车道视觉观感，以及真实道路上的巡航车道 1 Hz 过路口切换、转弯提前刷新、轨迹裁剪与防闪断表现均待用户安装 `Vela-v3.2.6-public.apk` 实车复测。
 
-### 4.18 待办（截至 2026-12-23）
+### 4.18 v3.2.7（versionCode 56，tag `v3.2.7`，代码提交 `4c56a5f`）导航语音播报专项修复：锁屏保活与音频焦点、精简播报 1A+2A 节奏防打断、多音字 3A（2026-12-24，登记 `CE-014` & `CE-015`）
 
-- `v3.2.6`（55）已推送 `origin` 并发布 GitHub Release `v3.2.6`（`Vela-v3.2.6-public.apk`）；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（已通过双端单测、`assembleDebug` 与 `tools/release-apk.ps1` 签名核验，已推送 `origin` 并发布 GitHub Release `v3.2.7`；实车听感、防打断节奏、生僻地名读音与长时锁屏播报均为【未验证】）。
+- **背景**：2026-12-24 实车导航使用与同日 `velora-diag` 日志证实（当时运行在默认 `compact` 精简模式、`sdkMode=2`）：① 锁屏 6–26 秒后（`12:25:36 → 12:32:16`、`13:07:07 → 13:07:16`）主线程连 2 秒 `HEARTBEAT` 都被 CPU 休眠/三星 MARs 彻底冻结长达 400 秒，解锁后瞬间恢复；② `NavVoiceText` `0–500 m` 无条件向上虚报档位上限（实测 `314 m → 500 m`、`244 m → 300 m`、`133 m → 300 m`、`51 m → 100 m` 紧接 `50 m`），叠加 `BaiduNavSource.attachVoice` 使用 `collectLatest + speaker.stop()` 硬打断导致路名尾字被掐断，且 `15:15:09` 偶发 `IOException` 断流无重试；③ 「甪直」等生僻地名缺乏读音提示，且百度原生链路剥离 `(pinyin)` 后直接丢弃。按用户拍板严守“全端无超速提示音”铁律，不加测速/超速人声，不动百度原生模板。
+- **实际改动**：
+  1. **#5 锁屏保活、音频焦点与重试观测**（`BaiduNavSource.kt`、`TtsPlayer.kt`，登记 `CE-015`）：`BaiduNavSource` 在主动导航进行中（`guideActive == true`）持有有限时长 `PARTIAL_WAKE_LOCK`（`Velora:nav-guide`，4 小时上限、仅失效时于心跳续持；`stop()` / `failGuideStart()` / `detach()` 严格释放，巡航期绝不持锁）；宿主 `ON_STOP`/`ON_START` 联动 `guideManager?.onBackground()`/`onForeground()`；`TtsPlayer` 设置 `AudioAttributes(USAGE_ASSISTANCE_NAVIGATION_GUIDANCE, CONTENT_TYPE_SPEECH)` 并申请/按播完、报错、取消与 `stop()` 严格释放 `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK`，新增单次 `IOException` 250ms 快重试与轻量 `[TTS]` 埋点。
+  2. **精简播报 1A 实距 4 档 + 2A 非打断调度**（`NavVoiceText.kt`、新增 `CompactTtsDispatcher.kt`、`BaiduNavSource.kt`，登记 `CE-014`）：`resolveVoiceDistance` 改为 `1000 / 500 / 200 / 50 m` 四档宽间距并按实距取整；新增纯 JVM `CompactTtsDispatcher` 在 `BaiduNavSource.attachVoice` 替换原 `collectLatest + speaker.stop()`，走 `speakAndWait` 播完当前句、单待播槽覆盖防积压、同转向防连报冷却与 6s 过期丢弃，仅到达/偏航或 `≤100 m` 紧迫新路口立即抢占；百度原生队列与模板零改动。
+  3. **多音字与生僻地名 3A 读音引导**（`VoiceConfig.kt`、`NavSpeaker.kt`、`NativeTtsDispatcher.kt`、`TtsPlayer.kt`、`BaiduNavSource.kt`）：`BaiduTtsTextSanitizer` 剥离 `(lu4)` 等拼音标注前先提取 `PolyphonicHint` 经 `NativeTtsDispatcher` 透传；`TtsPlayer` 新增 `formatNumberedPinyin` 与精确整词生僻地名表（含「甪直」「甪里」「浒墅关」「六安」「莘庄」等），在 `user` 指令追加读音引导且自动与词表去重。
+  4. **单测**（新增 `CompactTtsDispatcherTest.kt`，更新 `NavVoiceTextTest.kt`、`TtsStyleInstructionTest.kt`、`VoiceConfigTest.kt`、`NativeTtsDispatcherTest.kt`）：净增 +8 条单测。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **407 / 405 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 `v3.2.6` 基线 399 / 397 净增 +8）。
+  - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出本地签名包 `Vela-v3.2.7-public.apk`（`125,489,179` bytes / 119.68 MiB，SHA-256 `992B62A6673D4B07FD517A97378BF54C11E2641D6A101B66088B986ED3FEDCCC`）。
+  - **【未验证（等待真机 / 实车路测）】**：精简播报 4 档节奏与连续路口不掐断路名的实车听感、MiMo-V2.5-TTS 对「甪直」等生僻地名 `user` 提示的实听服从度，以及锁屏导航 1–3 分钟以上在三星 S24（配合系统电池“不受限制”）上的持续播报稳定性均待装包实车复测。
+
+### 4.19 待办（截至 2026-12-24）
+
+- `v3.2.7`（56）已推送 `origin` 并发布 GitHub Release `v3.2.7`（`Vela-v3.2.7-public.apk`）；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
