@@ -63,6 +63,14 @@ class VoiceConfigTest {
         val r2 = BaiduTtsTextSanitizer.sanitize("前方进入沪渝高速(G50)（东向）")
         assertEquals("前方进入沪渝高速(G50)（东向）", r2.text)
         assertFalse(r2.playBeep)
+        assertTrue(r2.polyphonicHints.isEmpty())
+
+        val r3 = BaiduTtsTextSanitizer.sanitize("前方300米右转进入甪(lu4)直大道，经过银行（hang2）")
+        assertEquals("前方300米右转进入甪直大道，经过银行", r3.text)
+        assertEquals(
+            listOf(PolyphonicHint("甪", "lu4"), PolyphonicHint("行", "hang2")),
+            r3.polyphonicHints,
+        )
     }
 
     @Test

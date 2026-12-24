@@ -10,9 +10,13 @@ interface NavSpeaker {
 
     /**
      * Synthesize and play [text], suspending until playback finishes or is stopped.
-     * Used by the Baidu native TTS queue so consecutive non-preempt prompts play in order.
+     * Used by navigation TTS queues so consecutive non-preempt prompts play in order.
      */
-    suspend fun speakAndWait(text: String, enabled: Boolean): Boolean {
+    suspend fun speakAndWait(
+        text: String,
+        enabled: Boolean,
+        polyphonicHints: List<PolyphonicHint> = emptyList(),
+    ): Boolean {
         speak(text, enabled)
         return enabled && text.isNotBlank()
     }

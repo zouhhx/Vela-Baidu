@@ -23,6 +23,7 @@ class NativeTtsDispatcher(
     private val scope: CoroutineScope,
     private val clockMs: () -> Long = { System.currentTimeMillis() },
     private val onSpeakAndWait: suspend (String) -> Boolean,
+    private val onSpeakWithHints: (suspend (String, List<PolyphonicHint>) -> Boolean)? = null,
     private val onStopCurrent: () -> Unit,
     private val onBeep: () -> Unit,
     private val onPlayStateChanged: (Boolean) -> Unit = {},
@@ -36,6 +37,7 @@ class NativeTtsDispatcher(
         val text: String,
         val enqueuedAtMs: Long,
         val playBeepBefore: Boolean,
+        val polyphonicHints: List<PolyphonicHint> = emptyList(),
     )
 
     private val lock = Any()
@@ -92,7 +94,14 @@ class NativeTtsDispatcher(
                 }
                 shouldStopCurrent = false
             }
-            queue.addLast(QueuedSpeech(sanitized.text, now, sanitized.playBeep))
+            queue.addLast(
+                QueuedSpeech(
+                    text = sanitized.text,
+                    enqueuedAtMs = now,
+                    playBeepBefore = sanitized.playBeep,
+                    polyphonicHints = sanitized.polyphonicHints,
+                ),
+            )
         }
         if (shouldStopCurrent) {
             cancelActivePlayback()
@@ -164,7 +173,14 @@ class NativeTtsDispatcher(
                 isPlaying = true
                 runCatching { onPlayStateChanged(true) }
                 val job = scope.launch {
-                    runCatching { onSpeakAndWait(next.text) }
+                    runCatching {
+                        val withHints = onSpeakWithHints
+                        if (withHints != null) {
+                            withHints(next.text, next.polyphonicHints)
+                        } else {
+                            onSpeakAndWait(next.text)
+                        }
+                    }
                 }
                 synchronized(lock) { activePlayJob = job }
                 try {

@@ -1,10 +1,12 @@
 package com.zouhu.speedlimit.data.nav
 
 import android.app.Activity
+import android.content.Context
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.Message
+import android.os.PowerManager
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -39,6 +41,7 @@ import com.zouhu.speedlimit.domain.model.NavTurn
 import com.zouhu.speedlimit.domain.model.NavUiState
 import com.zouhu.speedlimit.domain.model.TrafficLightState
 import com.zouhu.speedlimit.data.audio.BeepPlayer
+import com.zouhu.speedlimit.data.tts.CompactTtsDispatcher
 import com.zouhu.speedlimit.data.tts.NativeTtsDispatcher
 import com.zouhu.speedlimit.data.tts.NavSpeaker
 import com.zouhu.speedlimit.data.tts.VoiceConfig
@@ -53,7 +56,6 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -138,6 +140,7 @@ class BaiduNavSource : NavSource {
             nativeTtsDispatcher?.stopAll()
         }
         if (!enabled || normSource != VoiceConfig.SOURCE_COMPACT) {
+            compactTtsDispatcher?.stopAll()
             runCatching { speaker?.stop() }
         }
         if (naviInited) {
@@ -366,10 +369,14 @@ class BaiduNavSource : NavSource {
      */
     private val voiceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var voiceJob: Job? = null
+    private var compactTtsDispatcher: CompactTtsDispatcher? = null
     private var nativeTtsDispatcher: NativeTtsDispatcher? = null
     private val nativeBeepPlayer = BeepPlayer()
     @Volatile
     private var nativeTtsRegistered = false
+
+    private val wakeLockLock = Any()
+    private var navWakeLock: PowerManager.WakeLock? = null
 
     @Volatile
     private var speaker: NavSpeaker? = null
@@ -399,6 +406,8 @@ class BaiduNavSource : NavSource {
     @Volatile
     private var guideResumed = false
     @Volatile
+    private var guideInBackground = false
+    @Volatile
     private var currentRoad: String = ""
     @Volatile
     private var remainLights: Int = 0
@@ -424,16 +433,40 @@ class BaiduNavSource : NavSource {
     fun attachVoice(speaker: NavSpeaker, enabled: () -> Boolean) {
         this.speaker = speaker
         voiceJob?.cancel()
+        compactTtsDispatcher?.close()
         nativeTtsDispatcher?.close()
+        compactTtsDispatcher = CompactTtsDispatcher(
+            scope = voiceScope,
+            onSpeakAndWait = { text ->
+                speaker.speakAndWait(
+                    text = text,
+                    enabled = enabled() &&
+                        guideActive &&
+                        voiceSource == VoiceConfig.SOURCE_COMPACT,
+                )
+            },
+            onStopCurrent = { runCatching { speaker.stop() } },
+            onTrace = { msg -> NavTrace.log("TTS", msg) },
+        )
         nativeTtsDispatcher = NativeTtsDispatcher(
             scope = voiceScope,
             onSpeakAndWait = { text ->
                 speaker.speakAndWait(
-                    text,
-                    enabled() &&
+                    text = text,
+                    enabled = enabled() &&
                         guideActive &&
                         voiceSource == VoiceConfig.SOURCE_BAIDU_NATIVE &&
                         baiduVoiceMode != VoiceConfig.BAIDU_MODE_MUTE,
+                )
+            },
+            onSpeakWithHints = { text, hints ->
+                speaker.speakAndWait(
+                    text = text,
+                    enabled = enabled() &&
+                        guideActive &&
+                        voiceSource == VoiceConfig.SOURCE_BAIDU_NATIVE &&
+                        baiduVoiceMode != VoiceConfig.BAIDU_MODE_MUTE,
+                    polyphonicHints = hints,
                 )
             },
             onStopCurrent = { runCatching { speaker.stop() } },
@@ -445,17 +478,16 @@ class BaiduNavSource : NavSource {
         )
         voiceJob = voiceScope.launch {
             _state.map { navVoiceCue(it) }
-                // Dedupe strictly by cue.key so distance ticks inside the 550..1000 m band
-                // (whose rounded text changes from 700 m to 600 m) never interrupt or repeat.
+                // Dedupe by cue.key so distance ticks inside the same announcement band
+                // never trigger redundant submissions; CompactTtsDispatcher handles non-interrupting
+                // playback, same-turn cooldown, and urgent preemption.
                 .distinctUntilChangedBy { it?.key }
-                .collectLatest { cue ->
-                    if (cue == null) return@collectLatest
+                .collect { cue ->
+                    if (cue == null) return@collect
                     // Stay completely hands-off while Baidu native TTS owns the speaker so
                     // compact turn ticks never cut off native speech.
-                    if (voiceSource != VoiceConfig.SOURCE_COMPACT || !enabled()) return@collectLatest
-                    // A new instruction supersedes the previous one; do not talk over it.
-                    runCatching { speaker.stop() }
-                    runCatching { speaker.speak(cue.text, true) }
+                    if (voiceSource != VoiceConfig.SOURCE_COMPACT || !enabled()) return@collect
+                    compactTtsDispatcher?.submit(cue)
                 }
         }
     }
@@ -463,6 +495,8 @@ class BaiduNavSource : NavSource {
     fun detachVoice() {
         voiceJob?.cancel()
         voiceJob = null
+        compactTtsDispatcher?.close()
+        compactTtsDispatcher = null
         nativeTtsDispatcher?.close()
         nativeTtsDispatcher = null
         nativeBeepPlayer.release()
@@ -496,6 +530,7 @@ class BaiduNavSource : NavSource {
     fun detach() {
         NavTrace.log("DETACH", "activity=${activity?.javaClass?.simpleName}")
         if (guideActive || guideManager != null) stop()
+        releaseNavWakeLock("detach")
         lifecycleObserver?.let { observer ->
             lifecycleOwner?.lifecycle?.removeObserver(observer)
         }
@@ -520,6 +555,22 @@ class BaiduNavSource : NavSource {
                         runCatching { guideManager?.onPause() }
                             .onFailure { Log.w(TAG, "guide onPause failed: ${it.message}") }
                         guideResumed = false
+                    }
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    if (guideActive && guideStarted && !guideInBackground) {
+                        guideInBackground = true
+                        runCatching { guideManager?.onBackground() }
+                            .onFailure { Log.w(TAG, "guide onBackground failed: ${it.message}") }
+                        NavTrace.log("GUIDE", "onBackground")
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (guideActive && guideStarted && guideInBackground) {
+                        guideInBackground = false
+                        runCatching { guideManager?.onForeground() }
+                            .onFailure { Log.w(TAG, "guide onForeground failed: ${it.message}") }
+                        NavTrace.log("GUIDE", "onForeground")
                     }
                 }
                 Lifecycle.Event.ON_RESUME -> {
@@ -903,11 +954,13 @@ class BaiduNavSource : NavSource {
     private fun failGuideStart(reason: String): Boolean {
         stopHeartbeat()
         cancelRestoreVerify()
+        releaseNavWakeLock("start-failed:$reason")
         val manager = guideManager
         guideManager = null
         guideActive = false
         guideStarted = false
         guideResumed = false
+        guideInBackground = false
         guideSession++
         if (manager != null) {
             runCatching { manager.removeNaviListener(naviListener) }
@@ -1006,6 +1059,8 @@ class BaiduNavSource : NavSource {
             guideActive = true
             guideStarted = false
             guideResumed = false
+            guideInBackground = false
+            acquireNavWakeLock(a.applicationContext, "startGuide")
             _guideView.value = view
             _active.value = true
             _status.value = "导航启动中…"
@@ -1046,11 +1101,55 @@ class BaiduNavSource : NavSource {
      * uncaught handler never runs, but the last line in nav-trace.log tells us
      * whether the process died before onCreate, after layout, or during onStart.
      */
+    private fun acquireNavWakeLock(context: Context, reason: String) {
+        val acquired = synchronized(wakeLockLock) {
+            val pm = context.applicationContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
+                ?: return@synchronized false
+            val wl = navWakeLock ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, NAV_WAKELOCK_TAG).apply {
+                setReferenceCounted(false)
+                navWakeLock = this
+            }
+            if (!wl.isHeld) {
+                runCatching {
+                    wl.acquire(NAV_WAKELOCK_TIMEOUT_MS)
+                    true
+                }.getOrDefault(false)
+            } else {
+                false
+            }
+        }
+        if (acquired) {
+            NavTrace.log("GUIDE", "wakeLock acquired reason=$reason")
+        }
+    }
+
+    private fun releaseNavWakeLock(reason: String) {
+        val released = synchronized(wakeLockLock) {
+            val wl = navWakeLock.also { navWakeLock = null } ?: return@synchronized false
+            if (wl.isHeld) {
+                runCatching {
+                    wl.release()
+                    true
+                }.getOrDefault(false)
+            } else {
+                false
+            }
+        }
+        if (released) {
+            NavTrace.log("GUIDE", "wakeLock released reason=$reason")
+        }
+    }
+
     private fun startHeartbeat() {
         stopHeartbeat()
         val runnable = object : Runnable {
             override fun run() {
                 if (!guideActive) return
+                // Renew only if the finite WakeLock expired on a 4h+ drive; zero Binder IPC otherwise.
+                val needsRenew = synchronized(wakeLockLock) { navWakeLock?.isHeld == false }
+                if (needsRenew) {
+                    activity?.applicationContext?.let { acquireNavWakeLock(it, "heartbeat-renew") }
+                }
                 val v = _guideView.value
                 NavTrace.log(
                     "HEARTBEAT",
@@ -1249,7 +1348,9 @@ class BaiduNavSource : NavSource {
             guideActive = false
             guideStarted = false
             guideResumed = false
+            guideInBackground = false
             guideSession++
+            releaseNavWakeLock("stop")
             _guideView.value = null
             if (manager != null) {
                 // P1 timing, part 1: drop the navi layers while the engine is still alive.
@@ -1320,6 +1421,7 @@ class BaiduNavSource : NavSource {
             lastLimit = Int.MIN_VALUE
             _status.value = "导航已结束"
             // Cut any instruction that is still playing; navigation is over.
+            compactTtsDispatcher?.stopAll()
             nativeTtsDispatcher?.stopAll()
             mainHandler.post { runCatching { speaker?.stop() } }
         } finally {
@@ -1558,6 +1660,8 @@ class BaiduNavSource : NavSource {
     private companion object {
         const val TAG = "VeloraNav"
         const val EXIT_OVERVIEW_HANDOVER_FALLBACK_MS = 640L
+        const val NAV_WAKELOCK_TAG = "Velora:nav-guide"
+        const val NAV_WAKELOCK_TIMEOUT_MS = 4L * 60L * 60L * 1000L
     }
 }
 

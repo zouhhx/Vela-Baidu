@@ -122,4 +122,30 @@ class NativeTtsDispatcherTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun forwardsExtractedPolyphonicHintsToSpeakerCallback() = runBlocking {
+        val received = CopyOnWriteArrayList<Pair<String, List<PolyphonicHint>>>()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val dispatcher = NativeTtsDispatcher(
+            scope = scope,
+            onSpeakAndWait = { true },
+            onSpeakWithHints = { text, hints ->
+                received.add(text to hints)
+                true
+            },
+            onStopCurrent = {},
+            onBeep = {},
+        )
+        try {
+            assertTrue(dispatcher.submit("前方300米右转进入甪(lu4)直大道", preempt = false))
+            assertEquals(
+                listOf("前方300米右转进入甪直大道" to listOf(PolyphonicHint("甪", "lu4"))),
+                received,
+            )
+        } finally {
+            dispatcher.close()
+            scope.cancel()
+        }
+    }
 }
