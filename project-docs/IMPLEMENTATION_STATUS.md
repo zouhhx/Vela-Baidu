@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.2.7 / versionCode 56**（发行 tag `v3.2.7`，2026-12-24，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.2.8 / versionCode 57**（发行 tag `v3.2.8`，2026-12-25，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.2.7 / 56）
+## 2. 当前发版基线事实（v3.2.8 / 57）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.2.7"` / `versionCode 56`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.2.7`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.7`）；历史 tag `v3.2.6`（`2a31dcc`）/`v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.2.8"` / `versionCode 57`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.2.8`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.8`）；历史 tag `v3.2.7`（`8ad814f`）/`v3.2.6`（`2a31dcc`）/`v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 自动化基线 | JVM **407 / 405 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；v3.2.7/56 较 v3.2.6 净增 +8 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.7-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.7`；`125,489,179` bytes / 119.68 MiB，SHA-256 `992B62A6673D4B07FD517A97378BF54C11E2641D6A101B66088B986ED3FEDCCC`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **414 / 412 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；v3.2.8/57 较 v3.2.7 净增 +7 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.8-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.8`；`125,505,563` bytes / 119.69 MiB，SHA-256 `F8F043DA411B2DAB274738EF85217C437B5992D644BD07046AEB350EFF415BAE`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -353,6 +353,20 @@
   - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出本地签名包 `Vela-v3.2.7-public.apk`（`125,489,179` bytes / 119.68 MiB，SHA-256 `992B62A6673D4B07FD517A97378BF54C11E2641D6A101B66088B986ED3FEDCCC`）。
   - **【未验证（等待真机 / 实车路测）】**：精简播报 4 档节奏与连续路口不掐断路名的实车听感、MiMo-V2.5-TTS 对「甪直」等生僻地名 `user` 提示的实听服从度，以及锁屏导航 1–3 分钟以上在三星 S24（配合系统电池“不受限制”）上的持续播报稳定性均待装包实车复测。
 
-### 4.19 待办（截至 2026-12-24）
+### 4.19 v3.2.8（versionCode 57，tag `v3.2.8`，代码提交 `53da13b`）导航车道中途消失修复、高架桥下观测与多候选限速择优、巡航静止航向保持（2026-12-25，登记 `CE-016`）
 
-- `v3.2.7`（56）已推送 `origin` 并发布 GitHub Release `v3.2.7`（`Vela-v3.2.7-public.apk`）；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（已通过双端单测、`assembleDebug` 与 `tools/release-apk.ps1` 签名核验，已推送 `origin` 并发布 GitHub Release `v3.2.8`；实车表现【未验证】）。
+- **背景**：2026-12-25 实车导航/巡航日志与 14:00 截图定位出 3 项可改进问题：① `13:59:52` 百度 SDK 正常下发长江中路 × 第二大道 4 车道，但 `14:00:03` 距庆丰西路跨越 ~1.5 km 时转向预览图标从 `STRAIGHT` 切换为 `RIGHT`，触发 `BaiduNavSource.onGuideInfoUpdate` 的 `maneuverChanged` 强行将 `lanes` 清空长达 59 秒（精确复现 14:00 截图）；② 高架桥下地面行驶时纯 2D HTTP `/api_cruise` 缺乏高程与桥上/桥下观测日志，且 2D 重叠的高架/地面多候选未利用导航引擎已知道路限速择优；③ 巡航等红灯静止（`speed=0`、`hasBearing=false`）时 `selectCruiseRouteByHeading` 直接回退 `routes[0]`。
+- **实际改动**：
+  1. **P0 修复导航车道中途消失**（`BaiduNavSource.kt`，登记 `CE-016`）：抽出纯函数 `resolveNavGuideTurnUpdate`，移除 `onGuideInfoUpdate` 按 `maneuverChanged` 抢清 `lanes` 的逻辑，车道显隐交还 `onLaneInfoUpdate(SHOW/UPDATE/HIDE)` + 偏航 + 到达 + 退导航；`info.roadName` 为空时优先保留上帧转向路名再回退 `currentRoad`；`[LANE]` 日志追加 `parsed=` 计数。
+  2. **P1 高架桥下观测与导航态多候选限速相容择优**（`BaiduNavSource.kt`、`AppGraph.kt`、`SpeedLimitProvider.kt`、`MergedBaiduProvider.kt`、`BaiduCruiseProvider.kt`、`BaiduMappers.kt`）：接入 `IBNaviListener.onMainSideBridgeUpdate` 只读 `[BRIDGE]` 日志与 `BaiduCruiseProvider` 去重 `[CAM]` 日志（记录候选路线限速与 `navLimit`）；导航态 `onSpeedUpdate` 道路限速经 `AppGraph` 透传至 `BaiduMappers.selectRoute`，当 2D 走廊内存在紧密重叠（`meanDist ≤ 25 m`）的高架/地面多候选时优先避开与当前道路限速明显冲突（`≥ navLimit + 20 km/h`）的高架候选（不惩罚低限速相机，不改变分叉走廊占比主判定）。
+  3. **P1 巡航静止航向保持**（`BaiduCruiseProvider.kt`、`BaiduMappers.kt`）：`BaiduCruiseProvider` 保留 90 秒内最近一次有效移动航向（`≥ 1.5 m/s`），在等红灯静止刷新时继续辅助 `selectCruiseRouteByHeading` 择优顺向路线。
+  4. **单测与发版**（`NavMappersTest.kt`、`BaiduMappersTest.kt`、`BaiduCruiseProviderLifecycleTest.kt`、`app/build.gradle`、`CROSS_END_REGISTRY.md`）：净增 +7 条单测；`app/build.gradle` 升至 `3.2.8 / 57`。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **414 / 412 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 `v3.2.7` 基线 407 / 405 净增 +7）。
+  - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出本地签名包 `Vela-v3.2.8-public.apk`（`125,505,563` bytes / 119.69 MiB，SHA-256 `F8F043DA411B2DAB274738EF85217C437B5992D644BD07046AEB350EFF415BAE`）。
+  - **【未验证（等待真机 / 实车路测）】**：导航长直路段途经中间红绿灯不误消车道、高架桥下 `[BRIDGE]`/`[CAM]` 日志与多候选限速择优效果、以及巡航红灯静止顺向择优表现均待实车复测。
+
+### 4.20 待办（截至 2026-12-25）
+
+- `v3.2.8`（57）已推送 `origin` 并发布 GitHub Release `v3.2.8`（`Vela-v3.2.8-public.apk`）；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
