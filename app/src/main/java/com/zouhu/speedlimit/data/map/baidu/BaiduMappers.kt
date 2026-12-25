@@ -21,6 +21,7 @@ object BaiduMappers {
     internal data class MappedCruiseRoad(
         val roadData: RoadData,
         val laneSegments: List<CruiseLaneSegment>,
+        val chosenRouteIndex: Int = 0,
     )
 
     fun toRoadData(
@@ -28,20 +29,37 @@ object BaiduMappers {
         gps: GpsSample,
         now: Long,
         navRouteGcj02: List<Pair<Double, Double>> = emptyList(),
-    ): RoadData = toRoadDataWithLanes(resp, gps, now, navRouteGcj02).roadData
+        navSpeedLimitKmh: Int? = null,
+        fallbackHeadingDeg: Double? = null,
+    ): RoadData = toRoadDataWithLanes(
+        resp = resp,
+        gps = gps,
+        now = now,
+        navRouteGcj02 = navRouteGcj02,
+        navSpeedLimitKmh = navSpeedLimitKmh,
+        fallbackHeadingDeg = fallbackHeadingDeg,
+    ).roadData
 
     internal fun toRoadDataWithLanes(
         resp: BaiduResponse,
         gps: GpsSample,
         now: Long,
         navRouteGcj02: List<Pair<Double, Double>> = emptyList(),
+        navSpeedLimitKmh: Int? = null,
+        fallbackHeadingDeg: Double? = null,
     ): MappedCruiseRoad {
         if (resp.status != 0) {
             return MappedCruiseRoad(RoadData(timestampMs = now, isValid = false), emptyList())
         }
         val routes = resp.result?.routes.orEmpty()
-        val route = selectRoute(routes, navRouteGcj02, gps)
-            ?: return MappedCruiseRoad(RoadData(timestampMs = now, isValid = false), emptyList())
+        val route = selectRoute(
+            routes = routes,
+            navRouteGcj02 = navRouteGcj02,
+            gps = gps,
+            navSpeedLimitKmh = navSpeedLimitKmh,
+            fallbackHeadingDeg = fallbackHeadingDeg,
+        ) ?: return MappedCruiseRoad(RoadData(timestampMs = now, isValid = false), emptyList())
+        val chosenIndex = routes.indexOf(route).coerceAtLeast(0)
         val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
         val parsedCameras = route.camera_list.mapNotNull { c ->
             val (lng, lat) = parsePosOrNull(c.position) ?: return@mapNotNull null
@@ -110,23 +128,26 @@ object BaiduMappers {
             timestampMs = now,
             isValid = true,
         )
-        return MappedCruiseRoad(road, laneSegments)
+        return MappedCruiseRoad(road, laneSegments, chosenIndex)
     }
 
     internal fun selectRoute(
         routes: List<BaiduRoute>,
         navRouteGcj02: List<Pair<Double, Double>>,
         gps: GpsSample? = null,
+        navSpeedLimitKmh: Int? = null,
+        fallbackHeadingDeg: Double? = null,
     ): BaiduRoute? {
         if (routes.isEmpty()) return null
         if (routes.size == 1) return routes.first()
         if (navRouteGcj02.size < 2) {
-            return selectCruiseRouteByHeading(routes, gps)
+            return selectCruiseRouteByHeading(routes, gps, fallbackHeadingDeg)
         }
 
         var bestRoute: BaiduRoute? = null
         var bestRatio = -1.0
         var bestMeanDist = Double.POSITIVE_INFINITY
+        var bestConflict = true
 
         for (candidate in routes) {
             val samples = sampleCandidatePoints(candidate)
@@ -140,15 +161,51 @@ object BaiduMappers {
             }
             val ratio = inCorridor.toDouble() / samples.size
             val meanDist = distSum / samples.size
-            val isBetter = ratio > bestRatio + ROUTE_RATIO_EPSILON ||
-                (kotlin.math.abs(ratio - bestRatio) <= ROUTE_RATIO_EPSILON && meanDist < bestMeanDist)
+            val conflict = hasElevatedLimitConflict(candidate, navSpeedLimitKmh)
+            val isBetter = when {
+                bestRoute == null -> true
+                ratio > bestRatio + ROUTE_RATIO_EPSILON -> true
+                kotlin.math.abs(ratio - bestRatio) <= ROUTE_RATIO_EPSILON -> {
+                    // When two candidates overlap tightly in 2D (vertically stacked elevated vs
+                    // ground road), prefer the one whose speed cameras do not contradict the
+                    // navigation engine's known road speed limit before breaking ties by meanDist.
+                    val bothTightlyStacked =
+                        meanDist <= NAV_STACKED_MAX_MEAN_DIST_M &&
+                        bestMeanDist <= NAV_STACKED_MAX_MEAN_DIST_M
+                    when {
+                        bothTightlyStacked && !conflict && bestConflict -> true
+                        bothTightlyStacked && conflict && !bestConflict -> false
+                        else -> meanDist < bestMeanDist
+                    }
+                }
+                else -> false
+            }
             if (isBetter) {
                 bestRatio = ratio
                 bestMeanDist = meanDist
+                bestConflict = conflict
                 bestRoute = candidate
             }
         }
         return bestRoute ?: routes.first()
+    }
+
+    /**
+     * Conservative elevated-vs-ground conflict signal: returns true only when the navigation
+     * engine reports a known road limit (e.g. 50/60 km/h on a ground road) while every posted
+     * speed camera on this candidate route exceeds it by >= 20 km/h (e.g. 80/100 km/h elevated).
+     * Never penalizes lower-limit cameras (ramps, curves, school zones).
+     */
+    private fun hasElevatedLimitConflict(route: BaiduRoute, navSpeedLimitKmh: Int?): Boolean {
+        val navLimit = navSpeedLimitKmh?.takeIf { it > 0 } ?: return false
+        val camLimits = route.camera_list.mapNotNull { cam ->
+            if (!CameraType.fromBaiduCode(cam.type).isSpeedEnforcement) return@mapNotNull null
+            cam.speed_limit?.takeIf { it > 0 }
+        }
+        if (camLimits.isEmpty()) return false
+        val hasCompatible = camLimits.any { it <= navLimit + ELEVATED_LIMIT_COMPATIBLE_MARGIN_KMH }
+        if (hasCompatible) return false
+        return camLimits.any { it >= navLimit + ELEVATED_LIMIT_CONFLICT_DELTA_KMH }
     }
 
     private fun sampleCandidatePoints(route: BaiduRoute): List<Pair<Double, Double>> {
@@ -246,13 +303,17 @@ object BaiduMappers {
     private fun selectCruiseRouteByHeading(
         routes: List<BaiduRoute>,
         gps: GpsSample?,
+        fallbackHeadingDeg: Double? = null,
     ): BaiduRoute {
-        if (gps == null || !gps.hasSpeed || gps.speedMps < CRUISE_ROUTE_MIN_SPEED_MPS || !gps.hasBearing) {
-            return routes.first()
+        if (gps == null || !gps.hasPosition) return routes.first()
+        val effectiveBearingDeg = when {
+            gps.hasSpeed && gps.speedMps >= CRUISE_ROUTE_MIN_SPEED_MPS && gps.hasBearing -> gps.bearingDeg
+            fallbackHeadingDeg != null && fallbackHeadingDeg.isFinite() -> fallbackHeadingDeg
+            else -> return routes.first()
         }
         val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
         val primary = routes.first()
-        val primaryDiff = initialRouteHeadingDiffDeg(primary, gLat, gLng, gps.bearingDeg)
+        val primaryDiff = initialRouteHeadingDiffDeg(primary, gLat, gLng, effectiveBearingDeg)
             ?: return primary
 
         // Case 1: Baidu's primary route diverges strongly from the car's actual heading
@@ -263,7 +324,7 @@ object BaiduMappers {
             var bestDiff = Double.POSITIVE_INFINITY
             for (i in 1 until routes.size) {
                 val cand = routes[i]
-                val diff = initialRouteHeadingDiffDeg(cand, gLat, gLng, gps.bearingDeg) ?: continue
+                val diff = initialRouteHeadingDiffDeg(cand, gLat, gLng, effectiveBearingDeg) ?: continue
                 if (diff <= CRUISE_ROUTE_STRONG_ALIGN_DEG &&
                     diff + CRUISE_ROUTE_SWITCH_MARGIN_DEG <= primaryDiff &&
                     diff < bestDiff
@@ -290,7 +351,7 @@ object BaiduMappers {
                 var bestDiff = Double.POSITIVE_INFINITY
                 for (i in 1 until routes.size) {
                     val cand = routes[i]
-                    val diff = initialRouteHeadingDiffDeg(cand, gLat, gLng, gps.bearingDeg) ?: continue
+                    val diff = initialRouteHeadingDiffDeg(cand, gLat, gLng, effectiveBearingDeg) ?: continue
                     if (diff > CRUISE_ROUTE_ALIGNED_DEG) continue
                     val hasLanes = CruiseLaneTracker.selectActiveLanes(
                         extractCruiseLaneSegments(cand),
@@ -468,6 +529,9 @@ private const val NAV_CAMERA_CORRIDOR_M = 45.0
 private const val NAV_INTERVAL_CORRIDOR_M = 60.0
 private const val ROUTE_SAMPLE_LIMIT = 24
 private const val ROUTE_RATIO_EPSILON = 1e-3
+private const val NAV_STACKED_MAX_MEAN_DIST_M = 25.0
+private const val ELEVATED_LIMIT_CONFLICT_DELTA_KMH = 20
+private const val ELEVATED_LIMIT_COMPATIBLE_MARGIN_KMH = 10
 private const val CRUISE_ROUTE_MIN_SPEED_MPS = 1.5
 private const val CRUISE_ROUTE_MISALIGNED_DEG = 45.0
 private const val CRUISE_ROUTE_STRONG_ALIGN_DEG = 30.0

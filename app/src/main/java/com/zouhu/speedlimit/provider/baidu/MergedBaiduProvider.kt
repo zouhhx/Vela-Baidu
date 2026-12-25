@@ -174,6 +174,12 @@ class MergedBaiduProvider(
         horizon.updateNavRoute(route)
     }
 
+    override fun updateNavSpeedLimit(limitKmh: Int?) {
+        if (closed) return
+        http.updateNavSpeedLimit(limitKmh)
+        horizon.updateNavSpeedLimit(limitKmh)
+    }
+
     /**
      * Called when AppGraph replaces this provider, not when the network drops. The old
      * code only disconnected the children; the two `combine` collectors kept the merged

@@ -601,4 +601,70 @@ class BaiduCruiseProviderLifecycleTest {
             scope.cancel()
         }
     }
+
+    @Test
+    fun `provider propagates nav speed limit to disambiguate stacked elevated vs ground routes`() {
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(31.0, 121.0)
+        val dLng100m = 100.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val dLat1m = 1.0 / 111_320.0
+        val stackedResp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(
+                total = 2,
+                routes = listOf(
+                    BaiduRoute(
+                        route_id = "r0-elevated",
+                        steps = listOf(
+                            BaiduStep(path = "$gLng,${gLat + dLat1m * 3.0};${gLng + dLng100m * 5.0},${gLat + dLat1m * 3.0}"),
+                        ),
+                        camera_list = listOf(
+                            BaiduCamera(
+                                type = 1,
+                                speed_limit = 80,
+                                position = "${gLng + dLng100m * 2.0},${gLat + dLat1m * 3.0}",
+                                linkid = 11L,
+                            ),
+                        ),
+                    ),
+                    BaiduRoute(
+                        route_id = "r1-ground",
+                        steps = listOf(
+                            BaiduStep(path = "$gLng,${gLat + dLat1m * 8.0};${gLng + dLng100m * 5.0},${gLat + dLat1m * 8.0}"),
+                        ),
+                        camera_list = listOf(
+                            BaiduCamera(
+                                type = 1,
+                                speed_limit = 50,
+                                position = "${gLng + dLng100m * 2.0},${gLat + dLat1m * 8.0}",
+                                linkid = 22L,
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val api = object : CruiseRoadApi {
+            override fun detection(track: List<GpsSample>): BaiduResponse = stackedResp
+            override fun refresh(track: List<GpsSample>): BaiduResponse = stackedResp
+            override fun cancelCurrent() = Unit
+        }
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+        var clock = System.currentTimeMillis()
+        val provider = provider(api, scope) { clock }
+        try {
+            val (bdStartLat, bdStartLng) = CoordUtil.gcj02ToBd09(gLat, gLng)
+            val (bdEndLat, bdEndLng) = CoordUtil.gcj02ToBd09(gLat, gLng + dLng100m * 5.0)
+            provider.updateNavRoute(listOf(NavPoint(bdStartLat, bdStartLng), NavPoint(bdEndLat, bdEndLng)))
+            provider.updateNavSpeedLimit(50)
+
+            provider.connect()
+            provider.startCruise()
+            provider.updateLocation(validSample(clock))
+            waitUntil { provider.observeRoadData().value.cameraSpeedLimit == 50 }
+            assertEquals("r1-ground", provider.observeRoadData().value.roadId)
+        } finally {
+            provider.stopCruise()
+            scope.cancel()
+        }
+    }
 }

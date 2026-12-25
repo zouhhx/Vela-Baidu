@@ -495,4 +495,181 @@ class BaiduMappersTest {
         assertEquals("r0-straight-empty", road.roadId)
         assertTrue(road.lanes.isEmpty())
     }
+
+    @Test
+    fun `nav route selection prefers ground candidate over stacked elevated candidate when nav limit conflicts`() {
+        val now = 1_700_000_000_000L
+        val gps = GpsSample(
+            latitude = 31.3000,
+            longitude = 120.9500,
+            speedMps = 12.0,
+            bearingDeg = 90.0,
+            accuracyM = 5f,
+            timestampMs = now,
+            hasFix = true,
+            hasAccuracy = true,
+            hasSpeed = true,
+            hasBearing = true,
+            source = LocationSource.GPS,
+        )
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
+        val dLng100m = 100.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val dLat1m = 1.0 / 111_320.0
+
+        val navRoute = listOf(gLat to gLng, gLat to (gLng + dLng100m * 5.0))
+        // Stacked vertically: elevated candidate is 3 m off 2D polyline with 80 km/h camera;
+        // ground candidate is 9 m off 2D polyline with 50 km/h camera.
+        val elevatedCandidate = BaiduRoute(
+            route_id = "r0-elevated",
+            steps = listOf(
+                BaiduStep(path = "$gLng,${gLat + dLat1m * 3.0};${gLng + dLng100m * 5.0},${gLat + dLat1m * 3.0}"),
+            ),
+            camera_list = listOf(
+                BaiduCamera(
+                    type = 1,
+                    speed_limit = 80,
+                    position = "${gLng + dLng100m * 2.0},${gLat + dLat1m * 3.0}",
+                    linkid = 101L,
+                    offset = 10,
+                ),
+            ),
+        )
+        val groundCandidate = BaiduRoute(
+            route_id = "r1-ground",
+            steps = listOf(
+                BaiduStep(path = "$gLng,${gLat + dLat1m * 9.0};${gLng + dLng100m * 5.0},${gLat + dLat1m * 9.0}"),
+            ),
+            camera_list = listOf(
+                BaiduCamera(
+                    type = 1,
+                    speed_limit = 50,
+                    position = "${gLng + dLng100m * 2.0},${gLat + dLat1m * 9.0}",
+                    linkid = 202L,
+                    offset = 10,
+                ),
+            ),
+        )
+        val resp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(total = 2, routes = listOf(elevatedCandidate, groundCandidate)),
+        )
+
+        // Driving on ground road (nav road limit = 50) -> avoid elevated 80 km/h candidate.
+        val groundRoad = BaiduMappers.toRoadData(resp, gps, now, navRoute, navSpeedLimitKmh = 50)
+        assertEquals("r1-ground", groundRoad.roadId)
+        assertEquals(50, groundRoad.cameraSpeedLimit)
+
+        // Driving on elevated road (nav road limit = 80) -> keep closer elevated candidate.
+        val elevatedRoad = BaiduMappers.toRoadData(resp, gps, now, navRoute, navSpeedLimitKmh = 80)
+        assertEquals("r0-elevated", elevatedRoad.roadId)
+        assertEquals(80, elevatedRoad.cameraSpeedLimit)
+    }
+
+    @Test
+    fun `nav route corridor ratio still dominates over speed limit compatibility on diverging branch`() {
+        val now = 1_700_000_000_000L
+        val gps = GpsSample(
+            latitude = 31.3000,
+            longitude = 120.9500,
+            speedMps = 12.0,
+            bearingDeg = 90.0,
+            accuracyM = 5f,
+            timestampMs = now,
+            hasFix = true,
+            hasAccuracy = true,
+            hasSpeed = true,
+            hasBearing = true,
+            source = LocationSource.GPS,
+        )
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
+        val dLng100m = 100.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val dLat100m = 100.0 / 111_320.0
+
+        val navRoute = listOf(gLat to gLng, gLat to (gLng + dLng100m * 5.0))
+        val onCorridor = BaiduRoute(
+            route_id = "r0-on-route",
+            steps = listOf(BaiduStep(path = "$gLng,$gLat;${gLng + dLng100m * 5.0},$gLat")),
+            camera_list = listOf(
+                BaiduCamera(type = 1, speed_limit = 80, position = "${gLng + dLng100m * 2.0},$gLat", linkid = 1L),
+            ),
+        )
+        val offCorridor = BaiduRoute(
+            route_id = "r1-off-route",
+            steps = listOf(BaiduStep(path = "$gLng,$gLat;$gLng,${gLat + dLat100m * 5.0}")),
+            camera_list = listOf(
+                BaiduCamera(type = 1, speed_limit = 50, position = "$gLng,${gLat + dLat100m * 2.0}", linkid = 2L),
+            ),
+        )
+        val resp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(total = 2, routes = listOf(offCorridor, onCorridor)),
+        )
+
+        val road = BaiduMappers.toRoadData(resp, gps, now, navRoute, navSpeedLimitKmh = 50)
+        assertEquals("r0-on-route", road.roadId)
+    }
+
+    @Test
+    fun `stationary cruise uses retained fallback heading to pick aligned route with lanes`() {
+        val now = 1_700_000_000_000L
+        // Stopped at red light: speed=0, hasBearing=false.
+        val stationaryGps = GpsSample(
+            latitude = 31.2685,
+            longitude = 120.8600,
+            speedMps = 0.0,
+            bearingDeg = 0.0,
+            accuracyM = 5f,
+            timestampMs = now,
+            hasFix = true,
+            hasAccuracy = true,
+            hasSpeed = true,
+            hasBearing = false,
+            source = LocationSource.GPS,
+        )
+        val (gLat, gLng) = CoordUtil.wgs84ToGcj02(stationaryGps.latitude, stationaryGps.longitude)
+        val dLng100m = 100.0 / (111_320.0 * kotlin.math.cos(Math.toRadians(gLat)))
+        val dLat100m = 100.0 / 111_320.0
+
+        val turnedNorthPrimary = BaiduRoute(
+            route_id = "r0-north",
+            steps = listOf(BaiduStep(path = "$gLng,$gLat;$gLng,${gLat + dLat100m * 2.0}")),
+        )
+        val alignedEastSecondary = BaiduRoute(
+            route_id = "r1-east",
+            steps = listOf(
+                BaiduStep(
+                    path = "$gLng,$gLat;${gLng + dLng100m * 2.0},$gLat",
+                    guidance = BaiduGuidance(
+                        visual_instructions = listOf(
+                            BaiduVisualInstruction(
+                                distance_to_origin = 150,
+                                position = "${gLng + dLng100m * 1.5},$gLat",
+                                lane_info = listOf(
+                                    BaiduLaneInfo(
+                                        position = "${gLng + dLng100m * 0.2},$gLat",
+                                        hide_position = "${gLng + dLng100m * 1.5},$gLat",
+                                        lanes = listOf(
+                                            BaiduLane(direction_highlight = listOf(BaiduLaneDirectionHighlight(1, true))),
+                                        ),
+                                    ),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+        )
+        val resp = BaiduResponse(
+            status = 0,
+            result = BaiduResult(total = 2, routes = listOf(turnedNorthPrimary, alignedEastSecondary)),
+        )
+
+        // Without fallback heading, stationary GPS falls back to routes[0].
+        assertEquals("r0-north", BaiduMappers.toRoadData(resp, stationaryGps, now).roadId)
+
+        // With retained pre-stop eastbound heading (90 deg), keeps aligned eastbound route and lanes.
+        val road = BaiduMappers.toRoadData(resp, stationaryGps, now, fallbackHeadingDeg = 90.0)
+        assertEquals("r1-east", road.roadId)
+        assertEquals(1, road.lanes.size)
+    }
 }

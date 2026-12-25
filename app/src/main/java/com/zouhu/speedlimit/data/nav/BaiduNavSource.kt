@@ -417,6 +417,8 @@ class BaiduNavSource : NavSource {
     private var lastSpeed = Int.MIN_VALUE
     @Volatile
     private var lastLimit = Int.MIN_VALUE
+    @Volatile
+    private var lastBridgeType = Int.MIN_VALUE
     private var heartbeat: Runnable? = null
     private var restoreVerifyTask: Runnable? = null
     private var stopping = false
@@ -962,6 +964,7 @@ class BaiduNavSource : NavSource {
         guideResumed = false
         guideInBackground = false
         guideSession++
+        AppGraph.updateNavSpeedLimit(null)
         if (manager != null) {
             runCatching { manager.removeNaviListener(naviListener) }
                 .onFailure { NavTrace.log("GUIDE", "failGuideStart removeNaviListener threw ${it.javaClass.simpleName}") }
@@ -1060,6 +1063,8 @@ class BaiduNavSource : NavSource {
             guideStarted = false
             guideResumed = false
             guideInBackground = false
+            lastBridgeType = Int.MIN_VALUE
+            AppGraph.updateNavSpeedLimit(null)
             acquireNavWakeLock(a.applicationContext, "startGuide")
             _guideView.value = view
             _active.value = true
@@ -1419,6 +1424,8 @@ class BaiduNavSource : NavSource {
             lastTurnIconName = null
             lastSpeed = Int.MIN_VALUE
             lastLimit = Int.MIN_VALUE
+            lastBridgeType = Int.MIN_VALUE
+            AppGraph.updateNavSpeedLimit(null)
             _status.value = "导航已结束"
             // Cut any instruction that is still playing; navigation is over.
             compactTtsDispatcher?.stopAll()
@@ -1479,7 +1486,9 @@ class BaiduNavSource : NavSource {
         override fun onGuideInfoUpdate(info: BNaviInfo?, panel: GuidePanelMessage?) = guardedActive("onGuideInfoUpdate") { session ->
             if (info == null) return@guardedActive
             val nextManeuver = parseNavManeuver(info.turnIconName)
-            val nextRoad = info.roadName ?: currentRoad
+            val nextRoad = info.roadName?.takeIf { it.isNotBlank() }
+                ?: _state.value.turn?.roadName?.takeIf { it.isNotBlank() }
+                ?: currentRoad
             if (info.turnIconName != lastTurnIconName) {
                 lastTurnIconName = info.turnIconName
                 NavTrace.log(
@@ -1488,16 +1497,12 @@ class BaiduNavSource : NavSource {
                 )
             }
             updateForSession(session) {
-                // Lane guidance is only valid for the junction it was sent for. When the
-                // manoeuvre changes (we cleared a junction and the card moved on to the
-                // next one) the previous lane row must go, otherwise old lanes sit under
-                // a new turn instruction and look wrong.
-                val maneuverChanged = it.turn != null &&
-                    (it.turn.maneuver != nextManeuver || it.turn.roadName != nextRoad)
-                it.copy(
-                    navState = if (it.arrived) NavState.ARRIVED else NavState.TURN,
-                    turn = NavTurn(info.distance, nextRoad, nextManeuver),
-                    lanes = if (maneuverChanged) emptyList() else it.lanes,
+                resolveNavGuideTurnUpdate(
+                    current = it,
+                    distanceM = info.distance,
+                    rawRoadName = info.roadName,
+                    fallbackCurrentRoad = currentRoad,
+                    turnIconName = info.turnIconName,
                 )
             }
         }
@@ -1513,18 +1518,16 @@ class BaiduNavSource : NavSource {
         override fun onLaneInfoUpdate(action: IBNaviListener.Action?, items: MutableList<BNavLineItem>?) =
             guardedActive("onLaneInfoUpdate") { session ->
                 val names = items.orEmpty().map { it.resName }
-                // Raw resource names are the only way to tell "SDK recommends these
-                // lanes" from "our heuristic guessed": the payload has no structured
-                // direction/recommended data. Keep it next to the current turn so the
-                // lane/turn mismatch can be judged from one log line.
-                NavTrace.log(
-                    "LANE",
-                    "action=$action turn=${_state.value.turn?.distanceM}/${_state.value.turn?.maneuver} " +
-                        "res=${names.joinToString(",")}",
-                )
                 val lanes = if (action != IBNaviListener.Action.HIDE) {
                     LaneDrawableMapper.fromResourceNames(names)
                 } else emptyList()
+                // Raw resource names + parsed count let us distinguish SDK non-delivery from
+                // mapper drops in one log line alongside the active turn distance/maneuver.
+                NavTrace.log(
+                    "LANE",
+                    "action=$action turn=${_state.value.turn?.distanceM}/${_state.value.turn?.maneuver} " +
+                        "parsed=${lanes.size} res=${names.joinToString(",")}",
+                )
                 updateForSession(session) {
                     it.copy(
                         lanes = lanes,
@@ -1533,11 +1536,19 @@ class BaiduNavSource : NavSource {
                 }
             }
 
+        override fun onMainSideBridgeUpdate(type: Int) = guardedActive("onMainSideBridgeUpdate") { _ ->
+            if (type == lastBridgeType) return@guardedActive
+            lastBridgeType = type
+            NavTrace.log("BRIDGE", "onMainSideBridgeUpdate type=$type")
+        }
+
         override fun onSpeedUpdate(speed: Int, speedLimit: Int) = guardedActive("onSpeedUpdate") { session ->
             if (speed == lastSpeed && speedLimit == lastLimit) return@guardedActive
             lastSpeed = speed
             lastLimit = speedLimit
-            updateForSession(session) { it.copy(speedKmh = NavSentinels.speed(speed) ?: 0, speedLimit = NavSentinels.limit(speedLimit)) }
+            val resolvedLimit = NavSentinels.limit(speedLimit)
+            AppGraph.updateNavSpeedLimit(resolvedLimit)
+            updateForSession(session) { it.copy(speedKmh = NavSentinels.speed(speed) ?: 0, speedLimit = resolvedLimit) }
         }
 
         override fun onCameraInfoChanged(list: MutableList<BNCameraInfo>?) = guardedActive("onCameraInfoChanged") { session ->
@@ -1678,6 +1689,30 @@ class BaiduNavSource : NavSource {
  * Primary action prefixes are matched before branch suffixes so `turn_front_2branch_left.png`
  * still maps to STRAIGHT rather than LEFT.
  */
+internal fun resolveNavGuideTurnUpdate(
+    current: NavUiState,
+    distanceM: Int,
+    rawRoadName: String?,
+    fallbackCurrentRoad: String,
+    turnIconName: String?,
+): NavUiState {
+    val nextManeuver = parseNavManeuver(turnIconName)
+    // Prefer explicit next-turn road name from BNaviInfo; if transiently null/blank, keep
+    // the previous turn's road name before falling back to currentRoad to prevent flicker.
+    val nextRoad = rawRoadName?.takeIf { it.isNotBlank() }
+        ?: current.turn?.roadName?.takeIf { it.isNotBlank() }
+        ?: fallbackCurrentRoad
+    // Do NOT clear `current.lanes` here: on straight corridors with intermediate traffic
+    // lights, Baidu SDK flips the distant preview icon (e.g. STRAIGHT -> RIGHT at ~1.4 km)
+    // while the immediate intersection's lane guidance is still active and valid. Lane
+    // visibility is strictly owned by onLaneInfoUpdate(SHOW/UPDATE/HIDE), yawing, arrival,
+    // and stop().
+    return current.copy(
+        navState = if (current.arrived) NavState.ARRIVED else NavState.TURN,
+        turn = NavTurn(distanceM, nextRoad, nextManeuver),
+    )
+}
+
 internal fun parseNavManeuver(turnIconName: String?): NavManeuver {
     val raw = turnIconName.orEmpty().substringAfterLast('/').trim().lowercase()
     if (raw.isBlank()) return NavManeuver.STRAIGHT

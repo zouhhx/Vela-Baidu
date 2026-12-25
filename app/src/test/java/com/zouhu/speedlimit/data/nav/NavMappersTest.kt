@@ -1,7 +1,11 @@
 package com.zouhu.speedlimit.data.nav
 
 import com.zouhu.speedlimit.domain.model.LaneDirection
+import com.zouhu.speedlimit.domain.model.NavLane
 import com.zouhu.speedlimit.domain.model.NavManeuver
+import com.zouhu.speedlimit.domain.model.NavState
+import com.zouhu.speedlimit.domain.model.NavTurn
+import com.zouhu.speedlimit.domain.model.NavUiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -303,5 +307,87 @@ class NavManeuverParserTest {
         assertEquals(NavManeuver.ROUNDABOUT, parseNavManeuver("turn_ring_na_right.png"))
         assertEquals(NavManeuver.ARRIVE, parseNavManeuver("turn_dest.png"))
         assertEquals(NavManeuver.STRAIGHT, parseNavManeuver("turn_tollgate.png"))
+    }
+}
+
+class NavGuideTurnUpdateTest {
+    private val sampleLanes = LaneDrawableMapper.fromResourceNames(
+        listOf(
+            "nsdk_ic_lane_turn_left_90_gray",
+            "nsdk_ic_lane_straight",
+            "nsdk_ic_lane_straight",
+            "nsdk_ic_lane_2cross_right_straight",
+        ),
+    )
+
+    @Test
+    fun preservesActiveLanesWhenDistantPreviewIconChangesOnSameRoad() {
+        // Exact 2026-12-25 14:00 real-road regression: approaching 2nd Ave on Changjiang Middle Rd
+        // with 4 active lanes while distant preview to Qingfeng West Rd flips STRAIGHT -> RIGHT at 1.4 km.
+        val before = NavUiState(
+            navState = NavState.INTERSECTION,
+            turn = NavTurn(1600, "庆丰西路", NavManeuver.STRAIGHT),
+            lanes = sampleLanes,
+        )
+
+        val after = resolveNavGuideTurnUpdate(
+            current = before,
+            distanceM = 1400,
+            rawRoadName = "庆丰西路",
+            fallbackCurrentRoad = "长江中路",
+            turnIconName = "turn_right.png",
+        )
+
+        assertEquals(NavTurn(1400, "庆丰西路", NavManeuver.RIGHT), after.turn)
+        assertEquals(4, after.lanes.size)
+        assertEquals(sampleLanes, after.lanes)
+    }
+
+    @Test
+    fun preservesActiveLanesAcrossTurnTransitionUntilSdkSendsHide() {
+        val before = NavUiState(
+            navState = NavState.INTERSECTION,
+            turn = NavTurn(200, "长江中路", NavManeuver.STRAIGHT),
+            lanes = sampleLanes,
+        )
+
+        val after = resolveNavGuideTurnUpdate(
+            current = before,
+            distanceM = 1200,
+            rawRoadName = "庆丰西路",
+            fallbackCurrentRoad = "长江中路",
+            turnIconName = "turn_right.png",
+        )
+
+        assertEquals(NavTurn(1200, "庆丰西路", NavManeuver.RIGHT), after.turn)
+        assertEquals(sampleLanes, after.lanes)
+    }
+
+    @Test
+    fun retainsPreviousTurnRoadNameWhenSdkDeliversBlankRoadName() {
+        val before = NavUiState(
+            navState = NavState.TURN,
+            turn = NavTurn(1200, "庆丰西路", NavManeuver.RIGHT),
+            lanes = sampleLanes,
+        )
+
+        val afterNull = resolveNavGuideTurnUpdate(
+            current = before,
+            distanceM = 1150,
+            rawRoadName = null,
+            fallbackCurrentRoad = "长江中路",
+            turnIconName = "turn_right.png",
+        )
+        assertEquals("庆丰西路", afterNull.turn?.roadName)
+        assertEquals(sampleLanes, afterNull.lanes)
+
+        val firstTurn = resolveNavGuideTurnUpdate(
+            current = NavUiState(),
+            distanceM = 300,
+            rawRoadName = "",
+            fallbackCurrentRoad = "长江中路",
+            turnIconName = "turn_left.png",
+        )
+        assertEquals("长江中路", firstTurn.turn?.roadName)
     }
 }

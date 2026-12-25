@@ -22,6 +22,12 @@ interface SpeedLimitProvider {
     fun updateNavRoute(route: List<NavPoint>) = Unit
 
     /**
+     * Optional current road speed limit (km/h) reported by the navigation engine (`onSpeedUpdate`),
+     * used to disambiguate vertically stacked elevated vs ground candidate routes.
+     */
+    fun updateNavSpeedLimit(limitKmh: Int?) = Unit
+
+    /**
      * Permanent teardown of this instance. Unlike [disconnect] (which must stay
      * reconnectable), a closed provider is never started again and must release any
      * long-lived collector/scope it owns (VA-P04). Default: nothing to release.

@@ -67,12 +67,19 @@ class BaiduCruiseProvider(
     private var latestGps: GpsSample? = null
     @Volatile
     private var navRouteGcj02: List<Pair<Double, Double>> = emptyList()
+    @Volatile
+    private var navSpeedLimitKmh: Int? = null
+    @Volatile
+    private var lastMovingBearingDeg: Double? = null
+    @Volatile
+    private var lastMovingBearingAtMs: Long = 0L
     private var lastGpsAt = 0L
     private var intervalCooldownUntil = 0L
 
     /** Auth/quota pause; no request while now < pausedUntil. */
     private var pausedUntil = 0L
     private var lastFailureLogKey: String? = null
+    private var lastCameraTraceKey: String? = null
 
     /** Incremented by every start/stop; late responses from an older run are rejected. */
     @Volatile
@@ -183,7 +190,18 @@ class BaiduCruiseProvider(
                                     )
                                 }
                             } else {
-                                val mappedResult = BaiduMappers.toRoadDataWithLanes(resp, gps, now, navRouteGcj02)
+                                val fallbackHeading = lastMovingBearingDeg.takeIf {
+                                    it != null && (now - lastMovingBearingAtMs) in 0L..STATIONARY_HEADING_MAX_AGE_MS
+                                }
+                                val currentNavLimit = navSpeedLimitKmh
+                                val mappedResult = BaiduMappers.toRoadDataWithLanes(
+                                    resp = resp,
+                                    gps = gps,
+                                    now = now,
+                                    navRouteGcj02 = navRouteGcj02,
+                                    navSpeedLimitKmh = currentNavLimit,
+                                    fallbackHeadingDeg = fallbackHeading,
+                                )
                                 val mapped = mappedResult.roadData
                                 synchronized(roadLock) {
                                     if (generation == runGeneration && isActive &&
@@ -206,6 +224,13 @@ class BaiduCruiseProvider(
                                             carLatGcj02 = carLat,
                                             carLngGcj02 = carLng,
                                             gps = gps,
+                                        )
+                                        logCameraSelectionOnce(
+                                            routes = resp.result?.routes.orEmpty(),
+                                            chosenRouteIndex = mappedResult.chosenRouteIndex,
+                                            navActive = navRouteGcj02.isNotEmpty(),
+                                            navLimit = currentNavLimit,
+                                            nearest = nearest,
                                         )
                                         val activeLanes = laneTracker.onRefresh(
                                             newSegments = mappedResult.laneSegments,
@@ -275,6 +300,35 @@ class BaiduCruiseProvider(
         NavTrace.log("HTTP", "service=$kind status=$status msg=$safe")
     }
 
+    private fun logCameraSelectionOnce(
+        routes: List<com.zouhu.speedlimit.data.map.baidu.BaiduRoute>,
+        chosenRouteIndex: Int,
+        navActive: Boolean,
+        navLimit: Int?,
+        nearest: CameraInfo?,
+    ) {
+        if (nearest == null) {
+            lastCameraTraceKey = null
+            return
+        }
+        val key = "$navActive|${routes.size}|$chosenRouteIndex|$navLimit|${nearest.rawType}|${nearest.linkId}|${nearest.speedLimit}"
+        if (key == lastCameraTraceKey) return
+        lastCameraTraceKey = key
+        val candSummary = routes.mapIndexed { idx, route ->
+            val limits = route.camera_list
+                .filter { CameraType.fromBaiduCode(it.type).isSpeedEnforcement }
+                .mapNotNull { it.speed_limit?.takeIf { l -> l > 0 } }
+                .distinct()
+            "r$idx:${if (limits.isEmpty()) "-" else limits.joinToString("/")}"
+        }.joinToString(",")
+        NavTrace.log(
+            "CAM",
+            "nav=$navActive routes=${routes.size} chosen=$chosenRouteIndex navLimit=$navLimit " +
+                "type=${nearest.rawType} camLimit=${nearest.speedLimit} dist=${nearest.distanceM.toInt()}m " +
+                "cands=[$candSummary]",
+        )
+    }
+
     override fun updateLocation(sample: GpsSample) {
         if (isExplicitReset(sample)) {
             api.cancelCurrent()
@@ -293,6 +347,10 @@ class BaiduCruiseProvider(
             return
         }
         latestGps = sample
+        if (sample.hasSpeed && sample.speedMps >= STATIONARY_HEADING_MIN_SPEED_MPS && sample.hasBearing) {
+            lastMovingBearingDeg = sample.bearingDeg
+            lastMovingBearingAtMs = nowMs()
+        }
         // Diagnostic only: records at most 1 Hz and never participates in the data path.
         runCatching { trace?.onGps(sample) }
         synchronized(trackLock) {
@@ -316,6 +374,10 @@ class BaiduCruiseProvider(
         } else {
             emptyList()
         }
+    }
+
+    override fun updateNavSpeedLimit(limitKmh: Int?) {
+        navSpeedLimitKmh = limitKmh?.takeIf { it > 0 }
     }
 
     /**
@@ -348,6 +410,9 @@ class BaiduCruiseProvider(
             requestPolicy.resetSession()
         }
         latestGps = null
+        lastMovingBearingDeg = null
+        lastMovingBearingAtMs = 0L
+        lastCameraTraceKey = null
         synchronized(trackLock) { track.clear() }
         if (setOffline) _status.value = ConnectionStatus.OFFLINE
     }
@@ -475,6 +540,8 @@ class BaiduCruiseProvider(
         const val TAG = "VeloraCruise"
         const val INTERVAL_COOLDOWN_MS = 60_000L
         const val MAX_TRACK_POINTS = 12
+        const val STATIONARY_HEADING_MIN_SPEED_MPS = 1.5
+        const val STATIONARY_HEADING_MAX_AGE_MS = 90_000L
     }
 }
 

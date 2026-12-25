@@ -52,12 +52,19 @@ object AppGraph {
     private var serviceActive = false
     @Volatile
     private var currentNavRoute: List<NavPoint> = emptyList()
+    @Volatile
+    private var currentNavSpeedLimit: Int? = null
     val isServiceActive: Boolean get() = serviceActive
     private val active: Boolean get() = uiOwners > 0 || serviceActive
 
     fun updateNavRoute(route: List<NavPoint>) {
         currentNavRoute = route
         provider.updateNavRoute(route)
+    }
+
+    fun updateNavSpeedLimit(limitKmh: Int?) {
+        currentNavSpeedLimit = limitKmh
+        provider.updateNavSpeedLimit(limitKmh)
     }
 
     fun locationRepository(context: Context): LocationRepository =
@@ -92,6 +99,7 @@ object AppGraph {
         provider.startCruise()
         val navRoute = currentNavRoute
         if (navRoute.isNotEmpty()) provider.updateNavRoute(navRoute)
+        currentNavSpeedLimit?.let { provider.updateNavSpeedLimit(it) }
         if (feedCachedFix) locationRepo?.latest?.value?.let { provider.updateLocation(it) }
     }
 
