@@ -1,6 +1,6 @@
 # OPEN_QUESTIONS.md — 仍未解决 / 待真实道路验证 / 待决策
 
-> 基线：**v3.2.8 / versionCode 57**（发行 tag `v3.2.8` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-25 更新）。
+> 基线：**v3.2.9 / versionCode 58**（发行 tag `v3.2.9` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-26 更新）。
 > 本文**只保留真正仍未解决、待真实道路验证或待决策的事项**。
 > Q-01～Q-28 的完整历史问题（含已关闭项的原始论证）已冷归档至 **`archive/OPEN_QUESTIONS_2.9.2_TO_2.9.5.md`**；已关闭项在 §2 保留极简索引（编号继续有效，便于交叉引用）。
 > 已确认 Bug / 已知限制 / SDK 硬边界在 `BUG_TRACKER.md`；已决策在 `DECISIONS_AND_BOUNDARIES.md`。

@@ -1,27 +1,27 @@
-# HANDOFF.md — Vela 开发交接基线（v3.2.8 / 57 已发版）
+# HANDOFF.md — Vela 开发交接基线（v3.2.9 / 58 已发版）
 
-> 版本：`app/build.gradle` = **3.2.8 / versionCode 57**（代码提交 `53da13b`，发行 tag **`v3.2.8`**，已推送 `origin` 并发布 GitHub Release `v3.2.8`）。本轮基于 2026-12-25 实车导航/巡航日志与 14:00 截图完成 P0 + P1 修复（登记 `CE-016`，【单测确认 / 实车未验证】）：① **P0 修复导航车道中途消失**：移除 `BaiduNavSource.onGuideInfoUpdate` 中按 `maneuverChanged` 抢清 `lanes` 的逻辑（抽纯函数 `resolveNavGuideTurnUpdate`；修复长江中路 1.4 km 处 `STRAIGHT→RIGHT` 远距预览切换误清第二大道 4 车道长达 59 秒的问题），`info.roadName` 为空时优先保留上帧转向路名，并在 `[LANE]` 补 `parsed=` 计数；② **P1 高架/桥下观测与多候选择优**：接入 `onMainSideBridgeUpdate` 只读 `[BRIDGE]` 日志与 `[CAM]` 去重日志（记录候选限速与 `navLimit`），导航态 `onSpeedUpdate` 经 `AppGraph` 透传当前道路限速至 `BaiduMappers.selectRoute` 对 2D 重叠的高架/地面多候选做限速相容性择优（不惩罚低限速相机）；③ **P1 巡航静止航向保持**：`BaiduCruiseProvider` 保留 90 秒内最近一次有效移动航向，等红灯刷新时继续按顺向择优 `routes` 不盲取 `routes[0]`。`2.10.0` 按既定规则跳过。
-> 产物：GitHub Release 最新公开包 `<工作区>/Velora-Baidu/Vela-v3.2.8-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.8`；`125,505,563` bytes / 119.69 MiB，SHA-256 `F8F043DA411B2DAB274738EF85217C437B5992D644BD07046AEB350EFF415BAE`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
-> 自动化：JVM **414 / 412 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 `v3.2.7` 发版基线 407 / 405 净增 +7 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）已通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
+> 版本：`app/build.gradle` = **3.2.9 / versionCode 58**（代码提交 `2a0b40d`，发行 tag **`v3.2.9`**，已推送 `origin` 并发布 GitHub Release `v3.2.9`）。本轮完成导航顶部一体化引导卡扁平紧凑化改版并经用户装包真机验收通过（登记 `CE-017`，【真机确认（2026-12-26）+ 单测确认】）：① 最上层转向引导由上下两行堆叠（`84–104dp`）重构为 `56dp` 恒定高度单行横向排布（`NavCompactTurnRow`：左箭头 + 距离/单位基线对齐 + 路名 `weight(1f)` 单行省略），抽纯函数 `resolveNavTurnRowMetrics` 按可用宽与字体缩放切 `REGULAR`/`COMPACT` 双档，优先保距离清晰、长路名不折行不撑高；② 保留车道单格 `46dp` 与测速条内部图标/字号/红粉样式不变，收紧外层上下内边距（车道托盘 `56dp`、测速条 `48dp`，三者全开 `205–225dp → 161dp`，外圆角微调为标准 `SlmShapes.lg 20dp`）；③ 三层退场均缓存最后非空内容（`renderedTurn`/`renderedLanes`/`renderedBanner`），修补原车道收起闪塌。`2.10.0` 按既定规则跳过。
+> 产物：GitHub Release 最新公开包 `<工作区>/Velora-Baidu/Vela-v3.2.9-public.apk`（由 `tools/release-apk.ps1` 构建、16 KB 对齐、签名并校验，已上传 GitHub Release `v3.2.9`；`125,505,563` bytes / 119.69 MiB，SHA-256 `9D6D9CAEEC5DF48A4F5084CD116081220768455033D2E70E3CDABF55D04BACF6`，`debuggable=false`，不含 `ProbeActivity`，签名 SHA-1 不变，**不纳入 Git**）；本机调试包按需由 `gradlew.bat assembleDebug` 或 `.\build.ps1` 生成（**不外发**）。
+> 自动化：JVM **418 / 416 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；较 `v3.2.8` 发版基线 414 / 412 净增 +4 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）已通过；instrumentation 仅 `NavStartWindowTest`（历史 4/4）。
 > `dist/` 按 `.gitignore` 不纳入 Git；`archive/VELORA_TECHNICAL_AUDIT_MASTER_REPORT_2.9.2.md` **只读不改**。
 
 ---
 
 ## 1. 一句话现状
 
-v3.2.8（57，tag `v3.2.8`，代码提交 `53da13b`）已推送并发布 GitHub Release（`Vela-v3.2.8-public.apk`）。本轮针对 2026-12-25 实车日志与 14:00 截图修复导航态车道推荐在远距转向图标切换时被误清空的 Bug（`CE-016`，`resolveNavGuideTurnUpdate` + `[LANE] parsed=`），补齐高架/桥下 `[BRIDGE]`/`[CAM]` 观测与导航态 2D 重叠多候选限速相容择优，并在巡航等红灯静止时保留 90 秒内最近有效移动航向（当前均【单测确认 / 实车未验证】）。2026-12-21 用户真机实测已确认通过 `v3.2.3` 离线 `.sty` 自定义底图全链路。**仍为【未验证】项**：全部真实道路/实车项（v3.2.8 导航车道中途不消失与高架桥下日志/择优、v3.2.7 精简播报听感/防打断/生僻地名与锁屏长时播报、v3.2.6 巡航车道放大观感与 1Hz/转弯切换、v3.2.5 导航态 HTTP 测速横条与车标复测、HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.2.4` Compose 性能隔离、`v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
+v3.2.9（58，tag `v3.2.9`，代码提交 `2a0b40d`）已推送并发布 GitHub Release（`Vela-v3.2.9-public.apk`）。本轮将导航顶部一体化引导卡重构为扁平单行横向转向（`56dp` 恒定高度、`resolveNavTurnRowMetrics` 双档自适应）+ 紧凑车道托盘（`56dp`，保留 `46dp` 单格不变）+ 紧凑测速条（`48dp`，三者全开 `161dp`）并补齐车道退场防闪空（`CE-017`），**已于 2026-12-26 经用户装包真机确认满意**。2026-12-21 用户真机实测已确认通过 `v3.2.3` 离线 `.sty` 自定义底图全链路。**仍为【未验证】项**：全部真实道路/实车项（v3.2.8 导航车道中途不消失与高架桥下日志/择优、v3.2.7 精简播报听感/防打断/生僻地名与锁屏长时播报、v3.2.6 巡航车道放大观感与 1Hz/转弯切换、v3.2.5 导航态 HTTP 测速横条与车标复测、HTTP 巡航电子眼/区间测速/过点淘汰/纯 HTTP 降级、零百实车精度与车载蓝牙播报）、`Q-30` / `CE-006` / `CE-009` 搜索排序真机复测，以及 `v3.2.4` Compose 性能隔离、`v3.1.5` 转向第三声听感与 `v3.1.3` 红队修补实车部分。
 v3.0.0 及之前演进明细见 `archive/IMPLEMENTATION_STATUS_2.9.5_TO_3.0.0.md`（§32–§42）；v3.1.0–v3.1.8 实施明细见 `IMPLEMENTATION_STATUS.md` §4。
 
 ## 2. 当前事实快照
 
 | 项 | 值 |
 |---|---|
-| 分支 / 发版 tag | `main`（发行 tag **`v3.2.8`（57）** 已推送 `origin` 并发布 GitHub Release `v3.2.8`） |
+| 分支 / 发版 tag | `main`（发行 tag **`v3.2.9`（58）** 已推送 `origin` 并发布 GitHub Release `v3.2.9`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览（本端工作边界严格限定在 `Velora-Baidu/` 内） |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 历史发行 tag | `v3.2.8`（3.2.8 / 57）；`v3.2.7`（`8ad814f`，3.2.7 / 56）；`v3.2.6`（`2a31dcc`，3.2.6 / 55）；`v3.2.5`（`5cbab91`，3.2.5 / 54）；`v3.2.4`（`f80912b`，3.2.4 / 53）；`v3.2.3`（`5ea0559`，3.2.3 / 52）；`v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
+| 历史发行 tag | `v3.2.9`（3.2.9 / 58）；`v3.2.8`（`4822baf`，3.2.8 / 57）；`v3.2.7`（`8ad814f`，3.2.7 / 56）；`v3.2.6`（`2a31dcc`，3.2.6 / 55）；`v3.2.5`（`5cbab91`，3.2.5 / 54）；`v3.2.4`（`f80912b`，3.2.4 / 53）；`v3.2.3`（`5ea0559`，3.2.3 / 52）；`v3.2.2`（`717fb6c`，3.2.2 / 51）；`v3.2.1`（`15b06b0`，3.2.1 / 50）；`v3.2.0`（`0b469e8`，3.2.0 / 49）；`v3.1.9`（`1957db4`，3.1.9 / 48）；`v3.1.8`（`03ca5c5`，3.1.8 / 47）；`v3.1.7`（`6850a1b`，3.1.7 / 46）；`v3.1.6`（`5b31133`，3.1.6 / 45）；`v3.1.5`（`8af6a35`，3.1.5 / 44）；`v3.1.4`（`7a42824`，3.1.4 / 43）；`v3.1.3`（`bf93a8a`，3.1.3 / 42）；`v3.1.2`（`e8ae5bd`，3.1.2 / 41）；`v3.1.1`（3.1.1 / 40）；`v3.1.0`（`4e2e071`，3.1.0 / 39）；`v3.0.0`（`069c57f`，3.0.0 / 38）；`v2.9.5`（`d589dcd`，2.9.5 / 37）；`v2.9.4` / `v2.9.3` / `v2.9.2` 保留 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
-| 自动化验证 | JVM **414 / 412 passed / 0 failures / 2 live skipped**（debug + release 双端，较 v3.2.7 发版基线 407 / 405 净增 +7）；`assembleDebug` & `assembleRelease`（含 `lintVitalRelease`）与 `tools/release-apk.ps1` 通过 |
+| 自动化验证 | JVM **418 / 416 passed / 0 failures / 2 live skipped**（debug + release 双端，较 v3.2.8 发版基线 414 / 412 净增 +4）；`assembleDebug` & `assembleRelease`（含 `lintVitalRelease`）与 `tools/release-apk.ps1` 通过 |
 | instrumentation | `NavStartWindowTest`（2.9.4 SM-S9210 历史 4/4；UI 重构阶段未重跑） |
 | 发布包签名 | `tools/release-apk.ps1` 一键完成 `zipalign -P 16` + `apksigner` 签名与安全核验（优先读 gitignored `keystore.properties`，否则回退绑定 SHA-1 的本机 Debug 证书，仓库零密钥） |
 

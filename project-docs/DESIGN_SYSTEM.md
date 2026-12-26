@@ -1,6 +1,6 @@
 # DESIGN_SYSTEM.md — Vela 设计系统（现行生效版）
 
-> 基线：**v3.2.1 / versionCode 50**（2026-12-21 更新）。
+> 基线：**v3.2.9 / versionCode 58**（2026-12-26 更新）。
 > 本文是**改动 UI / 动效前必读**的现行规范；UI 重构阶段 0–4 的完整施工总纲与逐阶段交接日志已冷归档至 `archive/UI_REFACTOR_PLAN.md`。
 > **唯一真源是源码**，本文只做索引与约束摘要，冲突时以 `ui/theme/*`、`ui/component/Slm*.kt` 为准。
 
@@ -89,7 +89,8 @@
 
 - **主页竖屏主表锚定**：主 `SpeedGauge` 采用 **160 km/h 满表**（`80 km/h` = 正左 `180°`），尺寸与纵坐标仅由安全区决定，**禁止被下方胶囊上推侵占右上角小地图**；`LimitSign` 按当前道路限速沿弧动态定位（40 左下 / 80 正左 / 120 左上）并预留对称安全余量防 `animateContentSize` 裁切。
 - **底部胶囊贴底三档自适应**：`Alignment.BottomCenter` 贴底向上排布，按 `resolveCruiseLowerMetrics` 三档缩放（带可读性下限；极端并发时区间均速圆盘与多方向红绿灯水平并排）。
-- **车道图标一致性**：`LaneGuide` 所有方向与组合车道（含 `UTURN_COMBO`）共享单垂直主干与竖向锚定统一线宽 `h * 0.105f`（`LANE_STROKE_RATIO`）；三向组合 `FORK_BOTH`（左转 + 直行 + 右行）使用 `1.28:1` 宽画布与 `maxOf(baseMinWidth, iconWidth + 14.dp)` 单格微扩，保持嵌入式托盘 `60dp` 总高与其他所有车道格 `44dp × 46dp` 不变。
+- **车道图标一致性**：`LaneGuide` 所有方向与组合车道（含 `UTURN_COMBO`）共享单垂直主干与竖向锚定统一线宽 `h * 0.105f`（`LANE_STROKE_RATIO`）；三向组合 `FORK_BOTH`（左转 + 直行 + 右行）使用 `1.28:1` 宽画布与 `maxOf(baseMinWidth, iconWidth + 14.dp)` 单格微扩，保持导航嵌入式车道单格 `44dp × 46dp` 不变（托盘垂直内边距 `5dp`、总高 `56dp`）。
+- **导航顶部一体化引导卡（单行扁平紧凑排布）**：`UnifiedNavGuideCard` 采用 `SlmShapes.lg`（`20dp` 圆角）与 `slmFloatingCard(strongBorder = true)`；① **转向层**：单行横向 `56dp` 恒定高度（`箭头 + 距离数值/单位基线对齐 + 路名 weight(1f) 单行省略`），由 `resolveNavTurnRowMetrics` 按可用宽度与系统字体缩放切分 `REGULAR`（`38dp` 图标 / `32sp` 距离 / `17sp` 路名，≥8 字路名微收 `15.5sp`）与 `COMPACT`（`34dp` 图标 / `28sp` 距离 / `15sp` 路名）两档，优先保距离完整且绝不折行撑高；② **嵌入式车道层**：保留 `46dp` 单元格与原有图标/高亮/分支分色样式，托盘垂直内边距收至 `5dp`（总高 `56dp`）；③ **嵌入式测速/区间提醒层**：保留 `36dp` 限速圆牌、`20dp` 相机图标、`15sp` 文案与 `19sp` 距离及红/粉警示底色，最小高度收至 `48dp`（垂直内边距 `6dp`）；三层 `AnimatedVisibility` 均缓存最后非空内容防收起退场闪空，全开总高 `161dp`（纯转向 `56dp` / 转向+车道 `112.5dp` / 转向+测速 `104.5dp`）。
 - **复合车道分支级分色**：仅用于推荐车道内复合箭头且推荐方向为可见分支真子集时，`LaneGuide` 双层叠画（底层置灰完整箭头 + 上层原色高亮分支）：嵌入推荐格置灰 `White 36% alpha`、非嵌入推荐格 `tint 32% alpha`；整格胶囊背景/推荐状态、车道顺序、宽度、间距、高度、字体与描边几何均不变。单方向、非推荐、特殊车道（公交/可变/HOV/潮汐）、推荐方向为空、覆盖全部可见分支或无交集时一律保持整支统一色。
 - **地图展开**：`MapTransitionLayer` 保持底层唯一 `TextureMapView` 1:1 全屏尺寸与统一 `MAP_DEFAULT_ZOOM = 16.8f`（零跨级 LOD 切换、零缩放畸变），仅靠纯 GPU `graphicsLayer` 平移（竖屏 `(+0.31W, -0.31H)`、横屏 `(+0.25W, 0)`）+ 零离屏 `MapFeatherCurtains`（`colors.bg` 缓存渐变同步滑开与 `1 - p²` 淡出，落稳卸载）做 `MapTransitionSpring` 过渡；展开 0 相机调用，收回经 `shouldRestoreHomeCamera` 仅在用户拖动/缩放/旋转过时归位，实时路况经 `resolveDesiredTraffic` 双向锁态至落稳切换；`MapChrome`（750ms 预热）与 `CruiseLayer` 隐藏态均采用 `layout(0, 0) {}` + `clearAndSetSemantics {}` + `emptyFlow()` 离布局常驻，消除双侧首帧冷组合。
 - **根部下沉**：`CruiseScreen` 根部只订阅低频 6 字段 `CruiseShellSettings`，**禁止**在根部 `collectAsStateWithLifecycle()` 全量 1Hz `CruiseUiState`。
