@@ -1,6 +1,6 @@
 # PRODUCT_REQUIREMENTS.md — 产品定位、功能需求与当前验收状态
 
-> 版本基线：**v3.2.6 / versionCode 55**（发行 tag `v3.2.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-23 更新）。
+> 版本基线：**v3.2.9 / versionCode 58**（发行 tag `v3.2.9` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-26 更新）。
 > 本文只写“产品要什么/现在做到什么”；技术实现见 `ARCHITECTURE.md`，Bug 见 `BUG_TRACKER.md`，未决问题见 `OPEN_QUESTIONS.md`。
 
 ---
@@ -151,7 +151,7 @@ Vela 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地图
 | 导航中单指拖动与一键回正 | `MapScreen` + `NavHud` + `BaiduNavSource` | ✅ | 2026-12-05 真机复测通过（`b81fd2b`）：保留 `yOffset` 平移、消除取消总览后 250ms 延迟锁死竞态、脱离跟随浮现「回正」按钮、手动与 6 秒自动回正平滑归位 |
 | 退出导航复位 | `MapSceneController` + `stop()` | ✅ | 2026-12-20 用户真机确认退出后底图 POI、单指拖动与场景复位恢复正常（仍严禁重建 `TextureMapView`） |
 | 导航视角高度与总览高度稳定性 | `NavCameraConfig` + `MapSceneController` + `MapScreen` | ✅ | 2026-12-05 真机复测通过（`b81fd2b`）：新增自动/高视角/标准/近景 4 档设置，消除总览返回高度漂移与快照污染（+6 JVM 单测） |
-| 导航 HUD 尺寸与排版 | `NavHud` + `LaneGuide` | ✅ | 2026-12-05 真机复测通过（`b81fd2b`）：顶部一体化转向+嵌入式车道卡紧凑上移、放大车速卡、淡红「退出」+ 二次确认（+4 JVM 单测）；夜间防眩目深色主题待复验 |
+| 导航 HUD 尺寸与排版 | `NavHud` + `LaneGuide` | ✅ | 2026-12-26 v3.2.9（`2a0b40d`）真机确认通过：顶部一体化卡重构为 `56dp` 单行扁平横向转向（`resolveNavTurnRowMetrics` 双档自适应）+ `56dp` 嵌入式车道托盘 + `48dp` 测速提醒条（全开 `161dp`，外圆角 `20dp`，三层退场缓存防闪空）；夜间防眩目深色主题已于 2026-12-20 真机确认通过 |
 | 展开地图实时路况开关 | `MapScreen` + `CruiseScreen` + `SettingsRepository` | ✅ | 2026-12-05 真机复测通过（`b81fd2b`）：默认关闭持久化，仅展开浏览地图右下角归中上方提供独立 `48dp` 开关 |
 | 全局外观模式 & 导航夜间防眩目 | `ThemePolicy` + `MapSceneController` + `MapScreen` | ✅ | `9db33d5` 落地三模式 + 夜间防眩目 + 6 条 `ThemePolicyTest`；2026-12-20 用户真机确认通过 |
 | 设置页 & 原生转场 & GitHub 链接 | `SettingsActivity` / `DataServicesActivity` / `SettingsScreen` | ✅ | 独立原生 Activity、平台默认转场、跟手度、「导航视角高度」与 GitHub 链接均已真机确认通过（2026-12-20） |
@@ -165,7 +165,7 @@ Vela 是一个**独立 Android GPS 限速巡航/测速仪**，不是导航地图
 | 路线预览横滑卡片与预估高速过路费 | `NavSearchScreen` + `BaiduNavSource` | ✅(真机实测) | 2026-12-17 v3.1.4（`7a42824`）正式版签名包真机实测通过：3+ 路线横向 `LazyRow`（2 满卡 + 露边）与 `BNRoutePlanItem.getToll()` 预估过路费极简展示 |
 | 红队审计 6 项修补（近端相机优先/区间文案/红绿灯缺戳/零百门控/脱敏/大致位置） | `MergedBaiduProvider` / `IntervalEngine` / `BaiduHorizonProvider` / `AccelViewModel` / `DiagReportBuilder` / `MainActivity` | ✅(单测)/🟡 | 2026-12-16 v3.1.3（`f1a658d`）完成代码与单测覆盖；真机交互与真实道路表现待验证 |
 
-> **2026-12-23 状态结论（v3.2.6 / versionCode 55）**：`app/build.gradle` = **v3.2.6（versionCode 55）**，`main` 与 tag `v3.2.6` 已推送 `origin`（`zouhhx/Vela-Baidu`）且公开包已上传 GitHub Release `v3.2.6`；近期连续完成 `v3.2.2`/`v3.2.3`（离线极简 `.sty` 自定义底图与 2 档风格切换，2026-12-21 真机实测通过）、`v3.2.4`（Compose 隐藏层动画停转与根部 `CruiseShellNavState` 隔离，`CE-011`）、`v3.2.5`（实车导航 HTTP 电子眼前方半球门控/导航路线匹配/高速提前刷新/隐藏导航态自绘蓝点，`CE-012`）与 `v3.2.6`（巡航白底黑图标车道放大与 360×780dp 分档修复 `CE-013`、1Hz 本地 `CruiseLaneTracker`、转弯提前刷新与轨迹裁剪、顺向路由择优）；公开包 `<工作区>/Velora-Baidu/Vela-v3.2.6-public.apk`（`125,489,179` bytes / 119.68 MiB，SHA-256 `F063E894D876A31309615E12B93753A8F11BBD05BF73AD7ADAA4EC3512ABD7D4`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**v3.2.6 巡航车道放大观感与 1Hz/转弯切换、v3.2.5 导航态顶部测速横条与车标、v3.2.4 性能隔离、搜索排序 `Q-30`/`CE-006`/`CE-009` 真机复测、其余真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍为【未验证】**；全量单测 **399** 条（debug/release 双端 397 通过 / 2 真网跳过 / 0 失败）。
+> **2026-12-26 状态结论（v3.2.9 / versionCode 58）**：`app/build.gradle` = **v3.2.9（versionCode 58）**，`main` 与 tag `v3.2.9` 已推送 `origin`（`zouhhx/Vela-Baidu`）且公开包已上传 GitHub Release `v3.2.9`；近期连续完成 `v3.2.2`/`v3.2.3`（离线极简 `.sty` 自定义底图与 2 档风格切换，2026-12-21 真机实测通过）、`v3.2.4`（Compose 隐藏层动画停转与根部 `CruiseShellNavState` 隔离，`CE-011`）、`v3.2.5`（实车导航 HTTP 电子眼前方半球门控/导航路线匹配/高速提前刷新/隐藏导航态自绘蓝点，`CE-012`）、`v3.2.6`（巡航白底黑图标车道放大与 360×780dp 分档修复 `CE-013`、1Hz 本地 `CruiseLaneTracker`、转弯提前刷新与轨迹裁剪、顺向路由择优）、`v3.2.7`（锁屏导航 `PARTIAL_WAKE_LOCK` 与音频焦点 `CE-015`、精简播报 4 档实距与 `CompactTtsDispatcher` 防打断、`user` 多音字提示 `CE-014`）、`v3.2.8`（修复导航车道远距预览切换误清 `CE-016`、高架桥下 `[BRIDGE]`/`[CAM]` 与导航态多候选限速择优、巡航静止 90s 移动航向保持）及 `v3.2.9`（导航顶部一体化引导卡单行扁平紧凑化与车道退场防闪空 `CE-017`，2026-12-26 真机确认满意）；公开包 `<工作区>/Velora-Baidu/Vela-v3.2.9-public.apk`（`125,505,563` bytes / 119.69 MiB，SHA-256 `9D6D9CAEEC5DF48A4F5084CD116081220768455033D2E70E3CDABF55D04BACF6`，不纳入 Git）已完成 16 KB 对齐、原签名校验、无 `ProbeActivity`、源码零密钥核验；**v3.2.8 导航车道稳定性与高架桥下实车日志/择优、v3.2.7 精简播报实车听感与长时锁屏、v3.2.6 巡航车道放大观感与 1Hz/转弯切换、v3.2.5 导航态顶部测速横条与车标、v3.2.4 性能隔离、搜索排序 `Q-30`/`CE-006`/`CE-009` 真机复测、其余真实道路 HTTP 巡航电子眼/区间测速/纯 HTTP 降级/过点淘汰，以及零百实车 0–100 精度/终点减速容差/车载蓝牙播报均仍为【未验证】**；全量单测 **418** 条（debug/release 双端 416 通过 / 2 真网跳过 / 0 失败）。
 
 ## 4. 非目标 / 明确不做
 

@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Vela 真实技术架构
 
-> 基线：**v3.2.6 / versionCode 55**（发行 tag `v3.2.6` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-23 更新）。
+> 基线：**v3.2.9 / versionCode 58**（发行 tag `v3.2.9` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-26 更新）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
@@ -83,7 +83,7 @@ AppGraph (direct-only)
 | Provider | 来源 | 主要数据 |
 |---|---|---|
 | `BaiduHorizonProvider` | 超视距 WebSocket + lamp `static_lamp_search`/`dynamic_lamp_search`（均需服务端 AK 对应 15 天试用高级服务） | position/link/当前道路限速/坡度/曲率/warning、相机、WS 红绿灯、lamp 多方向红绿灯（商业 `lane_arrow` 未授权不采购）；1Hz/10s 轮询切档经 `hasNearbyTrafficLight` 按实时 `offset`/GPS 距离与 20s/30s/5s 新鲜度窗口判定，防止静态 `distanceToPos` 冻结 |
-| `BaiduCruiseProvider` | 免费 HTTP 小客车巡航 `/api_cruise/v1/detection` & `/refresh`（仅需服务端 AK，**不依赖 WebSocket 超视距服务**） | `camera_list`（单点测速电子眼与区间起终点 5/9，**无当前道路限速字段**）、`steps[].guidance.visual_instructions[].lane_info[]`（免费巡航路口车道，经 `CruiseLaneTracker` 1Hz 本地推进/过线与转弯淘汰/同路空回包抗闪断）、`steps[].path`（导航路线匹配 & 巡航顺向择优）；`CruiseRequestPolicy` 门控（移动 30s、高速 `15s/350m`、转弯 `8s/40m/45°`、静止 25m/无结果 30s、302 退避 15min；`clearState`/世代重置同步 `resetSession()`）；`trimTrackAfterTurn` 裁剪大转弯前旧路轨迹；`PassedCameraTracker` 30s 刷新窗口内保守本地淘汰已驶过点状测速相机（不淘汰区间 5/9） |
+| `BaiduCruiseProvider` | 免费 HTTP 小客车巡航 `/api_cruise/v1/detection` & `/refresh`（仅需服务端 AK，**不依赖 WebSocket 超视距服务**） | `camera_list`（单点测速电子眼与区间起终点 5/9，**无当前道路限速字段**）、`steps[].guidance.visual_instructions[].lane_info[]`（免费巡航路口车道，经 `CruiseLaneTracker` 1Hz 本地推进/过线与转弯淘汰/同路空回包抗闪断）、`steps[].path`（导航路线匹配 + 导航态 `navSpeedLimit` 透传供 2D 重叠高架/地面多候选限速择优 & 巡航顺向择优，静止等红灯保留 90s 内最近有效移动航向）；`CruiseRequestPolicy` 门控（移动 30s、高速 `15s/350m`、转弯 `8s/40m/45°`、静止 25m/无结果 30s、302 退避 15min；`clearState`/世代重置同步 `resetSession()`）；`trimTrackAfterTurn` 裁剪大转弯前旧路轨迹；`PassedCameraTracker` 30s 刷新窗口内保守本地淘汰已驶过点状测速相机（不淘汰区间 5/9）；输出去重 `[CAM]` 观测日志 |
 
 `MergedBaiduProvider` 合并规则（`RoadDataMerger.merge`，post-2.9.2 / B3 之后）：
 
@@ -154,7 +154,7 @@ providerFlow.flatMapLatest { observeRoadData() }
    - `manager.onCreate(activity, config)` → guideView；
    - `NavTrace.arm()` 多次抢回 crash handler；
    - guideView 可见、放在 `NaviGuideHost`（地图下方）；
-   - 等待布局后 `onStart/onResume`；引导回调中 `parseNavManeuver` 解析全部 96 种 `turn_*.png`，`LaneDrawableMapper` 解码 `2cross`/`3cross`、`!isGray` 推荐态与基于 `model.m` 位掩码的 `NavLane.recommendedDirections`（分支级推荐）。
+   - 等待布局后 `onStart/onResume`；引导回调中 `parseNavManeuver` 解析全部 96 种 `turn_*.png`，经纯函数 `resolveNavGuideTurnUpdate` 更新转向并在 `info.roadName` 为空时优先保留上帧转向路名（**不按远距转向图标切换抢清 `lanes`**，车道显隐完全交由 `onLaneInfoUpdate(SHOW/UPDATE/HIDE)` + 偏航 + 到达 + 退导航管理，且 `[LANE]` 记录 `parsed=` 计数）；`LaneDrawableMapper` 解码 `2cross`/`3cross`、`!isGray` 推荐态与基于 `model.m` 位掩码的 `NavLane.recommendedDirections`（分支级推荐）；`onSpeedUpdate` 道路限速经 `AppGraph` 透传至 HTTP 巡航用于 2D 重叠多候选限速择优，`onMainSideBridgeUpdate` 写只读 `[BRIDGE]` 日志。
 3. 回调：`IBNaviListener`/`TrafficLightListener` 全部包 `guardedActive()`，异常只记 `[CALLBACK]`，避免 SDK 线程杀进程；`IBNTTSManager.IBNOuterTTSPlayerCallback` 接管百度原生播报文本（含 `getTTSState()` 与 `TTSPlayerControl.setTTSPlayStatus`），通过 `NativeTtsDispatcher` 顺序调度至 `TtsPlayer.speakAndWait()`。
 4. HUD：`NavHud` 读 `NavUiState` 与 `NavAlertResolver` 产出的 `NavAlertState`，展示顶部全宽一体化引导卡（`SlmShapes.lg` `20dp` 圆角）：最上层为单行横向扁平转向（`56dp` 恒定高度，`resolveNavTurnRowMetrics` 常规/紧凑双档自适应，优先保距离清晰、路名末尾省略）+ 嵌入式高对比车道托盘（`56dp`，保留 `46dp` 单格与推荐分支分色，仅收紧 `5dp` 上下内边距）+ 条件平滑收展第 3 行 `48dp` 红底电子眼/区间提醒栏（三层收起均缓存最后非空内容防闪空，三者全开 `161dp`）；左下角 `80dp` 等宽纯竖向三卡（**当前道路限速 → 区间均速 → 实时车速**）、条件显隐「回正」胶囊（`shouldShowNavRecenter`）、ETA、总览/淡红警示退出（配 `SlmDialog` 二次确认），以及 `SEVERE` 态同步呼吸的 100% 触摸穿透全屏四边红光 `SevereEdgeGlow`；在 `CruiseScreen` 中外包 `SpeedLimitMeterTheme(darkTheme = resolvedTheme.navDark)` 以支持导航夜间防眩目。
 5. 退出：`stop()` 主线程化、重入保护；`pre-destroy` 清场景 → `onPause/onStop/onDestroy(false)` → 移除 guideView → `applyNaviDisplaySettings(false)` → `post-destroy` 清场景（传 `dark = appDark`、浏览态参数 `0`、`removeNaviMapListener`、`restoreMapMode`）+ `sceneRevision++`（驱动 `MapScreen` 执行 `restoreTextureMapController(view, dark)` + `applyMapTheme`）→ 600ms verify。
@@ -191,7 +191,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 
 ### 3.8 诊断
 
-- `NavTrace`（`nav-trace.log` 2 MB × 2 轮转、`crash.log` 512 KB × 2 轮转）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2 轮转）：**正式版与调试版均启用严格限容落盘**（总占用 `< 9 MB`），覆盖 `[APP]`、`[ARM]`、`[MAP_SDK]`、`[PROVIDER]`、`[SERVICE]`、`[HORIZON]`、`[LAMP]`、`[HTTP]`、`[TTS]`、`[BEEP]`、`[GUIDE]`、`[HEARTBEAT]`、`[SCENE]`、`[CAM]`、`[FIT]`、`[SEARCH]`、`[NAVI]`、`[CALLBACK]`；`NavTrace.liveEvents` 提供进程内实时事件流供诊断页被动订阅；`AppGraph.navRuntime` 暴露轻量导航运行态快照（不持有 Activity/View）。
+- `NavTrace`（`nav-trace.log` 2 MB × 2 轮转、`crash.log` 512 KB × 2 轮转）与 `CameraTrace`（`camera-trace.jsonl` 2 MB × 2 轮转）：**正式版与调试版均启用严格限容落盘**（总占用 `< 9 MB`），覆盖 `[APP]`、`[ARM]`、`[MAP_SDK]`、`[PROVIDER]`、`[SERVICE]`、`[HORIZON]`、`[LAMP]`、`[HTTP]`、`[TTS]`、`[BEEP]`、`[GUIDE]`、`[LANE]`、`[BRIDGE]`、`[HEARTBEAT]`、`[SCENE]`、`[CAM]`、`[FIT]`、`[SEARCH]`、`[NAVI]`、`[CALLBACK]`；`NavTrace.liveEvents` 提供进程内实时事件流供诊断页被动订阅；`AppGraph.navRuntime` 暴露轻量导航运行态快照（不持有 Activity/View）。
 - `DiagActivity` + `DiagReportBuilder` + `DiagFileProvider`（正式版与调试版均可见，隐藏于 7 连点版本号「开发者选项」→「诊断与日志」，`exported="false"`）：顶部 4 格状态摘要卡（百度 / 巡航 / 导航 / 定位）、`日志 / 实时` 被动双 Tab（不另开 WebSocket 或 GPS）、清空二次确认与一键打包分享综合排障报告 `velora-diag-yyyyMMdd-HHmmss.txt`（经 `SecretRedaction` 双重密钥擦除，默认隐藏精确坐标与 `camera-trace.jsonl` 原始轨迹，可在分享弹窗按需勾选「包含精确轨迹（路测用）」）。
 - `NavAlertDemoActivity` / `CruiseDemoActivity`（`app/src/main/java/.../diag/`，`exported="false"`）：正式版与调试版均隐藏于 7 连点「开发者选项」，直接复用生产 `NavAlertResolver` / `NavHud` / `CruiseContent` / `SevereEdgeGlow` 与实时 Settings，零侵入正式巡航/导航状态机；Debug 专属 `ProbeActivity` 仍保留在 `app/src/debug/`。
 
@@ -232,8 +232,8 @@ providerFlow.flatMapLatest { observeRoadData() }
 - `applicationId`/`namespace` 固定 `com.zouhu.speedlimit`；改包名或签名会让百度 AK 失效。
 - `minSdk 26`、`targetSdk 34`、`compileSdk 36`；`arm64-v8a` 单 ABI；debug/release 均 `minifyEnabled false`；公开 Release 包经 `tools/release-apk.ps1` 一键执行单测、`assembleRelease`、`zipalign -P 16`、`apksigner` 签名与安全校验。
 - `build.ps1` → `dist/Vela-preview-debug.apk`（本地调试预览包）；`test.ps1` → `testDebugUnitTest`；`tools/release-apk.ps1` → `Vela-v<version>-public.apk`。
-- 当前版本基线：**3.2.6 / 55**（发行 tag `v3.2.6` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
-- 备份：旧 `backups/` 已清理；各历史发行 tag 均保留（详见 `IMPLEMENTATION_STATUS.md` §2），当前以 `v3.2.6` 为准。
+- 当前版本基线：**3.2.9 / 58**（发行 tag `v3.2.9` 已推送 `origin` 且公开包已上传 GitHub Release）；远端 `origin` = `https://github.com/zouhhx/Vela-Baidu.git`。
+- 备份：旧 `backups/` 已清理；各历史发行 tag 均保留（详见 `IMPLEMENTATION_STATUS.md` §2），当前以 `v3.2.9` 为准。
 
 ## 7. 架构边界（不要误判为 Bug）
 
