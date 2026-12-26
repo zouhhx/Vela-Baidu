@@ -63,4 +63,92 @@ class NavHudFormatTest {
         // Wide tablet/landscape: capped at 196dp so cards stay balanced.
         assertEquals(196f, resolveRouteTabCardWidthDp(700f), 0.01f)
     }
+
+    @Test
+    fun compactTurnRowUsesRegularDensityForNormalDistanceAndRoad() {
+        val m = resolveNavTurnRowMetrics(
+            cardWidthDp = 336f,
+            distanceValue = "12",
+            distanceUnit = " 米",
+            roadName = "江浦南路",
+        )
+        assertEquals(NavTurnRowDensity.REGULAR, m.density)
+        assertEquals(56f, m.minHeightDp, 0.01f)
+        assertEquals(38f, m.iconSizeDp, 0.01f)
+        assertEquals(32f, m.distanceValueSp, 0.01f)
+        assertEquals(14f, m.distanceUnitSp, 0.01f)
+        assertEquals(17f, m.roadNameSp, 0.01f)
+    }
+
+    @Test
+    fun compactTurnRowPreservesDistancePriorityAndTrimsRoadSizeForLongRoadNames() {
+        val m = resolveNavTurnRowMetrics(
+            cardWidthDp = 368f,
+            distanceValue = "1.2",
+            distanceUnit = " 公里",
+            roadName = "苏州市工业园区现代大道辅路",
+        )
+        assertEquals(NavTurnRowDensity.REGULAR, m.density)
+        assertEquals(56f, m.minHeightDp, 0.01f)
+        assertEquals(32f, m.distanceValueSp, 0.01f)
+        assertEquals(15.5f, m.roadNameSp, 0.01f)
+    }
+
+    @Test
+    fun compactTurnRowSwitchesToCompactDensityOnNarrowOrLongDistanceCombosWithoutGrowingHeight() {
+        // 360dp phone (card 336dp) with long km distance + multi-char road name -> COMPACT.
+        val longKm = resolveNavTurnRowMetrics(
+            cardWidthDp = 336f,
+            distanceValue = "12.5",
+            distanceUnit = " 公里",
+            roadName = "京沪高速苏州工业园区",
+        )
+        assertEquals(NavTurnRowDensity.COMPACT, longKm.density)
+        assertEquals(56f, longKm.minHeightDp, 0.01f)
+        assertEquals(28f, longKm.distanceValueSp, 0.01f)
+        assertEquals(15f, longKm.roadNameSp, 0.01f)
+        assertTrue(longKm.distanceUnitSp >= 11f)
+
+        // 320dp narrow screen (card 296dp) or scaled accessibility font -> COMPACT.
+        val narrow = resolveNavTurnRowMetrics(
+            cardWidthDp = 296f,
+            distanceValue = "435",
+            distanceUnit = " 米",
+            roadName = "青阳中路",
+        )
+        assertEquals(NavTurnRowDensity.COMPACT, narrow.density)
+        assertEquals(56f, narrow.minHeightDp, 0.01f)
+
+        val largeFont = resolveNavTurnRowMetrics(
+            cardWidthDp = 336f,
+            distanceValue = "435",
+            distanceUnit = " 米",
+            roadName = "青阳中路",
+            fontScale = 1.2f,
+        )
+        assertEquals(NavTurnRowDensity.COMPACT, largeFont.density)
+        assertEquals(56f, largeFont.minHeightDp, 0.01f)
+
+        // Blank road name keeps identical row height so turn switches never jump vertically.
+        val noRoad = resolveNavTurnRowMetrics(
+            cardWidthDp = 336f,
+            distanceValue = "80",
+            distanceUnit = " 米",
+            roadName = "   ",
+        )
+        assertEquals(NavTurnRowDensity.REGULAR, noRoad.density)
+        assertEquals(56f, noRoad.minHeightDp, 0.01f)
+    }
+
+    @Test
+    fun topCardHeightCombinationsStayCompactAndConsistent() {
+        assertEquals(0f, estimateNavTopCardHeightDp(hasTurn = false, hasLanes = false, hasAlert = false), 0.01f)
+        assertEquals(56f, estimateNavTopCardHeightDp(hasTurn = true, hasLanes = false, hasAlert = false), 0.01f)
+        assertEquals(56f, estimateNavTopCardHeightDp(hasTurn = false, hasLanes = true, hasAlert = false), 0.01f)
+        assertEquals(48f, estimateNavTopCardHeightDp(hasTurn = false, hasLanes = false, hasAlert = true), 0.01f)
+        assertEquals(112.5f, estimateNavTopCardHeightDp(hasTurn = true, hasLanes = true, hasAlert = false), 0.01f)
+        assertEquals(104.5f, estimateNavTopCardHeightDp(hasTurn = true, hasLanes = false, hasAlert = true), 0.01f)
+        assertEquals(104.5f, estimateNavTopCardHeightDp(hasTurn = false, hasLanes = true, hasAlert = true), 0.01f)
+        assertEquals(161f, estimateNavTopCardHeightDp(hasTurn = true, hasLanes = true, hasAlert = true), 0.01f)
+    }
 }
