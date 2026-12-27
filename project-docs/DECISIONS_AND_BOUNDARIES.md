@@ -41,9 +41,9 @@
 ### 1.6 导航相机高度控制与百度商业 HD 车道级导航权限边界（`b81fd2b` 已真机复测通过）
 
 - **商业高精车道级导航（HD Navi）不可用**：反编译 `carnavi:9.0.2` 证实 `IBNProfessionalNaviSetting.enableHdNavi(true)` 强校验 `BNaviAuthManager.hasHdNaviPermission()`（位掩码 `mAkPermission & 262144`）；当前普通 AK 鉴权回包 `ak_permission = 0`，**不能启用**，也不得在 UI 命名上误导为“车道级导航开关”。
-- **标准矢量底图精细路面与官方固定高度接口免费可用**：`zoom >= 19.5~20.5` 自动渲染沥青路面与地面车道线；`setFixedLevelEnable(boolean)` / `setFixedLevel(float)` 与 `setAutoScale(boolean, 0)` 均不校验 `ak_permission`，合法范围 `15..21`。
-- **现行策略（`NavCameraConfig` + `MapSceneController.applyNaviCameraHeight`）**：设置页「显示 → 导航视角高度」4 档持久化——**自动**（默认，`setFixedLevelEnable(false)` + `setAutoScale(true, 0)`）、**高视角 `16.8`**、**标准 `18.2`**、**近景 `20.0`**；固定档 `setAutoScale(false, 0)` + `setFixedLevel(targetZoom)` 并附 `BNMapController.setLevel` 回读兜底。
-- **退出总览与回正快照防污染**：`RGStateCar3D.onActionMapStatus()` 退出总览时写 `fLevel = -1.0f`（沿用当前缩放），因此必须通过 `NavCameraConfig.shouldCaptureDrivingPose` 防止脱离态临时双指缩放污染 `savedNativeDrivingStatus`，并由 `resolveReturnZoom` 统一锚定目标高度。
+- **标准矢量底图精细路面与官方固定高度接口免费可用（2026-12-28 二进制 + 实车截图二次标定）**：解析 `BaiduMapSDK_Map-Navi:9.0.2` 内置 `mode_1/navimap.sty`（白天）与 `mode_21/navimap.sty`（夜间）证实，全量 444 个精细路面要素与 64+ 条车道标线（分道短虚线、地面箭头、导流带、斑马线、立交桥面）统一在 `lvl[20]`（`zoom >= 20.0f`）启用，`lvl[19]` 及以下退化为低细节道路；结合用户 2026-12-28 夜间实车两张可接受参考截图同截面像素反演（宽近景 ≈ `19.9–20.1`、近近景 ≈ `20.7–20.9`，倍率 `1.76–1.80×`），`setFixedLevelEnable(boolean)` / `setFixedLevel(float)` 与 `setAutoScale(boolean, 0)` 均无 `ak_permission` 校验，导航合法范围 `15..21`。
+- **现行策略（`NavCameraConfig` + `AutoNavCameraController` + `MapSceneController`，已提交、未发版预览 `0a21b5f`，待实车验收）**：设置页「显示 → 导航视角高度」仍保留原 4 档与持久化键 `nav_camera_height`——**自动**（默认，已于 2026-12-28 预览提交 `0a21b5f` 关闭百度黑盒 `setAutoScale(false, 0)`，改为自研双近景迟滞自适应：城市低速/路口 **`20.8f`** ↔ 高速/快速路 **`20.0f`**，速度死区 `45–65 km/h`、路口距离死区 `260/320–450 m`、`0.6s/2.0s/2.5s` 防抖 + `4s` 冷却、`650ms` SmoothStep 轻量 `updateNaviFixedZoomStep` 步进及轻触中止归位 `needsAutoZoomReconcile`，两态均锁在详细车道带内绝不掉回低细节远景，登记 `CE-018`）、**高视角 `16.8`**、**标准 `18.2`**、**近景 `20.0`**；不接管整套导航相机、不启用 3D 建筑或路口放大图。
+- **退出总览与回正快照防污染**：`RGStateCar3D.onActionMapStatus()` 退出总览时写 `fLevel = -1.0f`（沿用当前缩放），因此必须通过 `NavCameraConfig.shouldCaptureDrivingPose` 防止脱离态临时双指缩放污染 `savedNativeDrivingStatus`，并由 `resolveReturnZoom(..., activeAutoZoom)` 锚定固定档或当前活跃双近景档（`20.8f`/`20.0f`）；拖图/总览时立即中止自动缩放步进让权。
 
 ---
 

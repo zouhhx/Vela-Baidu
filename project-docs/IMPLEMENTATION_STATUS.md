@@ -380,6 +380,20 @@
   - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 均通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出本地签名包 `Vela-v3.2.9-public.apk`（`125,505,563` bytes / 119.69 MiB，SHA-256 `9D6D9CAEEC5DF48A4F5084CD116081220768455033D2E70E3CDABF55D04BACF6`）。
   - **【真机确认（2026-12-26）】**：用户装包真机查看顶部导航卡布局、尺寸比例与观感并明确确认满意。
 
-### 4.21 待办（截至 2026-12-26）
+### 4.21 已提交、未发版预览（`0a21b5f`）：导航「自动」双近景自适应视角策略与轻触中止归位（2026-12-28，未推送/未发版，登记 `CE-018`）
 
-- `v3.2.9`（58）已推送 `origin` 并发布 GitHub Release `v3.2.9`（`Vela-v3.2.9-public.apk`）；未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。
+- **状态**：`代码已修改，等待验证`（已作为本地预览基线提交 `0a21b5f`，双端单测与 `assembleDebug` 预览包已通过；未推送、未打 tag、未发版，真实导航/实车仍待用户装包验收）。
+- **背景与实测标定**：用户 2026-12-28 夜间实车截图证实百度标准矢量底图在足够近的 `mapLevel` 下可完整绘制多车道分道虚线、双白实线、导流带、斑马线与立交结构，但百度原生黑盒 `setAutoScale(true)` 经常自动拉回低细节远景。直接解析 `BaiduMapSDK_Map-Navi:9.0.2` 内置 `mode_1/navimap.sty`（白天）与 `mode_21/navimap.sty`（夜间）确认 `lvl[20]`（`zoom >= 20.0f`）为 444 个精细路面要素与 64+ 条车道标线的硬起跳门槛；结合两张同路段实车截图像素倍率（`1.76–1.80×`，`+0.82~0.85` 级）与百度 Mercator 分辨率反演，标定宽近景参考 ≈ `20.0f`、近近景参考 ≈ `20.8f`（距 `NAV_MAX_SCALE_LEVEL_GUIDE = 21` 留 `0.2` 余量）。
+- **实际改动**：
+  1. **双近景迟滞状态机与插值**（`NavCameraConfig.kt`）：新增 `AUTO_ZOOM_WIDE_CLOSE = 20.0f`、`AUTO_ZOOM_NEAR_CLOSE = 20.8f`、`AutoCameraTier`、`AutoNavCameraController`、`effectiveTargetZoom`、`interpolateAutoZoom`、`needsAutoZoomReconcile` 及 `resolveReturnZoom(..., activeAutoZoom)`；速度迟滞 `45/65 km/h`、路口距离迟滞 `260/320..450 m`、`0.6s`（路口，≤200m 豁免 4s 冷却）/ `2.0s`（低速）/ `2.5s`（高速）防抖 + `4.0s` 冷却；保留持久化键 `nav_camera_height` 与 4 档设置不变，不引入 HD 授权、路口放大图或 3D 建筑。
+  2. **轻量步进与手势/总览/回正协同**（`MapSceneController.kt`、`BaiduNavSource.kt`、`MapScreen.kt`、`CruiseScreen.kt`）：`MODE_AUTO` 始终关闭百度黑盒 `setAutoScale(false, 0)`，以 `650ms` SmoothStep（每 `50ms` 调纯内存 `updateNaviFixedZoomStep(zoom)`，尾帧调 `applyNaviCameraHeight` 并打 `[CAM]` 实测 `level`/`overlook`）在 `20.8f ↔ 20.0f` 间平滑切换，带精准到点预约与 `heartbeat` 兜底；手势拖离或「总览」立即让权，「回正」与退出「总览」精准锚定当前活跃双近景档位。
+  3. **时序审查与最小归位修补**（`NavCameraConfig.kt`、`BaiduNavSource.kt`）：核查确认回正滑行 340ms 期间原生 `isNavBrowseStatus()` 仍为 `true`（不会被 `onNavBrowseStateChanged(false)` 并发写相机，保持现状）；但识别出自动缩放步进途中用户轻触屏幕（`ACTION_DOWN` 调 `onUserNavGestureStarted()` 取消动画但未拖离触发回正）会导致控制器已切新档而相机永久卡在中间缩放值，已补充 `needsAutoZoomReconcile(appliedAutoZoom, decision.tier)` 在恢复锁定时平滑补完归位。
+  4. **单测**（`NavCameraConfigTest.kt`）：净增 +6 条 JVM 单测。
+- **验证状态（严格区分证据等级）**：
+  - **【单测确认】**：JVM **424 / 422 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 `v3.2.9` 主线 418 / 416 净增 +6）。
+  - **【构建确认】**：`assembleDebug` 通过，预览包 `<工作区>/Velora-Baidu/app/build/outputs/apk/debug/app-debug.apk` 就绪（不外发；已提交本地预览 `0a21b5f`，未推送/未发版）。
+  - **【未验证（等待实车验收）】**：城市低速、路口、快速路/高速、白天/夜间及手动总览后回正的真实道路观感、详细车道保持与 `650ms` 步进平滑度均待用户装包实测。
+
+### 4.22 待办（截至 2026-12-28）
+
+- 已发版基线仍为 `v3.2.9`（58，`Vela-v3.2.9-public.apk`）；最新本地预览提交 `0a21b5f` 为 §4.21 导航双近景「自动」视角策略（已提交、未推送/未发版，待实车验收通过后再决定是否发版）；另新增待独立排查项：百度搜索召回异常（目标店搜不到、“盒马nb”5 条而“盒马”3 条）与巡航/浏览车标跳动（三端共有，百度端待查待修）；其余未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`，发版后待办见 `HANDOFF.md` §3。

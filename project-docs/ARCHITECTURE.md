@@ -149,7 +149,7 @@ providerFlow.flatMapLatest { observeRoadData() }
    - 检查 activity/naviInited/routeReady；
    - `ADD_MAP=false`、`IS_REALNAVI=true`、`IS_SUPPORT_FULL_SCREEN=false`；
    - `MapSceneController.enterNaviScene()` + `applyNaviDayNight(dark = navDark, autoMode = naviAutoMode)`；
-   - `setStartByFullView(false)`；`onCreate` 之前预先按 `NavCameraConfig` 调用 `MapSceneController.pinNaviView(fixedZoom)`（自动档启用 `setAutoScale(true, 0)` + `setFixedLevelEnable(false)`；固定档调用 `setAutoScale(false, 0)` + `setFixedLevel(targetZoom)` 并附 `setLevel` 回读兜底）与 `setInterruptOverviewAutoZoom(true)`；
+   - `setStartByFullView(false)`；`onCreate` 之前预先按 `NavCameraConfig.effectiveTargetZoom` 调用 `MapSceneController.pinNaviView(...)`（`MODE_AUTO` 与固定档均关闭百度黑盒 `setAutoScale(false, 0)` 并走 `setFixedLevel` + `setLevel` 回读兜底；其中 `MODE_AUTO` 经 `AutoNavCameraController` 在 `20.8f` 近近景与 `20.0f` 宽近景间带速度/路口迟滞与 `650ms` SmoothStep 轻量步进 `updateNaviFixedZoomStep` 动态切换，且经 `needsAutoZoomReconcile` 在轻触中止恢复锁定时平滑归位，手势/总览期间完全让权）与 `setInterruptOverviewAutoZoom(true)`；
    - `applyNaviDisplaySettings(true)`（关闭 `setMultiRouteEnable(false)`、清理 6 个原生气泡层、保留地图原生红绿灯开关；`onlyMain` 已因 JNI 缺失移除）；
    - `manager.onCreate(activity, config)` → guideView；
    - `NavTrace.arm()` 多次抢回 crash handler；
@@ -239,7 +239,7 @@ providerFlow.flatMapLatest { observeRoadData() }
 
 1. **导航中单指拖动与 `yOffset`**：`ADD_MAP=false` 下必须通过 `ensureNavBrowseUnlocked` 核对 C++ `isNavBrowseStatus()` + `setBrowseStatus(true)` + `MapController.mapStatus` 保留 `yOffset` 平移（不可用公开 `BaiduMap.setMapStatus(newLatLng)`），且禁止退出总览 250ms 延迟回调无条件重写 `setBrowseStatus(false)`；`b81fd2b` 已真机复测通过。
 2. **常驻主地图不重建 + 搜索预览独立短生命周期 View**：主页角落小地图与全屏展开地图复用同一个常驻 `TextureMapView`（2.9.1 重建曾导致共享 GL 上下文白屏，严禁重建）；路线预览页另挂第二个短生命周期 `TextureMapView` 隔离路线 fit，点击「开始导航」时必须保留 320ms `NavStartWindow` 安全销毁窗口。
-3. **导航相机高度与商业 HD 车道权限**：百度商业高精车道导航（`enableHdNavi`）需 `ak_permission & 262144`（当前 AK 为 `0`）；当前通过免费官方 `setAutoScale` + `setFixedLevelEnable/setFixedLevel`（附 `setLevel` 回读兜底）实现 4 档「导航视角高度」（自动 / 高 16.8 / 标准 18.2 / 近景 20.0），`b81fd2b` 已真机复测通过。
+3. **导航相机高度与商业 HD 车道权限**：百度商业高精车道导航（`enableHdNavi`）需 `ak_permission & 262144`（当前 AK 为 `0`）；2026-12-28 核查 `mode_1`/`mode_21` `navimap.sty` 证实标准矢量底图在 `lvl[20]`（`zoom >= 20.0f`）全量绘制详细车道/导流带/斑马线/立交结构；当前通过免费官方 `setAutoScale(false, 0)` + `setFixedLevelEnable/setFixedLevel` 实现 4 档「导航视角高度」：默认「自动」档已升级为自研双近景自适应（`20.8f` 城市低速/路口 ↔ `20.0f` 快速路/高速，`AutoNavCameraController` + `650ms` 平滑步进 + `needsAutoZoomReconcile`，已提交未发版预览 `0a21b5f`，待实车验证），其余高 `16.8` / 标准 `18.2` / 近景 `20.0` 保持手动固定档，不接管车标跟随/俯仰/偏置。
 4. **不要在 `setMapType(MAP_TYPE_NORMAL)` 后遗漏 `applyMapTheme`**：`BaseMapInner` 会内部重置底图主题为 `1`（白天）；必须紧随其后重新应用 `BMThemeMode` + `switchDayOrDarkTheme`。
 5. **不要在 Compose 父容器消费 `PointerEventPass.Final`**：会破坏子控件点击与滚动；应使用 `.pointerInput(Unit) {}` 或独立 Activity。
 6. **巡航车道与导航车道数据链独立**：巡航态路口车道由免费 HTTP `/api_cruise`（`steps[].guidance.visual_instructions[].lane_info[]`）提供，**不依赖 WebSocket 超视距服务**（仅超视距 WS 商业 `lane_arrow` 未授权不采购），经 `CruiseLaneTracker` 1Hz 本地推进且全车道等权显示；导航态由 Navi SDK drawable（`LaneDrawableMapper`）提供带推荐高亮与分支级分色的车道。
