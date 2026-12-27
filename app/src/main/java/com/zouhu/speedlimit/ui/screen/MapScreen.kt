@@ -229,6 +229,8 @@ fun MapLayer(
     navFullView: Boolean = false,
     /** Persisted navigation camera height mode ("auto" | "high" | "standard" | "close"). */
     navCameraHeight: String = NavCameraConfig.MODE_AUTO,
+    /** Live dual close-up target zoom provider used when [navCameraHeight] is [NavCameraConfig.MODE_AUTO]. */
+    activeNavAutoZoom: () -> Float = { NavCameraConfig.AUTO_ZOOM_NEAR_CLOSE },
     /** Invoked once the 3D glide-in animation finishes when exiting overview. */
     onFinishExitFullView: () -> Unit = {},
     /** Invoked immediately when the user touches/pans/pinches the map during guidance. */
@@ -342,6 +344,7 @@ fun MapLayer(
                 navActive = navActive,
                 navFullView = navFullView,
                 navCameraHeight = navCameraHeight,
+                activeNavAutoZoom = activeNavAutoZoom,
                 onFinishExitFullView = onFinishExitFullView,
                 onNavUserGesture = onNavUserGesture,
                 darkMap = darkMap,
@@ -398,6 +401,7 @@ private fun LiveBaiduMap(
     navActive: Boolean = false,
     navFullView: Boolean = false,
     navCameraHeight: String = NavCameraConfig.MODE_AUTO,
+    activeNavAutoZoom: () -> Float = { NavCameraConfig.AUTO_ZOOM_NEAR_CLOSE },
     onFinishExitFullView: () -> Unit = {},
     onNavUserGesture: () -> Unit = {},
     darkMap: Boolean = false,
@@ -420,6 +424,7 @@ private fun LiveBaiduMap(
     val currentOnNavBrowseChanged by rememberUpdatedState(onNavBrowseChanged)
     val fullViewNow by rememberUpdatedState(navFullView)
     val navCameraHeightNow by rememberUpdatedState(navCameraHeight)
+    val activeNavAutoZoomNow by rememberUpdatedState(activeNavAutoZoom)
     val navActiveNow by rememberUpdatedState(navActive)
     val detailNow by rememberUpdatedState(detail)
     val previewNow by rememberUpdatedState(preview)
@@ -895,6 +900,7 @@ private fun LiveBaiduMap(
                         val targetZoom = NavCameraConfig.resolveReturnZoom(
                             mode = navCameraHeightNow,
                             savedZoom = savedNative.level,
+                            activeAutoZoom = activeNavAutoZoomNow(),
                         )
                         NavTrace.log(
                             "CAM",
@@ -944,7 +950,8 @@ private fun LiveBaiduMap(
                             val z1 = NavCameraConfig.resolveReturnZoom(
                                 mode = navCameraHeightNow,
                                 savedZoom = saved?.zoom,
-                                fallbackZoom = 19.5f,
+                                fallbackZoom = NavCameraConfig.AUTO_ZOOM_NEAR_CLOSE,
+                                activeAutoZoom = activeNavAutoZoomNow(),
                             )
                             val overlook0 = start.overlook
                             val overlook1 = saved?.overlook ?: -45f
@@ -1015,9 +1022,10 @@ private fun LiveBaiduMap(
         val gen = ++dragGen[0]
         selfPan[0] = false
         setNavBrowseUnlocked(false)
-        val fixedZoom = NavCameraConfig.fixedZoomFor(navCameraHeightNow)
+        val liveAutoZoom = activeNavAutoZoomNow()
+        val desiredZoom = NavCameraConfig.fixedZoomFor(navCameraHeightNow) ?: liveAutoZoom
         val view = mapHolder[0]
-        var targetZoom = fixedZoom
+        var targetZoom = desiredZoom
         if (view != null) {
             val ctrl = view.map.mapTextureView?.controller
             val startNative = ctrl?.mapStatus?.let { NativeMapStatus(it) }
@@ -1038,6 +1046,7 @@ private fun LiveBaiduMap(
                 val endZoom = NavCameraConfig.resolveReturnZoom(
                     mode = navCameraHeightNow,
                     savedZoom = savedNative.level,
+                    activeAutoZoom = liveAutoZoom,
                 )
                 targetZoom = endZoom
                 glideNativeCamera(
@@ -1062,7 +1071,7 @@ private fun LiveBaiduMap(
             }
         }
         MapSceneController.setNavBrowseStatus(false)
-        MapSceneController.applyNaviCameraHeight(fixedZoom)
+        MapSceneController.applyNaviCameraHeight(targetZoom)
         NavTrace.log(
             "CAM",
             "nav recenter key=$navRecenterKey auto=$autoNavRecenterTick targetZoom=$targetZoom " +

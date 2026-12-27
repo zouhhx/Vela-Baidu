@@ -342,7 +342,13 @@ fun CruiseScreen(
 
         val onFinishExitFullView = remember(navSource) { { navSource.finishExitFullViewHandover() } }
         val onNavUserGesture = remember(navSource) { { navSource.onUserNavGestureStarted() } }
-        val onNavBrowseChanged = remember { { detached: Boolean -> navDetached = detached } }
+        val activeNavAutoZoom = remember(navSource) { { navSource.currentAutoCameraZoom() } }
+        val onNavBrowseChanged = remember(navSource) {
+            { detached: Boolean ->
+                navDetached = detached
+                navSource.onNavBrowseStateChanged(detached)
+            }
+        }
 
         // One continuous map layer: 1:1 full-size TextureMapView shifted into the corner and
         // unveiled via zero-offscreen feather curtains (no scale, no zoom/LOD switch).
@@ -362,6 +368,7 @@ fun CruiseScreen(
             navActive = navActive,
             navFullView = navActive && shellNav.fullView,
             navCameraHeight = shellSettings.navCameraHeight,
+            activeNavAutoZoom = activeNavAutoZoom,
             onFinishExitFullView = onFinishExitFullView,
             onNavUserGesture = onNavUserGesture,
             darkMap = resolvedTheme.mapDark,
@@ -675,6 +682,7 @@ private fun MapTransitionLayer(
     navActive: Boolean = false,
     navFullView: Boolean = false,
     navCameraHeight: String = com.zouhu.speedlimit.data.nav.NavCameraConfig.MODE_AUTO,
+    activeNavAutoZoom: () -> Float = { com.zouhu.speedlimit.data.nav.NavCameraConfig.AUTO_ZOOM_NEAR_CLOSE },
     onFinishExitFullView: () -> Unit = {},
     onNavUserGesture: () -> Unit = {},
     darkMap: Boolean = false,
@@ -713,6 +721,7 @@ private fun MapTransitionLayer(
             navActive = navActive,
             navFullView = navFullView,
             navCameraHeight = navCameraHeight,
+            activeNavAutoZoom = activeNavAutoZoom,
             onFinishExitFullView = onFinishExitFullView,
             onNavUserGesture = onNavUserGesture,
             darkMap = darkMap,
@@ -968,6 +977,7 @@ private fun MapLayerHost(
     navActive: Boolean = false,
     navFullView: Boolean = false,
     navCameraHeight: String = com.zouhu.speedlimit.data.nav.NavCameraConfig.MODE_AUTO,
+    activeNavAutoZoom: () -> Float = { com.zouhu.speedlimit.data.nav.NavCameraConfig.AUTO_ZOOM_NEAR_CLOSE },
     onFinishExitFullView: () -> Unit = {},
     onNavUserGesture: () -> Unit = {},
     darkMap: Boolean = false,
@@ -1005,6 +1015,7 @@ private fun MapLayerHost(
         navActive = navActive,
         navFullView = navFullView,
         navCameraHeight = navCameraHeight,
+        activeNavAutoZoom = activeNavAutoZoom,
         onFinishExitFullView = onFinishExitFullView,
         onNavUserGesture = onNavUserGesture,
         darkMap = darkMap,

@@ -449,14 +449,33 @@ object MapSceneController {
                 fallbackSet = runCatching { c.setLevel(fixedZoom) }.isSuccess
                 levelAfter = runCatching { c.mapLevel }.getOrNull()
             }
+            val overlookAfter = runCatching { c.floatOverLooking }.getOrNull()
             NavTrace.log(
                 "SCENE",
                 "cameraHeight mode=fixed target=$fixedZoom autoOff=$autoOff fixedOk=$fixedOk " +
-                    "fallback=$fallbackSet level=$levelBefore->$levelAfter",
+                    "fallback=$fallbackSet level=$levelBefore->$levelAfter overlook=$overlookAfter",
             )
             fixedOk || fallbackSet
         }
         return applied
+    }
+
+    /**
+     * Lightweight per-frame zoom step used while smoothly interpolating between dual close-up
+     * auto tiers. Calls only in-memory `setFixedLevel` (avoiding repeated `setAutoScale`
+     * SharedPreferences writes or log spam on every animation step).
+     */
+    fun updateNaviFixedZoomStep(zoom: Float): Boolean {
+        val setting = runCatching { BaiduNaviManagerFactory.getProfessionalNaviSettingManager() }
+            .getOrNull() ?: return false
+        return runCatching { setting.setFixedLevel(zoom) }.getOrDefault(false)
+    }
+
+    fun currentNavCameraMetrics(): String {
+        val c = controller() ?: return "level=n/a overlook=n/a"
+        val level = runCatching { c.mapLevel }.getOrNull()
+        val overlook = runCatching { c.floatOverLooking }.getOrNull()
+        return "level=$level overlook=$overlook"
     }
 
     fun pinNaviView(fixedZoom: Float? = null) {

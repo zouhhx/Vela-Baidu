@@ -7,6 +7,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.Message
 import android.os.PowerManager
+import android.os.SystemClock
 import android.util.Log
 import android.view.View
 import android.view.ViewGroup
@@ -114,16 +115,161 @@ class BaiduNavSource : NavSource {
     private var baiduVoiceMode: String = VoiceConfig.BAIDU_MODE_DETAILED
     @Volatile
     private var cameraHeightMode: String = NavCameraConfig.MODE_AUTO
+    private val autoCameraController = AutoNavCameraController()
+    @Volatile
+    private var appliedAutoZoom: Float = NavCameraConfig.AUTO_ZOOM_NEAR_CLOSE
+    @Volatile
+    private var userNavBrowseDetached: Boolean = false
+    private var pendingAutoZoomEval: Runnable? = null
+    private var autoZoomAnimTask: Runnable? = null
+
+    fun currentAutoCameraZoom(): Float = autoCameraController.currentTier.zoom
+
+    private fun effectiveTargetZoom(): Float =
+        NavCameraConfig.effectiveTargetZoom(cameraHeightMode, autoCameraController.currentTier)
+
+    private fun cancelAutoZoomTransitions() {
+        pendingAutoZoomEval?.let { mainHandler.removeCallbacks(it) }
+        pendingAutoZoomEval = null
+        autoZoomAnimTask?.let { mainHandler.removeCallbacks(it) }
+        autoZoomAnimTask = null
+    }
+
+    private fun resetAutoCameraState() {
+        cancelAutoZoomTransitions()
+        autoCameraController.reset()
+        appliedAutoZoom = NavCameraConfig.AUTO_ZOOM_NEAR_CLOSE
+        userNavBrowseDetached = false
+    }
+
+    private fun isNavCameraLockedForAuto(): Boolean =
+        guideActive &&
+            guideStarted &&
+            cameraHeightMode == NavCameraConfig.MODE_AUTO &&
+            !_state.value.fullView &&
+            !userNavBrowseDetached &&
+            MapSceneController.isNavBrowseStatus() == false
+
+    private fun scheduleAutoZoomEvaluation() {
+        if (cameraHeightMode != NavCameraConfig.MODE_AUTO || !guideActive || !guideStarted) return
+        if (Looper.myLooper() != Looper.getMainLooper()) {
+            mainHandler.post { evaluateAutoZoomOnMain() }
+        } else {
+            evaluateAutoZoomOnMain()
+        }
+    }
+
+    private fun evaluateAutoZoomOnMain() {
+        pendingAutoZoomEval?.let { mainHandler.removeCallbacks(it) }
+        pendingAutoZoomEval = null
+        if (!isNavCameraLockedForAuto()) return
+        val s = _state.value
+        val nowMs = SystemClock.elapsedRealtime()
+        val decision = autoCameraController.evaluate(
+            speedKmh = s.speedKmh,
+            turnDistanceM = s.turn?.distanceM,
+            hasActiveLanes = s.lanes.isNotEmpty(),
+            nowMs = nowMs,
+        )
+        val needsReconcile = autoZoomAnimTask == null &&
+            NavCameraConfig.needsAutoZoomReconcile(appliedAutoZoom, decision.tier)
+        if (decision.changed || needsReconcile) {
+            animateAutoZoomTo(
+                targetTier = decision.tier,
+                speedKmh = s.speedKmh,
+                turnDistM = s.turn?.distanceM,
+                lanesCount = s.lanes.size,
+            )
+            return
+        }
+        val delayMs = decision.nextCheckDelayMs
+        if (delayMs != null) {
+            val session = guideSession
+            val task = Runnable {
+                pendingAutoZoomEval = null
+                if (session == guideSession) evaluateAutoZoomOnMain()
+            }
+            pendingAutoZoomEval = task
+            mainHandler.postDelayed(task, delayMs.coerceAtLeast(50L))
+        }
+    }
+
+    private fun animateAutoZoomTo(
+        targetTier: NavCameraConfig.AutoCameraTier,
+        speedKmh: Int,
+        turnDistM: Int?,
+        lanesCount: Int,
+    ) {
+        autoZoomAnimTask?.let { mainHandler.removeCallbacks(it) }
+        autoZoomAnimTask = null
+        val startZoom = appliedAutoZoom
+        val targetZoom = targetTier.zoom
+        if (kotlin.math.abs(targetZoom - startZoom) < 0.01f) {
+            appliedAutoZoom = targetZoom
+            MapSceneController.applyNaviCameraHeight(targetZoom)
+            return
+        }
+        val session = guideSession
+        val startMs = SystemClock.elapsedRealtime()
+        NavTrace.log(
+            "CAM",
+            "autoZoom start tier=$targetTier $startZoom->$targetZoom " +
+                "speed=$speedKmh turnDist=$turnDistM lanes=$lanesCount ${MapSceneController.currentNavCameraMetrics()}",
+        )
+        val stepTask = object : Runnable {
+            override fun run() {
+                if (session != guideSession || !isNavCameraLockedForAuto()) {
+                    autoZoomAnimTask = null
+                    return
+                }
+                val elapsed = (SystemClock.elapsedRealtime() - startMs).coerceAtLeast(0L)
+                val fraction = (elapsed.toFloat() / NavCameraConfig.AUTO_ZOOM_TRANSITION_MS.toFloat()).coerceIn(0f, 1f)
+                val nextZoom = NavCameraConfig.interpolateAutoZoom(startZoom, targetZoom, fraction)
+                appliedAutoZoom = nextZoom
+                if (fraction >= 1f) {
+                    autoZoomAnimTask = null
+                    MapSceneController.applyNaviCameraHeight(targetZoom)
+                    NavTrace.log(
+                        "CAM",
+                        "autoZoom settled tier=$targetTier target=$targetZoom ${MapSceneController.currentNavCameraMetrics()}",
+                    )
+                    evaluateAutoZoomOnMain()
+                } else {
+                    MapSceneController.updateNaviFixedZoomStep(nextZoom)
+                    mainHandler.postDelayed(this, NavCameraConfig.AUTO_ZOOM_STEP_INTERVAL_MS)
+                }
+            }
+        }
+        autoZoomAnimTask = stepTask
+        mainHandler.post(stepTask)
+    }
+
+    fun onNavBrowseStateChanged(detached: Boolean) {
+        userNavBrowseDetached = detached
+        if (detached) {
+            cancelAutoZoomTransitions()
+        } else if (guideActive && guideStarted && cameraHeightMode == NavCameraConfig.MODE_AUTO) {
+            appliedAutoZoom = autoCameraController.currentTier.zoom
+            scheduleAutoZoomEvaluation()
+        }
+    }
 
     fun setCameraHeightMode(mode: String) {
         val normalized = NavCameraConfig.normalize(mode)
         val changed = cameraHeightMode != normalized
         cameraHeightMode = normalized
         if (!changed) return
-        val fixedZoom = NavCameraConfig.fixedZoomFor(normalized)
-        NavTrace.log("SCENE", "cameraHeight setting=$normalized fixedZoom=$fixedZoom")
-        if (guideActive && !_state.value.fullView && MapSceneController.isNavBrowseStatus() == false) {
-            MapSceneController.pinNaviView(fixedZoom)
+        cancelAutoZoomTransitions()
+        val targetZoom = effectiveTargetZoom()
+        if (normalized == NavCameraConfig.MODE_AUTO) {
+            appliedAutoZoom = targetZoom
+        }
+        NavTrace.log("SCENE", "cameraHeight setting=$normalized targetZoom=$targetZoom")
+        if (guideActive && !_state.value.fullView && !userNavBrowseDetached && MapSceneController.isNavBrowseStatus() == false) {
+            MapSceneController.pinNaviView(targetZoom)
+            if (normalized == NavCameraConfig.MODE_AUTO) {
+                scheduleAutoZoomEvaluation()
+            }
         }
     }
 
@@ -254,6 +400,7 @@ class BaiduNavSource : NavSource {
      * `browseStatus` to `false` underneath an active finger gesture.
      */
     fun onUserNavGestureStarted() {
+        cancelAutoZoomTransitions()
         if (pendingPostExitPin != null) {
             cancelPendingPostExitPin()
             NavTrace.log("GESTURE", "cancelled pending post-exit pin on user touch")
@@ -277,6 +424,7 @@ class BaiduNavSource : NavSource {
         if (manager == null) return
         if (on) {
             cancelPendingExitFullView()
+            cancelAutoZoomTransitions()
             // Plan A: keep overview auto-zoom interrupted and skip manager.fullView(true) so
             // Baidu's RGStateFullview does not wipe/reload city-wide traffic grids on every
             // toggle. Unlocking browse status lets MapScreen glide symmetrically to the 2D
@@ -319,11 +467,14 @@ class BaiduNavSource : NavSource {
         val manager = guideManager ?: return
         // Hand camera ownership back to the native driving view (3D tilted, configured zoom
         // height, bottom-center car offset).
-        val fixedZoom = NavCameraConfig.fixedZoomFor(cameraHeightMode)
+        val targetZoom = effectiveTargetZoom()
+        if (cameraHeightMode == NavCameraConfig.MODE_AUTO) {
+            appliedAutoZoom = targetZoom
+        }
         MapSceneController.setNavBrowseStatus(false)
         runCatching { manager.fullView(false) }
             .onFailure { NavTrace.log("GUIDE", "fullView(false) threw ${it.javaClass.simpleName}") }
-        MapSceneController.pinNaviView(fixedZoom)
+        MapSceneController.pinNaviView(targetZoom)
         val session = guideSession
         val postPin = Runnable {
             pendingPostExitPin = null
@@ -335,7 +486,12 @@ class BaiduNavSource : NavSource {
                     nativeBrowseStatus = nativeBrowse,
                 )
             ) {
-                MapSceneController.pinNaviView(NavCameraConfig.fixedZoomFor(cameraHeightMode))
+                val postZoom = effectiveTargetZoom()
+                if (cameraHeightMode == NavCameraConfig.MODE_AUTO) {
+                    appliedAutoZoom = postZoom
+                }
+                MapSceneController.pinNaviView(postZoom)
+                scheduleAutoZoomEvaluation()
             } else {
                 NavTrace.log(
                     "GESTURE",
@@ -956,6 +1112,7 @@ class BaiduNavSource : NavSource {
     private fun failGuideStart(reason: String): Boolean {
         stopHeartbeat()
         cancelRestoreVerify()
+        resetAutoCameraState()
         releaseNavWakeLock("start-failed:$reason")
         val manager = guideManager
         guideManager = null
@@ -1030,9 +1187,11 @@ class BaiduNavSource : NavSource {
                 NavTrace.log("GUIDE", "setStartByFullView threw ${it.javaClass.simpleName}")
             }
             NavTrace.log("GUIDE", "setStartByFullView(false) ok=${startByFullView.isSuccess}")
-            // Pre-configure auto-scale and overview-zoom lock BEFORE onCreate so the first
-            // guidance frame starts in the target driving scale instead of jumping 300ms later.
-            MapSceneController.pinNaviView(NavCameraConfig.fixedZoomFor(cameraHeightMode))
+            // Pre-configure fixed dual-close-up / preset zoom and overview-zoom lock BEFORE
+            // onCreate so the first guidance frame starts in detailed close-up instead of
+            // Baidu's low-detail auto-scale.
+            resetAutoCameraState()
+            MapSceneController.pinNaviView(effectiveTargetZoom())
             ensureNativeTtsRegistered()
             applyBaiduVoiceMode()
             applyNaviDisplaySettings(true)
@@ -1155,6 +1314,12 @@ class BaiduNavSource : NavSource {
                 if (needsRenew) {
                     activity?.applicationContext?.let { acquireNavWakeLock(it, "heartbeat-renew") }
                 }
+                if (cameraHeightMode == NavCameraConfig.MODE_AUTO &&
+                    pendingAutoZoomEval == null &&
+                    autoZoomAnimTask == null
+                ) {
+                    evaluateAutoZoomOnMain()
+                }
                 val v = _guideView.value
                 NavTrace.log(
                     "HEARTBEAT",
@@ -1259,7 +1424,12 @@ class BaiduNavSource : NavSource {
                 // so we never introduce an app-driven secondary zoom/perspective jump. Only exit
                 // fullView if the SDK's RouteGuideFSM actually opened in Fullview.
                 MapSceneController.setNavBrowseStatus(false)
-                MapSceneController.pinNaviView(NavCameraConfig.fixedZoomFor(cameraHeightMode))
+                val initialZoom = effectiveTargetZoom()
+                if (cameraHeightMode == NavCameraConfig.MODE_AUTO) {
+                    appliedAutoZoom = initialZoom
+                }
+                MapSceneController.pinNaviView(initialZoom)
+                scheduleAutoZoomEvaluation()
                 val glassState = MapSceneController.currentGuideGlassState()
                 val exitedFullView = if (MapSceneController.isInGuideFullView()) {
                     runCatching { manager.fullView(false) }.isSuccess
@@ -1343,6 +1513,7 @@ class BaiduNavSource : NavSource {
         try {
             NavTrace.log("GUIDE", "stop requested active=$guideActive")
             cancelPendingExitFullView()
+            resetAutoCameraState()
             // Any route plan still in flight belongs to the session that is ending.
             cancelPlan("nav-stop")
             stopHeartbeat()
@@ -1505,6 +1676,7 @@ class BaiduNavSource : NavSource {
                     turnIconName = info.turnIconName,
                 )
             }
+            scheduleAutoZoomEvaluation()
         }
 
         override fun onRoadNameUpdate(name: String?) = guardedActive("onRoadNameUpdate") { _ ->
@@ -1534,6 +1706,7 @@ class BaiduNavSource : NavSource {
                         navState = if (it.arrived) NavState.ARRIVED else if (lanes.isNotEmpty()) NavState.INTERSECTION else it.navState,
                     )
                 }
+                scheduleAutoZoomEvaluation()
             }
 
         override fun onMainSideBridgeUpdate(type: Int) = guardedActive("onMainSideBridgeUpdate") { _ ->
@@ -1549,6 +1722,7 @@ class BaiduNavSource : NavSource {
             val resolvedLimit = NavSentinels.limit(speedLimit)
             AppGraph.updateNavSpeedLimit(resolvedLimit)
             updateForSession(session) { it.copy(speedKmh = NavSentinels.speed(speed) ?: 0, speedLimit = resolvedLimit) }
+            scheduleAutoZoomEvaluation()
         }
 
         override fun onCameraInfoChanged(list: MutableList<BNCameraInfo>?) = guardedActive("onCameraInfoChanged") { session ->
