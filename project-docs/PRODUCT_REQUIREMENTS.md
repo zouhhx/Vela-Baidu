@@ -1,6 +1,6 @@
 # PRODUCT_REQUIREMENTS.md — 产品定位、功能需求与当前验收状态
 
-> 版本基线：**v3.2.9 / versionCode 58**（发行 tag `v3.2.9` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-26 更新）。
+> 版本基线：**v3.2.10 / versionCode 59**（发行 tag `v3.2.10` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-29 更新）。
 > 本文只写“产品要什么/现在做到什么”；技术实现见 `ARCHITECTURE.md`，Bug 见 `BUG_TRACKER.md`，未决问题见 `OPEN_QUESTIONS.md`。
 
 ---

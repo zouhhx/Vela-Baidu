@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — Vela 真实技术架构
 
-> 基线：**v3.2.9 / versionCode 58**（发行 tag `v3.2.9` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-26 更新）。
+> 基线：**v3.2.10 / versionCode 59**（发行 tag `v3.2.10` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-29 更新）。
 > 本文只描述**当前代码实际存在**的结构；未接入/已回退的方案会明确标注。
 
 ---
