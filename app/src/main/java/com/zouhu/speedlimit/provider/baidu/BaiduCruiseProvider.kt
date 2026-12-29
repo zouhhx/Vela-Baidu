@@ -36,6 +36,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 class BaiduCruiseProvider(
     private val api: CruiseRoadApi,
@@ -80,6 +81,8 @@ class BaiduCruiseProvider(
     private var pausedUntil = 0L
     private var lastFailureLogKey: String? = null
     private var lastCameraTraceKey: String? = null
+    private var sessionStartedAtMs = 0L
+    private var sessionRequestCount = 0
 
     /** Incremented by every start/stop; late responses from an older run are rejected. */
     @Volatile
@@ -110,6 +113,8 @@ class BaiduCruiseProvider(
         synchronized(policyLock) { requestPolicy.resetSession() }
         pausedUntil = 0L
         lastFailureLogKey = null
+        sessionStartedAtMs = 0L
+        sessionRequestCount = 0
         statusSink.update { it.copy(cruise = ServiceHealth.CONNECTING) }
         val initialDataGeneration = synchronized(roadLock) { dataGeneration }
         job = scope.launch {
@@ -143,19 +148,38 @@ class BaiduCruiseProvider(
                 // coarse network fix would return a limit for the wrong street.
                 if (usable(gps) && snapshot.isNotEmpty()) {
                     val now = nowMs()
+                    val navActive = navRouteGcj02.isNotEmpty()
                     val decision = synchronized(policyLock) {
                         requestPolicy.shouldRequest(
                             nowMs = now,
                             sample = gps,
                             hasValidRoadData = _roadData.value.isValid,
+                            navActive = navActive,
                         )
                     }
                     if (decision.request) {
+                        if (sessionStartedAtMs == 0L) sessionStartedAtMs = now
+                        val reqCount = ++sessionRequestCount
+                        val sessionElapsedMs = (now - sessionStartedAtMs).coerceAtLeast(0L)
                         try {
                             val dataGen = synchronized(roadLock) { dataGeneration }
                             val requestTrack = trimTrackAfterTurn(snapshot)
                             val resp = if (decision.detection) api.detection(requestTrack) else api.refresh(requestTrack)
                             if (generation != runGeneration || !isActive) return@launch
+                            NavTrace.log(
+                                "HTTP",
+                                formatCruiseRequestTrace(
+                                    detection = decision.detection,
+                                    reason = decision.reason,
+                                    navActive = navActive,
+                                    elapsedMs = decision.elapsedMs,
+                                    distanceM = decision.distanceM,
+                                    speedKmh = gps.speedKmh,
+                                    sessionCount = reqCount,
+                                    sessionElapsedMs = sessionElapsedMs,
+                                    status = resp.status.toString(),
+                                ),
+                            )
                             val quotaBlocked = synchronized(policyLock) {
                                 requestPolicy.onResponse(now, resp.status)
                             }
@@ -266,6 +290,20 @@ class BaiduCruiseProvider(
                             }
                         } catch (e: Exception) {
                             if (generation == runGeneration && isActive) {
+                                NavTrace.log(
+                                    "HTTP",
+                                    formatCruiseRequestTrace(
+                                        detection = decision.detection,
+                                        reason = decision.reason,
+                                        navActive = navActive,
+                                        elapsedMs = decision.elapsedMs,
+                                        distanceM = decision.distanceM,
+                                        speedKmh = gps.speedKmh,
+                                        sessionCount = reqCount,
+                                        sessionElapsedMs = sessionElapsedMs,
+                                        status = "err:${e.javaClass.simpleName}",
+                                    ),
+                                )
                                 _status.value = ConnectionStatus.OFFLINE
                                 statusSink.update { it.copy(cruise = ServiceHealth.UNAVAILABLE) }
                                 logFailureOnce(ServiceFailureKind.TRANSIENT, null, e.message)
@@ -435,7 +473,7 @@ class BaiduCruiseProvider(
 
             val (lat, lng) = CoordUtil.wgs84ToGcj02(gps.latitude, gps.longitude)
             val activeLanes = if (hasTrackedLanes) {
-                laneTracker.recompute(lat, lng, gps)
+                laneTracker.recompute(lat, lng, gps, nowMs())
             } else {
                 current.lanes
             }
@@ -614,4 +652,32 @@ internal fun trimTrackAfterTurn(track: List<GpsSample>): List<GpsSample> {
         }
     }
     return track
+}
+
+/**
+ * Redacted single-line telemetry for every `/api_cruise` HTTP attempt (zero coordinates, zero AK),
+ * used to verify request trigger reasons and real-road quota burn rate in diagnostic exports.
+ */
+internal fun formatCruiseRequestTrace(
+    detection: Boolean,
+    reason: String,
+    navActive: Boolean,
+    elapsedMs: Long,
+    distanceM: Double,
+    speedKmh: Double,
+    sessionCount: Int,
+    sessionElapsedMs: Long,
+    status: String,
+): String {
+    val ep = if (detection) "det" else "ref"
+    val gapS = String.format(Locale.US, "%.1f", elapsedMs.coerceAtLeast(0L) / 1000.0)
+    val distM = distanceM.coerceAtLeast(0.0).toInt()
+    val spd = speedKmh.coerceAtLeast(0.0).toInt()
+    val rate = if (sessionCount <= 1 || sessionElapsedMs < 5_000L) {
+        "-"
+    } else {
+        val mins = sessionElapsedMs / 60_000.0
+        String.format(Locale.US, "%.2f/m", sessionCount / mins)
+    }
+    return "req ep=$ep reason=$reason nav=$navActive gapS=$gapS distM=$distM spd=${spd}kmh count=$sessionCount rate=$rate status=$status"
 }

@@ -29,8 +29,8 @@ android {
         applicationId "com.zouhu.speedlimit"
         minSdk 26
         targetSdk 34
-        versionCode 58
-        versionName "3.2.9"
+        versionCode 59
+        versionName "3.2.10"
         multiDexEnabled true
         // Compose UI tests for the 320 ms navigation start window (VA-F01/F02).
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"

@@ -130,7 +130,7 @@ class BaiduMappersTest {
     }
 
     @Test
-    fun `ignores faraway lane_info beyond 500m and never leaks alternative routes`() {
+    fun `keeps faraway lane_info beyond 500m on chosen route and never leaks alternative routes`() {
         val raw = """
             {
               "status": 0,
@@ -185,7 +185,9 @@ class BaiduMappersTest {
 
         val road = BaiduMappers.toRoadData(resp, gps, 1_700_000_000_000L)
 
-        assertTrue(road.lanes.isEmpty())
+        // Far upcoming lane on chosen route r0-far is shown continuously; r1-alt-near (STRAIGHT) never leaks.
+        assertEquals(1, road.lanes.size)
+        assertEquals(setOf(LaneDirection.LEFT), road.lanes[0].directions)
     }
 
     @Test

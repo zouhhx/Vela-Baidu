@@ -94,6 +94,7 @@ import com.zouhu.speedlimit.data.map.baidu.CoordUtil
 import com.zouhu.speedlimit.data.nav.BaiduNavSource
 import com.zouhu.speedlimit.data.nav.NavTrace
 import com.zouhu.speedlimit.data.search.SearchChildPlace
+import com.zouhu.speedlimit.data.search.SearchDiag
 import com.zouhu.speedlimit.data.search.SearchHistoryStore
 import com.zouhu.speedlimit.data.search.SearchPlace
 import com.zouhu.speedlimit.data.search.SearchRanking
@@ -146,11 +147,20 @@ private val SearchPlaceSaver: Saver<SearchPlace?, String> = Saver(
 private const val POI_PAGE_SIZE = 20
 private const val POI_DETAIL_SCOPE = 2
 private const val MAX_CHILDREN_CHIPS = 4
-private const val SUGGEST_DEBOUNCE_MS = 260L
+private const val SUGGEST_DEBOUNCE_MS = 350L
 /** Safety net: publish whatever arrived if one API never calls back. */
 private const val SEARCH_TIMEOUT_MS = 2_500L
 /** Cap on-demand child coordinate lookup so routing never stalls on a slow detail call. */
 private const val CHILD_DETAIL_TIMEOUT_MS = 1_800L
+
+/**
+ * Pair `PoiCitySearch` (`place/v2/search`) alongside `SuggestionSearch` during typing for
+ * non-category queries of 2+ characters so brand aliases (e.g. "盒马nb" -> "超盒算NB") and
+ * full store lists appear without forcing the user to tap IME Search, while keeping 1-char
+ * input lightweight and category queries on their existing `PoiNearbySearch` path.
+ */
+internal fun shouldPairCityPoiInSuggest(query: String, isCategory: Boolean): Boolean =
+    !isCategory && query.trim().length >= 2
 
 /** Phase 1: search -> pick POI (or sub-POI) -> multi-route preview on our map -> start navigation. */
 @Composable
@@ -174,6 +184,7 @@ fun NavSearchScreen(
     // triggers a redundant re-search flicker while the user is reading results.
     val cityRef = remember { arrayOf("") }
     var results by remember { mutableStateOf<List<SearchPlace>>(emptyList()) }
+    val resultsListState = rememberLazyListState()
     var searchPhase by remember { mutableStateOf(SearchPhase.IDLE) }
     var planPhase by remember { mutableStateOf(PlanPhase.IDLE) }
     var selected by rememberSaveable(stateSaver = SearchPlaceSaver) {
@@ -330,6 +341,11 @@ fun NavSearchScreen(
     fun publish(seq: Int, places: List<SearchPlace>) {
         if (disposed.get() || seq != searchSeq) return
         results = places
+        // Clear LazyListState's lastKnownFirstItemKey and pin the viewport to index 0 before
+        // the next measure pass: when new top matches insert above the old #1 POI (same stable
+        // key shifted from 0 -> N), Compose key-anchoring would otherwise auto-scroll down to N
+        // and hide the new top results above the viewport.
+        resultsListState.requestScrollToItem(0)
         searchPhase = if (places.isEmpty()) SearchPhase.EMPTY else SearchPhase.IDLE
     }
 
@@ -344,9 +360,24 @@ fun NavSearchScreen(
         poi.setOnGetPoiSearchResultListener(object : OnGetPoiSearchResultListener {
             override fun onGetPoiResult(result: PoiResult?) {
                 if (disposed.get() || seq != searchSeq) return
-                val places = result?.allPoi.orEmpty().mapNotNull { toPlace(it, center) }
-                NavTrace.log("SEARCH", "cityFallback q=$q region=$region n=${places.size}")
-                publish(seq, SearchRanking.rank(q, places, emptyList()))
+                val rawAll = result?.allPoi.orEmpty()
+                val droppedNoLoc = rawAll.count { it.location == null }
+                val places = rawAll.mapNotNull { toPlace(it, center) }
+                val ranked = SearchRanking.rank(q, places, emptyList())
+                NavTrace.log(
+                    "SEARCH",
+                    SearchDiag.formatCityFallbackLog(
+                        query = q,
+                        region = region,
+                        poiError = result?.error?.name ?: "null",
+                        rawPoi = rawAll.size,
+                        keptPoi = places.size,
+                        droppedNoLoc = droppedNoLoc,
+                        outCount = ranked.size,
+                        topNames = ranked.map { it.name },
+                    ),
+                )
+                publish(seq, ranked)
             }
 
             override fun onGetPoiDetailResult(result: PoiDetailResult?) = Unit
@@ -368,29 +399,69 @@ fun NavSearchScreen(
 
     /**
      * Typing-time suggestion pass (debounced):
-     * - Passes current `city` + `location` with `citylimit(false)` so Baidu's backend can rank
-     *   by intent + popularity + proximity while still allowing cross-city landmarks.
-     * - Only pairs `searchNearby` for explicit nearby category queries (e.g. "充电", "健身房")
-     *   so landmark abbreviations like "昆山南" are not polluted by local nearby sub-points.
+     * - Always runs `SuggestionSearch` with current `city` + `location` (`citylimit = false`) for
+     *   fast prefix/abbreviation & cross-city landmark recall.
+     * - For non-category queries of 2+ characters, pairs `PoiCitySearch` (`scope = 2`,
+     *   `pageCapacity = 20`, `extendChildPoi = true`) in parallel as the primary source so
+     *   brand-rename aliases (e.g. "盒马nb" -> "超盒算NB") and full concrete POI lists surface
+     *   directly while typing, without losing slots to coordinate-less suggestion keywords.
+     * - For explicit nearby category queries (e.g. "充电", "地铁站"), pairs `PoiNearbySearch`
+     *   within 50 km instead so nearest services stay on top.
      */
     fun runSuggest(q: String, center: LatLng?, inCity: String, seq: Int) {
         if (disposed.get() || seq != searchSeq) return
         val isCategory = SearchRanking.isCategoryQuery(q)
         val nearbyCenter = if (isCategory) center else null
+        val pairCityPoi = shouldPairCityPoiInSuggest(q, isCategory)
+        val cityPoiList = mutableListOf<SearchPlace>()
         val sugList = mutableListOf<SearchPlace>()
         val nearbyList = mutableListOf<SearchPlace>()
-        var pending = if (nearbyCenter != null) 2 else 1
+        val droppedSugNames = mutableListOf<String>()
+        var rawCityPoiCount = 0
+        var droppedCityPoiNoLoc = 0
+        var cityPoiError: String? = if (pairCityPoi) "PENDING" else null
+        var rawSugCount = 0
+        var droppedSugNoPt = 0
+        var sugError = "PENDING"
+        var rawNearbyCount = 0
+        var droppedNearbyNoLoc = 0
+        var nearbyError: String? = if (nearbyCenter != null) "PENDING" else null
+        var pending = 1 + (if (pairCityPoi) 1 else 0) + (if (nearbyCenter != null) 1 else 0)
         var settled = false
 
-        fun finish() {
+        fun finish(timedOut: Boolean) {
             if (disposed.get() || settled || seq != searchSeq) return
             settled = true
-            val places = SearchRanking.rank(q, sugList, nearbyList)
+            val places = if (pairCityPoi) {
+                SearchRanking.rank(q, cityPoiList, sugList)
+            } else {
+                SearchRanking.rank(q, sugList, nearbyList)
+            }
             NavTrace.log(
                 "SEARCH",
-                "suggest q=$q city=$inCity cat=$isCategory sug=${sugList.size} nearby=${nearbyList.size} out=${places.size}",
+                SearchDiag.formatSuggestLog(
+                    query = q,
+                    inCity = inCity,
+                    isCategory = isCategory,
+                    timedOut = timedOut,
+                    sugError = sugError,
+                    rawSug = rawSugCount,
+                    keptSug = sugList.size,
+                    droppedSugNoPt = droppedSugNoPt,
+                    cityPoiError = cityPoiError,
+                    rawCityPoi = rawCityPoiCount,
+                    keptCityPoi = cityPoiList.size,
+                    droppedCityPoiNoLoc = droppedCityPoiNoLoc,
+                    nearbyError = nearbyError,
+                    rawNearby = rawNearbyCount,
+                    keptNearby = nearbyList.size,
+                    droppedNearbyNoLoc = droppedNearbyNoLoc,
+                    outCount = places.size,
+                    droppedSugNames = droppedSugNames,
+                    topNames = places.map { it.name },
+                ),
             )
-            if (places.isNotEmpty()) {
+            if (places.isNotEmpty() || pairCityPoi) {
                 publish(seq, places)
             } else {
                 runCityPoi(q, inCity, center, seq)
@@ -400,14 +471,57 @@ fun NavSearchScreen(
         fun done() {
             if (disposed.get()) return
             pending -= 1
-            if (pending <= 0) finish()
+            if (pending <= 0) finish(timedOut = false)
+        }
+
+        if (pairCityPoi) {
+            val cityPoi = freshPoi(poiPrimaryHolder)
+            cityPoi.setOnGetPoiSearchResultListener(object : OnGetPoiSearchResultListener {
+                override fun onGetPoiResult(result: PoiResult?) {
+                    if (disposed.get() || seq != searchSeq) return
+                    cityPoiError = result?.error?.name ?: "null"
+                    val rawAll = result?.allPoi.orEmpty()
+                    rawCityPoiCount = rawAll.size
+                    droppedCityPoiNoLoc = rawAll.count { it.location == null }
+                    cityPoiList += rawAll.mapNotNull { toPlace(it, center) }
+                    done()
+                }
+
+                override fun onGetPoiDetailResult(result: PoiDetailResult?) = Unit
+                override fun onGetPoiDetailResult(result: PoiDetailSearchResult?) = Unit
+                override fun onGetPoiIndoorResult(result: PoiIndoorResult?) = Unit
+            })
+            val cityOpt = PoiCitySearchOption()
+                .city(inCity.ifBlank { "全国" })
+                .keyword(q)
+                .cityLimit(false)
+                .scope(POI_DETAIL_SCOPE)
+                .setExtendChildPoi(true)
+                .pageNum(0)
+                .pageCapacity(POI_PAGE_SIZE)
+                .apply { if (center != null) setCenter(center) }
+            if (!runCatching { cityPoi.searchInCity(cityOpt) }.getOrDefault(false)) {
+                cityPoiError = "REJECTED"
+                NavTrace.log("SEARCH", "suggest cityPoi rejected q=$q")
+                done()
+            }
         }
 
         val suggestion = freshSuggestion()
         suggestion.setOnGetSuggestionResultListener(object : OnGetSuggestionResultListener {
             override fun onGetSuggestionResult(result: SuggestionResult?) {
                 if (disposed.get() || seq != searchSeq) return
-                sugList += result?.allSuggestions.orEmpty().mapNotNull { toPlace(it, center) }
+                sugError = result?.error?.name ?: "null"
+                val rawAll = result?.allSuggestions.orEmpty()
+                rawSugCount = rawAll.size
+                rawAll.forEach { item ->
+                    if (item.pt == null) {
+                        droppedSugNoPt += 1
+                        item.key?.trim()?.takeIf { it.isNotEmpty() }?.let { droppedSugNames += it }
+                    } else {
+                        toPlace(item, center)?.let { sugList += it }
+                    }
+                }
                 done()
             }
         })
@@ -417,6 +531,7 @@ fun NavSearchScreen(
             .citylimit(false)
             .apply { if (center != null) location(center) }
         if (!runCatching { suggestion.requestSuggestion(sugOpt) }.getOrDefault(false)) {
+            sugError = "REJECTED"
             NavTrace.log("SEARCH", "suggest rejected q=$q")
             done()
         }
@@ -426,7 +541,11 @@ fun NavSearchScreen(
             poi.setOnGetPoiSearchResultListener(object : OnGetPoiSearchResultListener {
                 override fun onGetPoiResult(result: PoiResult?) {
                     if (disposed.get() || seq != searchSeq) return
-                    nearbyList += result?.allPoi.orEmpty().mapNotNull { toPlace(it, nearbyCenter) }
+                    nearbyError = result?.error?.name ?: "null"
+                    val rawAll = result?.allPoi.orEmpty()
+                    rawNearbyCount = rawAll.size
+                    droppedNearbyNoLoc = rawAll.count { it.location == null }
+                    nearbyList += rawAll.mapNotNull { toPlace(it, nearbyCenter) }
                     done()
                 }
 
@@ -443,12 +562,13 @@ fun NavSearchScreen(
                 .pageNum(0)
                 .pageCapacity(POI_PAGE_SIZE)
             if (!runCatching { poi.searchNearby(nearbyOpt) }.getOrDefault(false)) {
+                nearbyError = "REJECTED"
                 NavTrace.log("SEARCH", "nearby rejected q=$q")
                 done()
             }
         }
 
-        searchHandler.postDelayed({ if (seq == searchSeq) finish() }, SEARCH_TIMEOUT_MS)
+        searchHandler.postDelayed({ if (seq == searchSeq) finish(timedOut = true) }, SEARCH_TIMEOUT_MS)
     }
 
     /**
@@ -462,16 +582,39 @@ fun NavSearchScreen(
         val isCategory = SearchRanking.isCategoryQuery(q)
         val primaryList = mutableListOf<SearchPlace>()
         val secondaryList = mutableListOf<SearchPlace>()
+        val droppedSugNames = mutableListOf<String>()
+        var rawPrimaryCount = 0
+        var droppedPrimaryNoLoc = 0
+        var primaryError = "PENDING"
+        var rawSugCount = 0
+        var droppedSugNoPt = 0
+        var sugError = "PENDING"
         var pending = 2
         var settled = false
 
-        fun finish() {
+        fun finish(timedOut: Boolean) {
             if (disposed.get() || settled || seq != searchSeq) return
             settled = true
             val places = SearchRanking.rank(q, primaryList, secondaryList)
             NavTrace.log(
                 "SEARCH",
-                "submit q=$q city=$inCity cat=$isCategory primary=${primaryList.size} secondary=${secondaryList.size} out=${places.size}",
+                SearchDiag.formatSubmitLog(
+                    query = q,
+                    inCity = inCity,
+                    isCategory = isCategory,
+                    timedOut = timedOut,
+                    primaryError = primaryError,
+                    rawPrimary = rawPrimaryCount,
+                    keptPrimary = primaryList.size,
+                    droppedPrimaryNoLoc = droppedPrimaryNoLoc,
+                    sugError = sugError,
+                    rawSug = rawSugCount,
+                    keptSug = secondaryList.size,
+                    droppedSugNoPt = droppedSugNoPt,
+                    outCount = places.size,
+                    droppedSugNames = droppedSugNames,
+                    topNames = places.map { it.name },
+                ),
             )
             publish(seq, places)
         }
@@ -479,7 +622,7 @@ fun NavSearchScreen(
         fun done() {
             if (disposed.get()) return
             pending -= 1
-            if (pending <= 0) finish()
+            if (pending <= 0) finish(timedOut = false)
         }
 
         // Primary: City POI search with scope=2 + center bias + child POIs (or Nearby for category).
@@ -487,7 +630,11 @@ fun NavSearchScreen(
         primaryPoi.setOnGetPoiSearchResultListener(object : OnGetPoiSearchResultListener {
             override fun onGetPoiResult(result: PoiResult?) {
                 if (disposed.get() || seq != searchSeq) return
-                primaryList += result?.allPoi.orEmpty().mapNotNull { toPlace(it, center) }
+                primaryError = result?.error?.name ?: "null"
+                val rawAll = result?.allPoi.orEmpty()
+                rawPrimaryCount = rawAll.size
+                droppedPrimaryNoLoc = rawAll.count { it.location == null }
+                primaryList += rawAll.mapNotNull { toPlace(it, center) }
                 done()
             }
 
@@ -523,14 +670,27 @@ fun NavSearchScreen(
                 )
             }.getOrDefault(false)
         }
-        if (!primaryStarted) done()
+        if (!primaryStarted) {
+            primaryError = "REJECTED"
+            done()
+        }
 
         // Secondary: SuggestionSearch with city + location for alias/cross-city recall.
         val suggestion = freshSuggestion()
         suggestion.setOnGetSuggestionResultListener(object : OnGetSuggestionResultListener {
             override fun onGetSuggestionResult(result: SuggestionResult?) {
                 if (disposed.get() || seq != searchSeq) return
-                secondaryList += result?.allSuggestions.orEmpty().mapNotNull { toPlace(it, center) }
+                sugError = result?.error?.name ?: "null"
+                val rawAll = result?.allSuggestions.orEmpty()
+                rawSugCount = rawAll.size
+                rawAll.forEach { item ->
+                    if (item.pt == null) {
+                        droppedSugNoPt += 1
+                        item.key?.trim()?.takeIf { it.isNotEmpty() }?.let { droppedSugNames += it }
+                    } else {
+                        toPlace(item, center)?.let { secondaryList += it }
+                    }
+                }
                 done()
             }
         })
@@ -543,9 +703,12 @@ fun NavSearchScreen(
                     .apply { if (center != null) location(center) },
             )
         }.getOrDefault(false)
-        if (!sugStarted) done()
+        if (!sugStarted) {
+            sugError = "REJECTED"
+            done()
+        }
 
-        searchHandler.postDelayed({ if (seq == searchSeq) finish() }, SEARCH_TIMEOUT_MS)
+        searchHandler.postDelayed({ if (seq == searchSeq) finish(timedOut = true) }, SEARCH_TIMEOUT_MS)
     }
 
     fun startRoutePlan(place: SearchPlace) {
@@ -707,6 +870,10 @@ fun NavSearchScreen(
                 if (disposed.get()) return
                 val resolved = result?.addressDetail?.city.orEmpty()
                 if (resolved.isNotBlank()) cityRef[0] = resolved
+                NavTrace.log(
+                    "SEARCH",
+                    "revGeo err=${result?.error?.name ?: "null"} city=${resolved.ifBlank { "(empty)" }}",
+                )
             }
         })
         val center = currentCenterBd09() ?: return@LaunchedEffect
@@ -723,6 +890,7 @@ fun NavSearchScreen(
             searchSeq += 1
             searchHandler.removeCallbacksAndMessages(null)
             results = emptyList()
+            resultsListState.requestScrollToItem(0)
             searchPhase = SearchPhase.IDLE
             return@LaunchedEffect
         }
@@ -910,7 +1078,10 @@ fun NavSearchScreen(
                         }
                     }
                 } else {
-                    LazyColumn(Modifier.fillMaxSize().padding(top = 10.dp)) {
+                    LazyColumn(
+                        state = resultsListState,
+                        modifier = Modifier.fillMaxSize().padding(top = 10.dp),
+                    ) {
                         items(results, key = { "s:" + searchPlaceKey(it) }) { place ->
                             PlaceRow(
                                 place = place,

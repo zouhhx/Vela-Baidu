@@ -300,4 +300,24 @@ class SearchRankingTest {
         assertEquals("万达地下停车场充电站", rankedChargers.first().name)
         assertEquals(50_000, SearchRanking.NEARBY_CATEGORY_RADIUS_M)
     }
+
+    @Test
+    fun `short brand-only poi does not outrank baidu top alias match for multi-part store query`() {
+        val cityPoi = listOf(
+            place("超盒算NB(昆山招商花园里店)", 16_000, city = "苏州市", tag = "购物;超市"),
+            place("盒马旗下平价社区超市(璀璨招商花园里店)", 16_000, city = "苏州市", tag = "购物;超市"),
+            place("盒马", 38_800, city = "苏州市", tag = "购物"),
+        )
+        val suggestions = listOf(
+            place("盒马NB(中创商业中心店)", 9_800, city = "苏州市", tag = "购物;超市"),
+            place("璀璨招商花园里", 15_900, city = "苏州市", tag = "购物"),
+        )
+
+        assertFalse(SearchRanking.isSubstantialQuerySubmatch("盒马", "盒马nb招商花园里"))
+        assertTrue(SearchRanking.isSubstantialQuerySubmatch("羊山公园", "羊山公园地铁站"))
+
+        val ranked = SearchRanking.rank("盒马nb招商花园里", primary = cityPoi, secondary = suggestions)
+        assertEquals("超盒算NB(昆山招商花园里店)", ranked[0].name)
+        assertEquals("盒马旗下平价社区超市(璀璨招商花园里店)", ranked[1].name)
+    }
 }

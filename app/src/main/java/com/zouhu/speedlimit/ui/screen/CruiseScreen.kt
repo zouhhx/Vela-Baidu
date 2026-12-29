@@ -184,7 +184,7 @@ fun CruiseScreen(
     DisposableEffect(navSource) {
         onDispose {
             navSource.detachVoice()
-            tts.stop()
+            tts.release()
         }
     }
     val initialShellSettings = remember(viewModel) { CruiseShellSettings.from(viewModel.state.value) }

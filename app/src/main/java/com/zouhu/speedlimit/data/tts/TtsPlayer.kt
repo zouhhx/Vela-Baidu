@@ -143,10 +143,10 @@ internal fun ttsStyleInstruction(
 }
 
 /**
- * Navigation voice: phone talks directly to Xiaomi MiMo TTS (no gateway).
- * The key is supplied by the settings repository (encrypted local storage) and
- * falls back to the build-time value for a local checkout. An empty key simply
- * disables speech; it never triggers a request.
+ * Navigation voice: phone talks directly to Xiaomi MiMo TTS (no gateway), with a strict
+ * HTTP call timeout, post-synthesis staleness drop, and automatic fallback to Android's
+ * offline [android.speech.tts.TextToSpeech] when MiMo times out, fails, or has no key.
+ * An empty key never triggers a network request.
  */
 class TtsPlayer(
     private val context: Context,
@@ -154,9 +154,15 @@ class TtsPlayer(
     private val voiceProvider: () -> String = { VoiceConfig.MIMO_VOICE_DEFAULT },
 ) : NavSpeaker {
     private val client = OkHttpClient.Builder()
-        .connectTimeout(8, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .writeTimeout(8, TimeUnit.SECONDS)
+        .connectTimeout(TtsPlaybackPolicy.MIMO_CONNECT_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .readTimeout(TtsPlaybackPolicy.MIMO_READ_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .writeTimeout(TtsPlaybackPolicy.MIMO_WRITE_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .callTimeout(TtsPlaybackPolicy.MIMO_CALL_TIMEOUT_MS, TimeUnit.MILLISECONDS)
+        .eventListenerFactory {
+            TtsHttpTimingListener { summary ->
+                NavTrace.log("TTS", summary.formatLog())
+            }
+        }
         .build()
     private val playerLock = Any()
     private var player: MediaPlayer? = null
@@ -180,6 +186,13 @@ class TtsPlayer(
     )
         .setAudioAttributes(audioAttrs)
         .build()
+    private val localFallback: LocalTtsFallback = AndroidLocalTtsFallback(
+        context = context,
+        audioAttrs = audioAttrs,
+        audioManager = audioManager,
+        focusRequest = focusRequest,
+        onTrace = { NavTrace.log("TTS", it) },
+    )
 
     private val callLock = Any()
 
@@ -241,18 +254,61 @@ class TtsPlayer(
         polyphonicHints: List<PolyphonicHint>,
     ): Boolean {
         val gen = generation
+        // Prewarm Android offline TTS in parallel so a MiMo timeout can fall back immediately.
+        localFallback.prewarm()
         val startedAtMs = SystemClock.elapsedRealtime()
-        val bytes = withContext(Dispatchers.IO) {
-            if (cacheCleaned.compareAndSet(false, true)) {
-                val keep = synchronized(playerLock) { activeFile }
-                TtsCacheCleaner.pruneOrphans(context.cacheDir, keepFile = keep)
-            }
-            if (gen != generation) return@withContext null
-            fetchWavWithSingleRetry(text, gen, polyphonicHints)
-        } ?: return false
-        val rttMs = SystemClock.elapsedRealtime() - startedAtMs
-        NavTrace.log("TTS", "synth ok rttMs=$rttMs bytes=${bytes.size} len=${text.length}")
-        // A navigation may have ended while the request was blocked in execute().
+        val outcome = executeTtsWithFallback(
+            text = text,
+            awaitCompletion = awaitCompletion,
+            clockMs = { SystemClock.elapsedRealtime() },
+            isCanceled = { gen != generation },
+            fetchMimo = {
+                withContext(Dispatchers.IO) {
+                    if (cacheCleaned.compareAndSet(false, true)) {
+                        val keep = synchronized(playerLock) { activeFile }
+                        TtsCacheCleaner.pruneOrphans(context.cacheDir, keepFile = keep)
+                    }
+                    if (gen != generation) return@withContext MimoFetchResult(failureReason = "canceled")
+                    val result = fetchWavWithSingleRetry(text, gen, polyphonicHints, startedAtMs)
+                    if (result.bytes != null) {
+                        val rttMs = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(0L)
+                        NavTrace.log("TTS", "synth ok rttMs=$rttMs bytes=${result.bytes.size} len=${text.length}")
+                    }
+                    result
+                }
+            },
+            playMimo = { bytes ->
+                playMimoWav(
+                    bytes = bytes,
+                    text = text,
+                    gen = gen,
+                    startedAtMs = startedAtMs,
+                    awaitCompletion = awaitCompletion,
+                    dedupeLastText = dedupeLastText,
+                )
+            },
+            fallbackLocal = { fallbackText, wait ->
+                if (gen != generation) {
+                    false
+                } else {
+                    val ok = localFallback.speakAndWait(fallbackText, awaitCompletion = wait)
+                    if (ok && dedupeLastText) lastText = fallbackText
+                    ok
+                }
+            },
+            onTrace = { NavTrace.log("TTS", it) },
+        )
+        return outcome == TtsAttemptOutcome.PLAYED_MIMO || outcome == TtsAttemptOutcome.PLAYED_LOCAL
+    }
+
+    private suspend fun playMimoWav(
+        bytes: ByteArray,
+        text: String,
+        gen: Int,
+        startedAtMs: Long,
+        awaitCompletion: Boolean,
+        dedupeLastText: Boolean,
+    ): Boolean {
         if (gen != generation) return false
         val seq = fileSeq.incrementAndGet()
         val file = File(context.cacheDir, TtsCacheCleaner.fileName(gen, seq))
@@ -272,6 +328,11 @@ class TtsPlayer(
         var handedOff = false
         return try {
             if (gen != generation) return false
+            val ageMs = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(0L)
+            if (TtsPlaybackPolicy.isStale(ageMs)) {
+                NavTrace.log("TTS", "drop stale after=prepare ageMs=$ageMs len=${text.length}")
+                return false
+            }
             withContext(Dispatchers.Main) {
                 if (gen != generation) return@withContext false
                 if (!awaitCompletion) {
@@ -473,6 +534,7 @@ class TtsPlayer(
             activeCall.also { activeCall = null }
         }
         runCatching { call?.cancel() }
+        localFallback.stop()
         val (mpToRelease, fileToDelete, contToCancel, shouldAbandonFocus) = synchronized(playerLock) {
             val mp = player.also { player = null }
             val f = activeFile.also { activeFile = null }
@@ -501,34 +563,45 @@ class TtsPlayer(
         text: String,
         gen: Int,
         polyphonicHints: List<PolyphonicHint>,
-    ): ByteArray? {
+        startedAtMs: Long,
+    ): MimoFetchResult {
+        var lastReason = "mimo_failed"
         for (attempt in 1..2) {
-            if (gen != generation) return null
+            if (gen != generation) return MimoFetchResult(failureReason = "canceled")
             try {
                 return directWav(text, gen, polyphonicHints)
             } catch (e: IOException) {
-                if (gen != generation) return null
-                Log.w(TAG, "tts io failed attempt=$attempt: ${e.javaClass.simpleName}")
-                NavTrace.log("TTS", "request failed attempt=$attempt=${e.javaClass.simpleName}: ${e.message}")
-                if (attempt == 1) {
+                if (gen != generation) return MimoFetchResult(failureReason = "canceled")
+                val elapsedMs = (SystemClock.elapsedRealtime() - startedAtMs).coerceAtLeast(0L)
+                lastReason = TtsPlaybackPolicy.classifyFailure(e)
+                Log.w(TAG, "tts io failed attempt=$attempt elapsedMs=$elapsedMs: ${e.javaClass.simpleName}")
+                NavTrace.log(
+                    "TTS",
+                    "request failed attempt=$attempt elapsedMs=$elapsedMs=${e.javaClass.simpleName}: ${e.message}",
+                )
+                if (TtsPlaybackPolicy.shouldRetryMimo(attempt, elapsedMs, e)) {
                     runCatching { Thread.sleep(IO_RETRY_DELAY_MS) }
+                } else {
+                    return MimoFetchResult(failureReason = lastReason)
                 }
             } catch (t: Throwable) {
+                lastReason = TtsPlaybackPolicy.classifyFailure(t)
                 Log.w(TAG, "tts failed: ${t.javaClass.simpleName}")
                 NavTrace.log("TTS", "request failed=${t.javaClass.simpleName}: ${t.message}")
-                return null
+                return MimoFetchResult(failureReason = lastReason)
             }
         }
-        return null
+        return MimoFetchResult(failureReason = lastReason)
     }
 
     private fun directWav(
         text: String,
         gen: Int,
         polyphonicHints: List<PolyphonicHint> = emptyList(),
-    ): ByteArray? {
+    ): MimoFetchResult {
         val key = apiKeyProvider().trim()
-        if (key.isBlank() || text.length > 500) return null
+        if (key.isBlank()) return MimoFetchResult(failureReason = "empty_key")
+        if (text.length > 500) return MimoFetchResult(failureReason = "too_long")
         val voice = VoiceConfig.normalizeMimoVoice(voiceProvider())
         val body = JSONObject()
             .put("model", "mimo-v2.5-tts")
@@ -549,7 +622,7 @@ class TtsPlayer(
             .build()
         val call = client.newCall(request)
         synchronized(callLock) {
-            if (gen != generation) return null
+            if (gen != generation) return MimoFetchResult(failureReason = "canceled")
             activeCall = call
         }
         try {
@@ -557,18 +630,22 @@ class TtsPlayer(
                 if (!response.isSuccessful) {
                     Log.w(TAG, "tts upstream status=${response.code}")
                     NavTrace.log("TTS", "upstream status=${response.code}")
-                    return null
+                    return MimoFetchResult(failureReason = "http_${response.code}")
                 }
-                val json = JSONObject(response.body?.string() ?: return null)
+                val bodyText = response.body?.string()
+                    ?: return MimoFetchResult(failureReason = "empty_body")
+                val json = JSONObject(bodyText)
                 val base64 = json.optJSONArray("choices")
                     ?.optJSONObject(0)
                     ?.optJSONObject("message")
                     ?.optJSONObject("audio")
                     ?.optString("data")
                     .orEmpty()
-                if (base64.isBlank()) return null
-                Base64.decode(base64, Base64.DEFAULT)
+                if (base64.isBlank()) return MimoFetchResult(failureReason = "empty_body")
+                val decoded = Base64.decode(base64, Base64.DEFAULT)
                     .takeIf { it.isNotEmpty() && it.size <= 2_000_000 }
+                    ?: return MimoFetchResult(failureReason = "invalid_wav")
+                MimoFetchResult(bytes = decoded)
             }
         } finally {
             synchronized(callLock) {
@@ -579,6 +656,7 @@ class TtsPlayer(
 
     fun release() {
         stop()
+        localFallback.release()
     }
 
     private companion object {

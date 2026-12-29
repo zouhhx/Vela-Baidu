@@ -15,32 +15,37 @@ import kotlin.math.sqrt
  * 0 km/h. This gate is independent of that loop bookkeeping: it only asks whether the
  * *car* has moved far enough, or enough time has passed, since the last request.
  *
- * Rules:
+ * Rules (converged to protect daily `/api_cruise` quota while staying well inside the
+ * 2–6 km single-response lookahead + 1 Hz local camera/lane trackers):
  *  - first request of a session: allow;
- *  - moving (>= 5 km/h): at most one request per 30 s, an early refresh once
- *    >= 15 s elapsed and >= 350 m travelled (cuts expressway/highway blind spots in half),
- *    or a turn-triggered early refresh once >= 8 s elapsed, >= 40 m travelled, and heading
- *    changed >= 45 deg from the previous request (fetches new-road lanes/cameras promptly);
- *  - stationary with a valid road result: no request until moved >= 25 m;
- *  - stationary without a valid result: retry at most every 30 s;
+ *  - moving (>= 5 km/h): at most one request per 60 s, an early refresh once
+ *    >= 30 s elapsed and >= 800 m travelled (highway/expressway lookahead),
+ *    or (when not in active navigation) a turn-triggered early refresh once >= 15 s
+ *    elapsed, >= 80 m travelled, and heading changed >= 50 deg from the previous request;
+ *  - stationary with a valid road result: no request until moved >= 25 m (rate-limited
+ *    by the 60 s moving interval);
+ *  - stationary without a valid result: retry at most every 90 s;
  *  - HTTP status 302 (daily quota): block this process for 15 minutes.
  */
 internal class CruiseRequestPolicy(
     private val movingSpeedKmh: Double = 5.0,
-    private val movingIntervalMs: Long = 30_000L,
-    private val earlyRefreshMinIntervalMs: Long = 15_000L,
-    private val earlyRefreshDistanceM: Double = 350.0,
-    private val turnRefreshMinIntervalMs: Long = 8_000L,
-    private val turnRefreshMinDistanceM: Double = 40.0,
-    private val turnRefreshMinAngleDeg: Double = 45.0,
-    private val stationaryIntervalMs: Long = 30_000L,
+    private val movingIntervalMs: Long = 60_000L,
+    private val earlyRefreshMinIntervalMs: Long = 30_000L,
+    private val earlyRefreshDistanceM: Double = 800.0,
+    private val turnRefreshMinIntervalMs: Long = 15_000L,
+    private val turnRefreshMinDistanceM: Double = 80.0,
+    private val turnRefreshMinAngleDeg: Double = 50.0,
+    private val stationaryIntervalMs: Long = 90_000L,
     private val movementThresholdM: Double = 25.0,
+    private val detectionStaleMs: Long = 120_000L,
     private val quotaBackoffMs: Long = 15 * 60_000L,
 ) {
     data class Decision(
         val request: Boolean,
         val detection: Boolean,
         val reason: String,
+        val elapsedMs: Long = 0L,
+        val distanceM: Double = 0.0,
     )
 
     private var first = true
@@ -61,39 +66,59 @@ internal class CruiseRequestPolicy(
         lastSuccessAt = 0L
     }
 
-    fun shouldRequest(nowMs: Long, sample: GpsSample, hasValidRoadData: Boolean): Decision {
+    fun shouldRequest(
+        nowMs: Long,
+        sample: GpsSample,
+        hasValidRoadData: Boolean,
+        navActive: Boolean = false,
+    ): Decision {
         if (nowMs < quotaBlockedUntil) {
             return Decision(false, false, "quota")
         }
         val moving = sample.speedKmh >= movingSpeedKmh
         val distance = distanceFromLastRequest(sample)
-        val elapsed = nowMs - lastRequestAt
+        val loggedDistance = if (distance.isFinite() && distance < 1_000_000.0) distance else 0.0
+        val elapsed = if (lastRequestAt == 0L) 0L else (nowMs - lastRequestAt).coerceAtLeast(0L)
         val prevBearing = lastRequestBearingDeg
-        val turned = moving &&
+        val turned = !first &&
+            !navActive &&
+            moving &&
             sample.hasBearing &&
             prevBearing != null &&
             elapsed >= turnRefreshMinIntervalMs &&
             distance >= turnRefreshMinDistanceM &&
             PassedCameraTracker.angleDiffDeg(sample.bearingDeg, prevBearing) >= turnRefreshMinAngleDeg
-        val due = when {
-            first -> true
-            moving -> elapsed >= movingIntervalMs ||
-                (elapsed >= earlyRefreshMinIntervalMs && distance >= earlyRefreshDistanceM) ||
-                turned
-            distance >= movementThresholdM -> elapsed >= movingIntervalMs
-            !hasValidRoadData -> elapsed >= stationaryIntervalMs
-            else -> false
+        val reason = when {
+            first -> "first"
+            moving && elapsed >= movingIntervalMs -> "interval"
+            moving && elapsed >= earlyRefreshMinIntervalMs && distance >= earlyRefreshDistanceM -> "distance"
+            turned -> "turn"
+            !moving && distance >= movementThresholdM && elapsed >= movingIntervalMs -> "moved"
+            !moving && !hasValidRoadData && elapsed >= stationaryIntervalMs -> "retry"
+            else -> null
         }
-        if (!due) {
-            return Decision(false, false, if (moving) "interval" else "stationary")
+        if (reason == null) {
+            return Decision(
+                request = false,
+                detection = false,
+                reason = if (moving) "interval" else "stationary",
+                elapsedMs = elapsed,
+                distanceM = loggedDistance,
+            )
         }
         first = false
         lastRequestAt = nowMs
         lastRequestLat = sample.latitude
         lastRequestLng = sample.longitude
         lastRequestBearingDeg = if (moving && sample.hasBearing) sample.bearingDeg else null
-        val detection = lastSuccessAt == 0L || nowMs - lastSuccessAt > 60_000L
-        return Decision(true, detection, if (turned) "turn" else "due")
+        val detection = lastSuccessAt == 0L || nowMs - lastSuccessAt > detectionStaleMs
+        return Decision(
+            request = true,
+            detection = detection,
+            reason = reason,
+            elapsedMs = elapsed,
+            distanceM = loggedDistance,
+        )
     }
 
     /**

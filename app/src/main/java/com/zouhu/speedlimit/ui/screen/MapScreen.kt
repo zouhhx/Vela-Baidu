@@ -9,6 +9,7 @@ import android.graphics.Point
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.MotionEvent
 import android.view.ViewGroup
@@ -59,6 +60,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -473,6 +475,7 @@ private fun LiveBaiduMap(
     val lastAppliedDarkMap = remember { arrayOfNulls<Boolean>(1) }
     val lastAppliedStyleSig = remember { arrayOfNulls<String>(1) }
     val lastMarkerTarget = remember { arrayOfNulls<LatLng>(1) }
+    val markerSmoother = remember { BrowseCarMarkerSmoother() }
     val lastRouteRendered = remember { arrayOfNulls<List<NavPoint>>(1) }
     fun setNavBrowseUnlocked(unlocked: Boolean) {
         navBrowseUnlocked[0] = unlocked
@@ -509,6 +512,10 @@ private fun LiveBaiduMap(
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val active = remember { booleanArrayOf(true) }
     var firstFrame by remember { mutableStateOf(false) }
+    var mapViewReady by remember { mutableStateOf(false) }
+    var hostStarted by remember {
+        mutableStateOf(lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    }
     var revealStarted by remember { mutableStateOf(false) }
     var initialCameraSet by remember { mutableStateOf(false) }
     var zoomTransitionInitialized by remember { mutableStateOf(false) }
@@ -519,14 +526,38 @@ private fun LiveBaiduMap(
     // Baidu engine twice.
     val createdView = remember { arrayOfNulls<TextureMapView>(1) }
     val mapDestroyed = remember { AtomicBoolean(false) }
+    fun clearBrowseMarker() {
+        markerHolder[0]?.remove()
+        markerHolder[0] = null
+        lastMarkerTarget[0] = null
+        markerSmoother.reset()
+    }
+
+    fun applyBrowseMarkerPosition(view: TextureMapView, pos: MarkerGeoPoint) {
+        val ll = LatLng(pos.lat, pos.lng)
+        val existing = markerHolder[0]
+        if (existing == null) {
+            markerHolder[0] = view.map.addOverlay(
+                MarkerOptions()
+                    .position(ll)
+                    .icon(markerIcon)
+                    .anchor(0.5f, 0.5f)
+                    .zIndex(10)
+                    .flat(true),
+            ) as? Marker
+            lastMarkerTarget[0] = ll
+        } else if (lastMarkerTarget[0] != ll) {
+            existing.position = ll
+            lastMarkerTarget[0] = ll
+        }
+    }
+
     fun destroyMapOnce(view: TextureMapView) {
         if (mapDestroyed.compareAndSet(false, true)) {
             // VA-M02 evidence: one create/destroy pair per view id, no double teardown.
             NavTrace.log("MAPVIEW", "destroy id=${System.identityHashCode(view)}")
             runCatching {
-                markerHolder[0]?.remove()
-                markerHolder[0] = null
-                lastMarkerTarget[0] = null
+                clearBrowseMarker()
                 endMarkerHolder[0]?.remove()
                 endMarkerHolder[0] = null
                 view.onPause()
@@ -539,26 +570,71 @@ private fun LiveBaiduMap(
 
     DisposableEffect(lifecycle) {
         val observer = LifecycleEventObserver { _, event ->
-            val view = mapHolder[0] ?: return@LifecycleEventObserver
             when (event) {
                 // Pause/resume TextureMapView on ON_STOP/ON_START rather than ON_PAUSE/ON_RESUME:
                 // Baidu's GLTextureView.onPause() blocks the main thread on GLThreadShareLock.LOCK.wait()
                 // until the GL thread finishes its frame, which used to stall startActivity(SettingsActivity)
                 // before the new Activity could even launch.
-                Lifecycle.Event.ON_START -> view.onResume()
-                Lifecycle.Event.ON_STOP -> view.onPause()
+                Lifecycle.Event.ON_START -> {
+                    hostStarted = true
+                    mapHolder[0]?.onResume()
+                }
+                Lifecycle.Event.ON_STOP -> {
+                    hostStarted = false
+                    markerSmoother.onPaused()
+                    mapHolder[0]?.onPause()
+                }
                 else -> Unit
             }
         }
         lifecycle.addObserver(observer)
         onDispose {
             lifecycle.removeObserver(observer)
+            hostStarted = false
             active[0] = false
             dragGen[0]++
             mainHandler.removeCallbacksAndMessages(null)
             mapHolder[0]?.let { destroyMapOnce(it) }
             mapHolder[0] = null
             createdView[0] = null
+        }
+    }
+
+    // Display-only smoothing for the cruise/browse blue-dot marker (shared by the home corner
+    // mini-map and expanded browse map). Interpolated points stay strictly inside LiveBaiduMap
+    // and never feed back into location/speed-limit/camera/lane/route logic or active navigation.
+    val browseMarkerTarget = remember(hasPosition, navActive, latitude, longitude) {
+        if (navActive || !hasPosition) null else mapTarget(latitude, longitude)
+    }
+    val browseMarkerActive = shouldShowBrowseCarMarker(
+        navActive = navActive,
+        hasPosition = hasPosition,
+        hasTarget = browseMarkerTarget != null,
+    )
+    LaunchedEffect(mapViewReady, browseMarkerActive, hostStarted, reducedMotion, browseMarkerTarget) {
+        val view = mapHolder[0] ?: return@LaunchedEffect
+        val target = browseMarkerTarget
+        if (!browseMarkerActive || target == null) {
+            clearBrowseMarker()
+            return@LaunchedEffect
+        }
+        if (!hostStarted) {
+            markerSmoother.onPaused()
+            return@LaunchedEffect
+        }
+        val initialPos = markerSmoother.onNewTarget(
+            target = MarkerGeoPoint(target.latitude, target.longitude),
+            nowMs = SystemClock.elapsedRealtime(),
+            reducedMotion = reducedMotion,
+        )
+        applyBrowseMarkerPosition(view, initialPos)
+        while (markerSmoother.isAnimating) {
+            withFrameNanos {
+                val nextPos = markerSmoother.sampleAt(SystemClock.elapsedRealtime())
+                if (nextPos != null) {
+                    applyBrowseMarkerPosition(view, nextPos)
+                }
+            }
         }
     }
 
@@ -1545,6 +1621,7 @@ private fun LiveBaiduMap(
                     })
                 }
                 mapHolder[0] = this
+                mapViewReady = true
                 if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) onResume()
             }
             guard
@@ -1617,30 +1694,12 @@ private fun LiveBaiduMap(
             }
 
             val target = mapTarget(latitude, longitude)
-            val marker = markerHolder[0]
             if (!shouldShowBrowseCarMarker(navActive, hasPosition, target != null) || target == null) {
-                // Remove our 1 Hz flat 2D blue dot whenever position is unusable OR active
-                // navigation is running (Baidu's native 60fps 3D triangle car logo renders
-                // the vehicle during guidance; keeping the 2D dot underneath leaks a lagging
-                // circle shadow on curves). Exits nav -> automatically recreated on next tick.
-                marker?.remove()
-                markerHolder[0] = null
-                lastMarkerTarget[0] = null
-                return@AndroidView
-            }
-            if (marker == null) {
-                markerHolder[0] = view.map.addOverlay(
-                    MarkerOptions()
-                        .position(target)
-                        .icon(markerIcon)
-                        .anchor(0.5f, 0.5f)
-                        .zIndex(10)
-                        .flat(true),
-                ) as? Marker
-                lastMarkerTarget[0] = target
-            } else if (lastMarkerTarget[0] != target) {
-                marker.position = target
-                lastMarkerTarget[0] = target
+                // Remove our flat 2D blue dot synchronously on the first nav/invalid frame
+                // (Baidu's native 60fps 3D triangle car logo renders the vehicle during guidance;
+                // keeping the 2D dot underneath leaks a lagging circle shadow on curves).
+                // Active browse marker placement & display-only smoothing live in LaunchedEffect.
+                clearBrowseMarker()
             }
         },
     )

@@ -285,11 +285,22 @@ object SearchRanking {
         return when {
             !auxiliary && n == q -> 0
             !auxiliary && q.isNotEmpty() && n.contains(q) -> 1
-            !auxiliary && q.length >= 2 && q.contains(n) -> 2
+            !auxiliary && isSubstantialQuerySubmatch(n, q) -> 2
             !auxiliary -> 3
             else -> 4
         }
     }
+
+    /**
+     * Bucket 2 (`q.contains(n)`) promotes a genuine core place whose name covers at least half of
+     * the query (e.g. "羊山公园" for "羊山公园地铁站", 4/7), while preventing short 2-char brand-only
+     * POIs (e.g. "盒马" for "盒马nb招商花园里", 2/9) from jumping ahead of Baidu's top-ranked alias hit.
+     */
+    internal fun isSubstantialQuerySubmatch(compactName: String, compactQuery: String): Boolean =
+        compactName.length >= 3 &&
+            compactQuery.length >= compactName.length &&
+            compactName.length * 2 >= compactQuery.length &&
+            compactQuery.contains(compactName)
 
     /**
      * Within the same non-auxiliary bucket, favor tight prefix completions such as
