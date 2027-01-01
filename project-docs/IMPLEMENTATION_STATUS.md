@@ -1,6 +1,6 @@
 # IMPLEMENTATION_STATUS.md — v3.0.0+ 实施记录与历史索引
 
-> 基线：**v3.2.10 / versionCode 59**（发行 tag `v3.2.10`，2026-12-29，已推送 `origin` 且公开包已上传 GitHub Release）。
+> 基线：**v3.2.11 / versionCode 60**（发行 tag `v3.2.11`，2027-01-01，已推送 `origin` 且公开包已上传 GitHub Release）。
 > 本文只记录 **v3.0.0 及之后** 的实施；v2.9.2 → v3.0.0 的全部历史明细已冷归档（见 §3 历史索引）。
 > 纪律：**代码修改不等于问题解决；未执行的测试不记为通过。**
 
@@ -16,15 +16,15 @@
 
 ---
 
-## 2. 当前发版基线事实（v3.2.10 / 59）
+## 2. 当前发版基线事实（v3.2.11 / 60）
 
 | 项 | 值 |
 |---|---|
-| 版本 | `versionName "3.2.10"` / `versionCode 59`（`2.10.0` 按既定规则跳过） |
-| 发行 tag | `v3.2.10`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.10`）；历史 tag `v3.2.9`（`d0bda2d`）/`v3.2.8`（`4822baf`）/`v3.2.7`（`8ad814f`）/`v3.2.6`（`2a31dcc`）/`v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
+| 版本 | `versionName "3.2.11"` / `versionCode 60`（`2.10.0` 按既定规则跳过） |
+| 发行 tag | `v3.2.11`（已推送 `origin`，公开 APK 已上传 GitHub Release `v3.2.11`）；历史 tag `v3.2.10`（`19f64b0`）/`v3.2.9`（`d0bda2d`）/`v3.2.8`（`4822baf`）/`v3.2.7`（`8ad814f`）/`v3.2.6`（`2a31dcc`）/`v3.2.5`（`5cbab91`）/`v3.2.4`（`f80912b`）/`v3.2.3`（`5ea0559`）/`v3.2.2`（`717fb6c`）/`v3.2.1`（`15b06b0`）/`v3.2.0`（`0b469e8`）/`v3.1.9`（`1957db4`）/`v3.1.8`（`03ca5c5`）/`v3.1.7`（`6850a1b`）/`v3.1.6`（`5b31133`）/`v3.1.5`（`8af6a35`）/`v3.1.4`（`7a42824`）/`v3.1.3`（`bf93a8a`）/`v3.1.2`（`e8ae5bd`）/`v3.1.1`/`v3.1.0`（`4e2e071`）/`v3.0.0`（`069c57f`）/`v2.9.5`（`d589dcd`）/`v2.9.4`/`v2.9.3`/`v2.9.2` 保留 |
 | 远端 | `origin` = `https://github.com/zouhhx/Vela-Baidu.git` |
-| 自动化基线 | JVM **460 / 458 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；v3.2.10/59 较 v3.2.9 净增 +42 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
-| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.10-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.10`；`125,538,331` bytes / 119.72 MiB，SHA-256 `9135F3317FBFADED33025326A67DAE532B11DABC7F98EBE4A2AC23D284408B56`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 不变；Git 源码保持零密钥） |
+| 自动化基线 | JVM **473 / 471 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，全部位于 `app/src/test`；v3.2.11/60 较 v3.2.10 净增 +13 条单测）；`assembleDebug` 与 `assembleRelease`（含 `lintVitalRelease`）均通过；instrumentation 4/4 为 2.9.4 历史记录 |
+| 公开发行包 | `<工作区>/Velora-Baidu/Vela-v3.2.11-public.apk`（不纳入 Git，由 `tools/release-apk.ps1` 一键构建对齐并签名，已上传 GitHub Release `v3.2.11`；`125,554,715` bytes / 119.74 MiB，SHA-256 `94433C51542B0DDEEDEF6658266EA6EAF58F8999CE0F9EDE4AF0EB30EB5E01CE`，`debuggable=false`，16 KB 对齐，按统一策略内置 `local.properties` 全部公开体验密钥以支持开箱即用，**不含** `ProbeActivity`，包含 7 连点版本号隐藏开发者选项的「诊断与日志」及演示/零百模拟入口，签名 SHA-1 与既有正式包一致；Git 源码保持零密钥） |
 | 本机调试包 | 按需经 `gradlew.bat assembleDebug` 或 `.\build.ps1` 本地构建（含 `local.properties` 凭据且 `debuggable=true`，**不外发**）；旧 `dist/Velora-preview-debug.apk` 冻结包已清理 |
 | 备份分支 | 无额外本地分支（`backup/full-audit-20261203`、`exp/nav-activity` 与旧 `public-main` 均已清理，仅保留 `main`） |
 | 目录结构（2026-12-15 重组） | 本工程根目录已由 `SpeedLimitMeter/` 更名为 **`Velora-Baidu/`**；原内部 `web/` 子目录已物理剥离至平级目录 `Velora-Web/`（已在本仓库单独本地提交移除）；上级工作区根目录已新增全局 `README.md` 统筹三端总览 |
@@ -409,6 +409,20 @@
   - **【构建与安全核验确认】**：`tools/release-apk.ps1` 全流程通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 原签名 SHA-1 不变、`debuggable=false`、`ProbeActivity` 零残留），产出 `Vela-v3.2.10-public.apk`（`125,538,331` bytes / 119.72 MiB，SHA-256 `9135F3317FBFADED33025326A67DAE532B11DABC7F98EBE4A2AC23D284408B56`）。
   - **【真机确认（局部）】**：搜索“盒马NB招商花园里”目标门店已确认召回；其余实车项（双近景导航自动视角、车标平滑、TTS 超时/离线兜底与分阶段耗时日志、巡航降频与无漏报、巡航车道远距离持续显示）为【未验证】，待用户装包实车验收。
 
-### 4.23 待办（截至 2026-12-29）
+### 4.23 v3.2.11（versionCode 60，tag `v3.2.11`，代码提交 `fc91055`）巡航/浏览态背景地图/相机同帧平滑跟随与展开态手势让权（2027-01-01，登记 `CE-025`）
 
-- 当前已发版基线为 `v3.2.10`（59，`Vela-v3.2.10-public.apk`）；待用户装包实车验收 §4.21 与 §4.22 各项（尤其观察 `[TTS] http ...` 阶段耗时区分手机直连/VPN 与服务端排队，以及 `[HTTP] req ...` 配额消耗速率）；其余未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`。
+- **状态**：`代码已修改，等待验证`（【源码确认 + 单测确认，真机/实车未验证】；双端 473 条单测、`assembleDebug` 与 `tools/release-apk.ps1` 签名和安全核验全通过，已推送 `origin` 并发布 GitHub Release `v3.2.11`）。
+- **背景与根因**：`v3.2.10` 合入巡航/浏览态车标平滑（`CE-019`）后，用户实测反馈行驶中车标先偏离小地图中心数米到十几米，随后背景地图/相机突然硬切拉回中心形成周期性跳动。经源码核查确认小地图与展开大地图共用同一套 `LiveBaiduMap` 浏览跟随逻辑，原相机跟随仍保留 `20 m+` 死区（`maxOf(20.0, accuracyM * 0.8)`）叠加 `450 ms` `animateMapStatus(newLatLng(rawTarget))` 硬追，与车标 `~1000 ms` 线性滑行形成明显相位与速度错配。
+- **实际改动（纯显示层，严禁回流真实数据）**：
+  1. **新增 `BrowseMapCameraFollower`**（`ui/screen/BrowseMapCameraFollower.kt`）：纯 Kotlin 状态机。行驶中（`moving == true`）或良好室外 GNSS（`accuracyM <= 25 m`）下零死区，与 `BrowseCarMarkerSmoother` 在同一 `withFrameNanos` 帧内同频锁定地图中心（静止 `< 0.15 m` 跳过冗余写入）；仅在静止且 `accuracyM > 25 m` 保留室内防抖；离开死区、缩放/回中/收起动画结束或粗定位转精定位产生残余偏移时采用 `420 ms` 三次缓出相对偏移衰减平滑追赶；隧道跃迁（`> 200 m`）、断定 `> 5 s`、锁屏/后台返回及 `reducedMotion` 随车标同步直切。
+  2. **接入 `MapScreen` 与手势让权**（`ui/screen/MapScreen.kt`、`ui/screen/BrowseCarMarkerSmoother.kt`、`ui/screen/CruiseScreen.kt`）：移除旧 `lastFollowed` + 20 m 死区 `animateMapStatus` 协程；经 `MapController.setMapStatus(next, false)` 仅改 `centerPtX/centerPtY`（`hasAnimation = 0`，保留当前缩放/旋转/俯仰，公开 `BaiduMap.setMapStatus` 兜底）；展开大地图单指拖图超 `PAN_SLOP_PX` 脱离跟随、双指/双击缩放暂停写入并保留新缩放，点「回到当前位置」/收起回小地图/退出导航恢复跟随并平滑衔接；`BrowseCarMarkerSmoother` 仅新增只读属性 `lastTargetHardSnapped` 不改 CE-019 既有行为；`CruiseScreen` `MapTarget` 仅透传低频布尔 `moving`。
+  3. **单测、版本与台账**（新增 `BrowseMapCameraFollowerTest.kt`、`app/build.gradle`、`CROSS_END_REGISTRY.md`）：新增 +13 条纯逻辑单测；`app/build.gradle` 升至 `3.2.11 / 60`；跨端台账顺延登记 `CE-025`（Baidu=`已修(单测)`，AMap/Web=`待查`）。
+- **验证状态（严格区分证据等级）**：
+  - **【源码确认】**：根因、小地图与展开大地图双端影响范围、零业务数据回流、导航态与路线预览隔离及 `CoordUtil.ll2mc` 坐标链一致均已核实。
+  - **【单测确认】**：JVM **473 / 471 passed / 0 failures / 2 live skipped**（`testDebugUnitTest` 与 `testReleaseUnitTest` 双端通过，较 `v3.2.10` 基线 460 净增 +13 条）。
+  - **【构建与安全核验确认】**：`assembleDebug` 与 `tools/release-apk.ps1` 全流程通过（`testReleaseUnitTest`、`assembleRelease`、`lintVitalRelease`、`zipalign -c -P 16`、`apksigner verify` 签名 SHA-1 与既有正式包一致、`debuggable=false`、`ProbeActivity` 零残留），产出 `Vela-v3.2.11-public.apk`（`125,554,715` bytes / 119.74 MiB，SHA-256 `94433C51542B0DDEEDEF6658266EA6EAF58F8999CE0F9EDE4AF0EB30EB5E01CE`）；`tools/check_16kb_alignment.py` 确认 6/7 arm64 库 16 KB 对齐，仅既有百度导航库 `libapp_BaiduNaviApplib.so` 为 4 KB（SDK 硬边界未变）。
+  - **【真机 / 实车未验证】**：小地图与展开大地图行驶连续性、静止/起步/转向、展开态拖图/缩放/回中/收起切换及切后台/进退导航表现均待真机与实车路测核对。
+
+### 4.24 待办（截至 2027-01-01）
+
+- 当前已发版基线为 `v3.2.11`（60，`Vela-v3.2.11-public.apk`）；待用户装包实车验收 §4.23（巡航/浏览态相机平滑跟随）与 §4.21–§4.22 各项（双近景导航自动视角、TTS 分阶段耗时日志与离线兜底、巡航配额与持续车道）；其余未决与待真实道路验证项统一维护在 `OPEN_QUESTIONS.md` 与 `BUG_TRACKER.md`。

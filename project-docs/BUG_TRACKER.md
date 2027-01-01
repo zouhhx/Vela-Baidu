@@ -1,6 +1,6 @@
 # BUG_TRACKER.md — 现行已知限制、SDK 硬边界与待验证项
 
-> 基线：**v3.2.10 / versionCode 59**（发行 tag `v3.2.10` 已推送 `origin` 且公开包已上传 GitHub Release，2026-12-29 更新）。
+> 基线：**v3.2.11 / versionCode 60**（发行 tag `v3.2.11` 已推送 `origin` 且公开包已上传 GitHub Release，2027-01-01 更新）。
 > 本文**只保留当前仍生效的已知限制、SDK/商务硬边界、以及待真机/真实道路验证项**。
 > 已修复并已验证的历史条目、2.9.2 时代正文与冻结期结论已冷归档至 **`archive/BUG_TRACKER_2.9.2_TO_2.9.5.md`**（完整保留，含编号历史）。
 > 状态：✅ 真机/单测确认（必注明验证方式）；🟡 代码已改/已实现、待真机或**真实道路路测**；⛔ 外部阻塞；❌ 未修/已知缺口；ℹ️ 非 Bug/架构边界；❓ 待确认；⏸ 暂缓。
@@ -71,6 +71,7 @@
 | **NAV-20 导航「自动」双近景自适应视角（`20.8f ↔ 20.0f`）与中途轻触归位**（v3.2.10 / `0a21b5f` / `CE-018`） | ✅ 单测确认 / 🟡 实车【未验证】 | 基于 2026-12-28 夜间实车截图与 `mode_1`/`mode_21` `navimap.sty` 标定（`lvl[20]` 即 `zoom >= 20.0f` 启用详细车道绘制），将 `MODE_AUTO` 改为自研 `AutoNavCameraController` 双近景迟滞自适应（城市低速/路口 `20.8f` ↔ 高速/快速路 `20.0f`，650ms 步进 + `needsAutoZoomReconcile` 中途轻触中止归位 + 总览/回正锚定活跃双近景档）。已随 `v3.2.10` 发版，待实车覆盖城市低速、路口、高速、白天/夜间与总览后回正验收 |
 | **TTS-02 MiMo TTS 4.5s 超时 + 6s 过期丢弃 + 系统离线兜底（2A）与分阶段耗时日志**（v3.2.10） | ✅ 单测确认 / 🟡 实车【未验证】 | 针对 12-28 实车日志 MiMo HTTP 中位 `5.2–6.4s`、长尾 `16–43s` 问题，收紧 `callTimeout=4.5s`、超时不重试、`6s` 过期静默丢弃、超时/失败自动切换 `AndroidLocalTtsFallback`（补 Manifest `TTS_SERVICE` `<queries>`），并接入 `TtsHttpTimingListener` 输出 `dnsMs/tcpMs/tlsMs/ttfbMs/bodyMs/reused/connects/reqId` 供实车区分建连/VPN 绕行与服务端排队 |
 | **CRUISE-07 巡航 HTTP 配额收敛、车标显示平滑与车道持续显示**（v3.2.10） | ✅ 单测确认 / 🟡 实车【未验证】 | ① `CruiseRequestPolicy` 调优至 `60s` 常规 / `30s+800m` 高速 / `15s+80m+50°` 转弯（导航态关闭转弯刷新）/ `90s` 静止无数据重试 + `[HTTP] req` 脱敏频率日志；② `BrowseCarMarkerSmoother` 纯显示层平滑巡航/浏览态车标（绝不回流数据层）；③ `CruiseLaneTracker` 取消 500m 显示门控持续展示有效前方车道，补 `150s` 过期清除与远距离转弯清除 |
+| **CRUISE-08 巡航/浏览态背景地图/相机同帧平滑跟随与展开态手势让权**（v3.2.11 / `fc91055` / `CE-025`） | ✅ 源码确认 + 单测确认 / 🟡 真机与实车【未验证】 | 针对 `CE-019` 车标平滑后小地图与展开大地图仍因原 `20 m+` 死区与 `450 ms` `animateMapStatus` 硬追出现周期性偏离与回中跳动的问题，新增纯显示层 `BrowseMapCameraFollower` 在行驶/良好室外 GNSS（`accuracyM <= 25 m`）下与 `BrowseCarMarkerSmoother` 同帧更新相机中心（保留缩放/旋转/俯仰），仅静止低精度保留室内防抖，脱离死区/手势/回中/收起存在残余偏移时 `420 ms` 三次缓出平滑收敛；展开大地图单指拖图脱离跟随、双指缩放暂停并保留新缩放，点回中/收起/退导航恢复。绝不回流业务数据层；小地图与展开大地图行驶连续性、静止/起步/转向、手势与切后台/进退导航表现待真机与实车验证 |
 
 ### 3.3 主题 / 设置 / 地图（P0–P1）
 
@@ -101,7 +102,7 @@
 | **Q-03 / ENG-05 2.9.2 历史开发日志清理** | ✅ 已关闭 | 旧 `docs/VELORA_MAP_SPEC_2.9.2.md` 及 `docs/legacy/`、`docs/evidence/`、`backend/`、`prototype/` 已于 2026-12-20 彻底清理删除。 |
 | **Q-31 统一 Release 打包与签名脚本** | ✅ 已落地 | 已新增零密钥脚本 `tools/release-apk.ps1`（单测 + `assembleRelease` + `zipalign -P 16` + `apksigner` + 安全校验），并清理过期的 `dist/Velora-preview-debug.apk` 冻结包。 |
 | **Q-32 Baseline Profile / `profileinstaller`** | ⏸ 已搁置 | B19 已解决可观测首次展开掉帧，macrobenchmark 维护成本大于收益，按用户决策暂不做。 |
-| **单测基线 460（v3.2.10 已发版）与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`v3.2.10 (59)` 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 **460 / 458 passed / 0 failures / 2 live skipped**（较 `v3.2.9` 418 净增 +42：双近景自动视角 +6、搜索诊断/排序 +5、车标纯显示平滑 +11、TTS 超时/兜底/分阶段日志 +13、巡航配额与车道持续显示 +7）。 |
+| **单测基线 473（v3.2.11 已发版）与源码一致** | ✅ 已核实 | 按源码与测试报告统计：`v3.2.11 (60)` 实跑 `testDebugUnitTest` 与 `testReleaseUnitTest` 双端均为 **473 / 471 passed / 0 failures / 2 live skipped**（较 `v3.2.10` 460 净增 +13：`BrowseMapCameraFollowerTest` 13 条覆盖同帧跟随、转向、静止/起步、室内低精度防抖、高速掉帧不滞后、粗定位、隧道/断定直切、锁屏暂停、展开态单指拖图脱离/回中、双指缩放让权、收起归中、进退导航与 `reducedMotion`）。 |
 | **导航顶部一体化引导卡单行扁平紧凑化与车道退场防闪空（v3.2.9 `2a0b40d` / `CE-017`）** | ✅ 真机确认（2026-12-26）+ 单测确认 | 将最上层转向由上下两行堆叠（`84–104dp`）重构为 `56dp` 恒定高度单行横向排布（`NavCompactTurnRow` + `resolveNavTurnRowMetrics` 双档自适应，优先保距离清晰、长路名末尾省略不折行）；保持嵌入式车道 `46dp` 单格与测速条内部图标/字号/配色不变，收紧外层上下内边距（车道托盘 `56dp`、测速条 `48dp`，三者全开 `205–225dp → 161dp`，外圆角微调为标准 `SlmShapes.lg 20dp`）；三层退场缓存最后非空内容防收起闪塌。**2026-12-26 用户装包真机预览确认满意。** |
 | **导航车道中途消失修复与高架桥下观测/择优（v3.2.8 `53da13b` / `CE-016`）** | ✅ 单测确认 / 🟡 实车【未验证】 | 基于 2026-12-25 实车日志与 14:00 截图完成：① 移除 `BaiduNavSource.onGuideInfoUpdate` 按 `maneuverChanged` 抢清 `lanes`（由 `onLaneInfoUpdate(SHOW/UPDATE/HIDE)` + 偏航/到达/退导航独占，解决长江中路 1.4 km 处 `STRAIGHT→RIGHT` 误清第二大道 4 车道长达 59s 的问题），`info.roadName` 为空优先保留上帧转向路名，并在 `[LANE]` 补 `parsed=` 计数；② 接入 `onMainSideBridgeUpdate` 只读 `[BRIDGE]` 日志与 `[CAM]` 去重日志，导航态 `onSpeedUpdate` 道路限速透传至 `BaiduMappers.selectRoute` 供 2D 重叠高架/地面多候选限速相容择优；③ `BaiduCruiseProvider` 在静止等红灯时保留 90s 内最近有效移动航向辅助 `selectCruiseRouteByHeading`。实车表现与桥下日志待复测。 |
 | **导航 TTS 锁屏保活、精简播报 1A+2A 与多音字 3A（v3.2.7 `4c56a5f` / `CE-014` & `CE-015`）** | ✅ 单测确认 / 🟡 实车听感与锁屏【未验证】 | 基于 2026-12-24 实车诊断日志定位并修复：① 锁屏 6–26s 后因缺少导航态 `PARTIAL_WAKE_LOCK` 叠加三星 MARs 导致主线程冻结 400s——改为导航激活期间持有有限时长 `PARTIAL_WAKE_LOCK`（退出/失败/销毁严格释放）、`ON_STOP`/`ON_START` 联动 `guideManager.onBackground()/onForeground()`、`TtsPlayer` 补齐 `AudioAttributes` + `AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK` 与单次 `IOException` 250ms 快重试及轻量 `[TTS]` 埋点；② 精简播报改为 `1000/500/200/50 m` 4 档实距取整并接入 `CompactTtsDispatcher` 走 `speakAndWait` 防止路名被掐断与同转向连报；③ 「甪直」等整词词表与百度原生 `(pinyin)` 提取转 `user` 指令；不动百度原生简洁模板、不加超速人声或警示音。 |
