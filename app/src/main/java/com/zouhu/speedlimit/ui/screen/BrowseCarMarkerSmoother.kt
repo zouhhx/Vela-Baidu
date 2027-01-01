@@ -33,12 +33,17 @@ internal class BrowseCarMarkerSmoother {
     private var lastFixMs: Long = 0L
     private var lastAcceptedTarget: MarkerGeoPoint? = null
     private var snapNextTarget: Boolean = false
+    private var lastHardSnap: Boolean = false
 
     val isAnimating: Boolean
         get() = durationMs > 0L && from != null && to != null
 
     val currentPosition: MarkerGeoPoint?
         get() = displayed
+
+    /** True when the most recent [onNewTarget] call performed a hard snap (not a sub-meter wobble or glide). */
+    val lastTargetHardSnapped: Boolean
+        get() = lastHardSnap
 
     /**
      * Feeds a new real BD-09 target fix and returns the coordinate that should be applied to the
@@ -57,8 +62,10 @@ internal class BrowseCarMarkerSmoother {
         // or consuming `snapNextTarget`.
         if (lastAcceptedTarget == target && current != null) {
             if (reducedMotion && isAnimating) {
+                lastHardSnap = true
                 return snapTo(target, nowMs, updateFixTime = false)
             }
+            lastHardSnap = false
             return current
         }
 
@@ -73,14 +80,17 @@ internal class BrowseCarMarkerSmoother {
 
         if (shouldSnap) {
             snapNextTarget = false
+            lastHardSnap = true
             return snapTo(target, nowMs, updateFixTime = true)
         }
 
         val distM = BaiduMappers.haversine(current.lat, current.lng, target.lat, target.lng)
         if (!distM.isFinite() || distM < MIN_GLIDE_DISTANCE_M || distM > MAX_GLIDE_DISTANCE_M) {
+            lastHardSnap = !distM.isFinite() || distM > MAX_GLIDE_DISTANCE_M
             return snapTo(target, nowMs, updateFixTime = true)
         }
 
+        lastHardSnap = false
         lastFixMs = nowMs
         from = current
         to = target
@@ -144,6 +154,7 @@ internal class BrowseCarMarkerSmoother {
         lastFixMs = 0L
         lastAcceptedTarget = null
         snapNextTarget = false
+        lastHardSnap = false
     }
 
     private fun snapTo(

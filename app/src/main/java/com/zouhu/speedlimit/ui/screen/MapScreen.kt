@@ -220,8 +220,10 @@ fun MapLayer(
      * jump by hundreds of metres between updates, and chasing it looks like a broken map.
      */
     follow: Boolean = false,
-    /** Horizontal accuracy, used to size the follow deadband. */
+    /** Horizontal accuracy, used to size the stationary poor-GPS deadband. */
     accuracyM: Float = 0f,
+    /** True when live GNSS speed confirms the vehicle is moving. */
+    moving: Boolean = false,
     route: List<NavPoint> = emptyList(),
     fitRoute: Boolean = false,
     preview: Boolean = false,
@@ -334,6 +336,7 @@ fun MapLayer(
                 hasPosition = hasPosition,
                 follow = follow,
                 accuracyM = accuracyM,
+                moving = moving,
                 interactive = showStatic,
                 detail = loadStatic,
                 homeSettled = homeSettled,
@@ -391,6 +394,7 @@ private fun LiveBaiduMap(
     hasPosition: Boolean,
     follow: Boolean,
     accuracyM: Float,
+    moving: Boolean = false,
     interactive: Boolean,
     detail: Boolean,
     homeSettled: Boolean,
@@ -428,6 +432,10 @@ private fun LiveBaiduMap(
     val navCameraHeightNow by rememberUpdatedState(navCameraHeight)
     val activeNavAutoZoomNow by rememberUpdatedState(activeNavAutoZoom)
     val navActiveNow by rememberUpdatedState(navActive)
+    val followNow by rememberUpdatedState(follow)
+    val movingNow by rememberUpdatedState(moving)
+    val accuracyMNow by rememberUpdatedState(accuracyM)
+    val fitRouteNow by rememberUpdatedState(fitRoute)
     val detailNow by rememberUpdatedState(detail)
     val previewNow by rememberUpdatedState(preview)
     val darkMapNow by rememberUpdatedState(darkMap)
@@ -446,8 +454,6 @@ private fun LiveBaiduMap(
     val markerHolder = remember { arrayOfNulls<Marker>(1) }
     val endMarkerHolder = remember { arrayOfNulls<Marker>(1) }
     val routeHolder = remember { arrayOfNulls<Polyline>(1) }
-    /** Last point the camera was moved to, for the follow deadband. */
-    val lastFollowed = remember { arrayOfNulls<LatLng>(1) }
     val routeWidth = remember { (5f * context.resources.displayMetrics.density).coerceAtLeast(4f) }
     val firstFrameSeen = remember { AtomicBoolean(false) }
     val cameraMoving = remember { AtomicBoolean(false) }
@@ -475,7 +481,10 @@ private fun LiveBaiduMap(
     val lastAppliedDarkMap = remember { arrayOfNulls<Boolean>(1) }
     val lastAppliedStyleSig = remember { arrayOfNulls<String>(1) }
     val lastMarkerTarget = remember { arrayOfNulls<LatLng>(1) }
+    val lastCameraTarget = remember { arrayOfNulls<LatLng>(1) }
     val markerSmoother = remember { BrowseCarMarkerSmoother() }
+    val cameraFollower = remember { BrowseMapCameraFollower() }
+    var followWakeTick by remember { mutableIntStateOf(0) }
     val lastRouteRendered = remember { arrayOfNulls<List<NavPoint>>(1) }
     fun setNavBrowseUnlocked(unlocked: Boolean) {
         navBrowseUnlocked[0] = unlocked
@@ -552,12 +561,63 @@ private fun LiveBaiduMap(
         }
     }
 
+    fun applyBrowseCameraCenter(view: TextureMapView, pos: MarkerGeoPoint) {
+        val ll = LatLng(pos.lat, pos.lng)
+        if (lastCameraTarget[0] == ll) return
+        val ctrl = view.map.mapTextureView?.controller
+        val nativeStatus = ctrl?.mapStatus
+        if (ctrl != null && nativeStatus != null) {
+            val mc = runCatching { com.baidu.mapapi.model.CoordUtil.ll2mc(ll) }.getOrNull()
+            if (mc != null) {
+                val next = NativeMapStatus(nativeStatus).apply {
+                    centerPtX = mc.longitudeE6
+                    centerPtY = mc.latitudeE6
+                    hasAnimation = 0
+                    animationTime = 0
+                }
+                if (runCatching { ctrl.setMapStatus(next, false) }.isSuccess) {
+                    lastCameraTarget[0] = ll
+                    return
+                }
+            }
+        }
+        if (runCatching { view.map.setMapStatus(MapStatusUpdateFactory.newLatLng(ll)) }.isSuccess) {
+            lastCameraTarget[0] = ll
+        }
+    }
+
+    fun syncBrowseCamera(
+        view: TextureMapView,
+        markerPos: MarkerGeoPoint,
+        nowMs: Long,
+        markerHardSnapped: Boolean,
+    ) {
+        if (!initialCameraSet || fitRouteNow || previewNow || navActiveNow) return
+        val camPos = cameraFollower.step(
+            markerPos = markerPos,
+            nowMs = nowMs,
+            follow = followNow,
+            moving = movingNow,
+            accuracyM = accuracyMNow,
+            reducedMotion = reducedMotionNow,
+            markerHardSnapped = markerHardSnapped,
+            actualMapCenter = {
+                view.map.mapStatus?.target?.let { MarkerGeoPoint(it.latitude, it.longitude) }
+            },
+        )
+        if (camPos != null) {
+            applyBrowseCameraCenter(view, camPos)
+        }
+    }
+
     fun destroyMapOnce(view: TextureMapView) {
         if (mapDestroyed.compareAndSet(false, true)) {
             // VA-M02 evidence: one create/destroy pair per view id, no double teardown.
             NavTrace.log("MAPVIEW", "destroy id=${System.identityHashCode(view)}")
             runCatching {
                 clearBrowseMarker()
+                cameraFollower.reset()
+                lastCameraTarget[0] = null
                 endMarkerHolder[0]?.remove()
                 endMarkerHolder[0] = null
                 view.onPause()
@@ -582,6 +642,8 @@ private fun LiveBaiduMap(
                 Lifecycle.Event.ON_STOP -> {
                     hostStarted = false
                     markerSmoother.onPaused()
+                    cameraFollower.onPaused()
+                    lastCameraTarget[0] = null
                     mapHolder[0]?.onPause()
                 }
                 else -> Unit
@@ -600,9 +662,10 @@ private fun LiveBaiduMap(
         }
     }
 
-    // Display-only smoothing for the cruise/browse blue-dot marker (shared by the home corner
-    // mini-map and expanded browse map). Interpolated points stay strictly inside LiveBaiduMap
-    // and never feed back into location/speed-limit/camera/lane/route logic or active navigation.
+    // Display-only smoothing for the cruise/browse blue-dot marker AND co-locked browse camera
+    // follow (shared by the home corner mini-map and expanded browse map). Interpolated points
+    // stay strictly inside LiveBaiduMap and never feed back into location/speed-limit/camera/
+    // lane/route logic or active navigation.
     val browseMarkerTarget = remember(hasPosition, navActive, latitude, longitude) {
         if (navActive || !hasPosition) null else mapTarget(latitude, longitude)
     }
@@ -611,28 +674,57 @@ private fun LiveBaiduMap(
         hasPosition = hasPosition,
         hasTarget = browseMarkerTarget != null,
     )
-    LaunchedEffect(mapViewReady, browseMarkerActive, hostStarted, reducedMotion, browseMarkerTarget) {
+    LaunchedEffect(
+        mapViewReady,
+        browseMarkerActive,
+        hostStarted,
+        reducedMotion,
+        browseMarkerTarget,
+        follow,
+        initialCameraSet,
+        followWakeTick,
+    ) {
         val view = mapHolder[0] ?: return@LaunchedEffect
         val target = browseMarkerTarget
         if (!browseMarkerActive || target == null) {
             clearBrowseMarker()
+            if (navActive) {
+                cameraFollower.reset()
+                lastCameraTarget[0] = null
+            }
             return@LaunchedEffect
         }
         if (!hostStarted) {
             markerSmoother.onPaused()
+            cameraFollower.onPaused()
+            lastCameraTarget[0] = null
             return@LaunchedEffect
         }
+        val nowMs = SystemClock.elapsedRealtime()
         val initialPos = markerSmoother.onNewTarget(
             target = MarkerGeoPoint(target.latitude, target.longitude),
-            nowMs = SystemClock.elapsedRealtime(),
+            nowMs = nowMs,
             reducedMotion = reducedMotion,
         )
         applyBrowseMarkerPosition(view, initialPos)
-        while (markerSmoother.isAnimating) {
+        syncBrowseCamera(
+            view = view,
+            markerPos = initialPos,
+            nowMs = nowMs,
+            markerHardSnapped = markerSmoother.lastTargetHardSnapped,
+        )
+        while (markerSmoother.isAnimating || cameraFollower.isAnimating) {
             withFrameNanos {
-                val nextPos = markerSmoother.sampleAt(SystemClock.elapsedRealtime())
+                val frameMs = SystemClock.elapsedRealtime()
+                val nextPos = markerSmoother.sampleAt(frameMs) ?: markerSmoother.currentPosition
                 if (nextPos != null) {
                     applyBrowseMarkerPosition(view, nextPos)
+                    syncBrowseCamera(
+                        view = view,
+                        markerPos = nextPos,
+                        nowMs = frameMs,
+                        markerHardSnapped = false,
+                    )
                 }
             }
         }
@@ -654,13 +746,15 @@ private fun LiveBaiduMap(
     }
 
     // First fix: park the camera at the unified browse zoom while the map is still hidden.
-    LaunchedEffect(hasPosition, navActive) {
+    LaunchedEffect(mapViewReady, hasPosition, navActive) {
         if (!hasPosition || initialCameraSet || fitRoute || preview || navActive) return@LaunchedEffect
         val view = mapHolder[0] ?: return@LaunchedEffect
         val target = mapTarget(latitude, longitude) ?: return@LaunchedEffect
         view.map.setMapStatus(
             MapStatusUpdateFactory.newLatLngZoom(target, MAP_DEFAULT_ZOOM),
         )
+        lastCameraTarget[0] = target
+        cameraFollower.onExternalCameraReset(MarkerGeoPoint(target.latitude, target.longitude))
         initialCameraSet = true
     }
 
@@ -676,7 +770,8 @@ private fun LiveBaiduMap(
         if (detail || fitRoute || preview || navActive || !initialCameraSet) return@LaunchedEffect
         val view = mapHolder[0] ?: return@LaunchedEffect
         val status = view.map.mapStatus
-        val target = mapTarget(latitude, longitude)
+        val target = markerSmoother.currentPosition?.let { LatLng(it.lat, it.lng) }
+            ?: mapTarget(latitude, longitude)
         val distM = if (target != null && status?.target != null) {
             BaiduMappers.haversine(
                 status.target.latitude,
@@ -687,15 +782,22 @@ private fun LiveBaiduMap(
         } else {
             null
         }
-        if (status != null && !shouldRestoreHomeCamera(
-                currentZoom = status.zoom,
-                currentOverlook = status.overlook,
-                currentRotate = status.rotate,
-                distanceFromCarM = distM,
-            )
-        ) {
+        val needsRestore = status == null || shouldRestoreHomeCamera(
+            currentZoom = status.zoom,
+            currentOverlook = status.overlook,
+            currentRotate = status.rotate,
+            distanceFromCarM = distM,
+        )
+        val nowMs = SystemClock.elapsedRealtime()
+        if (!needsRestore) {
+            if (cameraFollower.onCollapseToHome(nowMs, animatedRestore = false, durationMs = 0)) {
+                lastCameraTarget[0] = null
+                followWakeTick += 1
+            }
             return@LaunchedEffect
         }
+        cameraFollower.onCollapseToHome(nowMs, animatedRestore = true, durationMs = MAP_CAMERA_RESTORE_MS)
+        lastCameraTarget[0] = null
         val builder = MapStatus.Builder()
             .zoom(MAP_DEFAULT_ZOOM)
             .overlook(0f)
@@ -705,38 +807,11 @@ private fun LiveBaiduMap(
             MapStatusUpdateFactory.newMapStatus(builder.build()),
             MAP_CAMERA_RESTORE_MS,
         )
-    }
-
-    // Recenter only after the shared-element transform settles, preserving the
-    // current zoom so a manual zoom in detail is never overwritten by data or
-    // lifecycle state changes. Route preview owns the camera instead; a GPS
-    // recenter during preview would otherwise invalidate the fit.
-    // Continuous position follow for home + detail (center only, zoom preserved).
-    // Keyed on position so the mini-map tracks the car without opening the full map.
-    //
-    // Two guards keep a poor fix from dragging the camera around:
-    //  - `follow` is false for coarse (network) fixes, which can jump hundreds of metres;
-    //  - the camera only moves once the fix has moved further than its own error, so a
-    //    stationary car with 40 m accuracy does not get a jittering map.
-    LaunchedEffect(hasPosition, follow, latitude, longitude, fitRoute, preview, navActive) {
-        // P5: during navigation the navi engine owns the camera (car lock + auto scale).
-        // Our own per-sample recenter used to fight it every second — the map drifted
-        // back and forth and manual pans were overridden. Hand ownership over instead
-        // of trying to debounce.
-        if (!hasPosition || !follow || fitRoute || preview || navActive) return@LaunchedEffect
-        val view = mapHolder[0] ?: return@LaunchedEffect
-        val target = mapTarget(latitude, longitude) ?: return@LaunchedEffect
-        val last = lastFollowed[0]
-        if (last != null) {
-            val moved = BaiduMappers.haversine(last.latitude, last.longitude, target.latitude, target.longitude)
-            val deadband = maxOf(20.0, accuracyM.toDouble() * 0.8)
-            if (moved < deadband) return@LaunchedEffect
+        delay(MAP_CAMERA_RESTORE_MS.toLong())
+        if (cameraFollower.onProgrammaticAnimCompleted()) {
+            lastCameraTarget[0] = null
+            followWakeTick += 1
         }
-        lastFollowed[0] = target
-        view.map.animateMapStatus(
-            MapStatusUpdateFactory.newLatLng(target),
-            MAP_RECENTER_ANIM_MS,
-        )
     }
 
     // Route preview fit.
@@ -1177,7 +1252,11 @@ private fun LiveBaiduMap(
     LaunchedEffect(recenterKey) {
         if (recenterKey == 0) return@LaunchedEffect
         val view = mapHolder[0] ?: return@LaunchedEffect
-        val target = mapTarget(latitude, longitude) ?: return@LaunchedEffect
+        val target = markerSmoother.currentPosition?.let { LatLng(it.lat, it.lng) }
+            ?: mapTarget(latitude, longitude)
+            ?: return@LaunchedEffect
+        cameraFollower.onProgrammaticRecenterStart(SystemClock.elapsedRealtime(), MAP_RECENTER_ANIM_MS)
+        lastCameraTarget[0] = null
         val update = if (recenterZoomReset) {
             MapStatusUpdateFactory.newMapStatus(
                 MapStatus.Builder()
@@ -1192,6 +1271,11 @@ private fun LiveBaiduMap(
         }
         view.map.animateMapStatus(update, MAP_RECENTER_ANIM_MS)
         NavTrace.log("CAM", "recenter key=$recenterKey zoomReset=$recenterZoomReset")
+        delay(MAP_RECENTER_ANIM_MS.toLong())
+        if (cameraFollower.onProgrammaticAnimCompleted()) {
+            lastCameraTarget[0] = null
+            followWakeTick += 1
+        }
     }
 
     // Pre-extract both light and dark offline `.sty` files off the main thread so switching
@@ -1287,7 +1371,7 @@ private fun LiveBaiduMap(
         }
         val view = mapHolder[0] ?: return@LaunchedEffect
         val target = mapTarget(latitude, longitude) ?: view.map.mapStatus?.target
-        lastFollowed[0] = null
+        lastCameraTarget[0] = null
         runCatching {
             view.onResume()
             MapSceneController.restoreTextureMapController(view, dark = darkMapNow)
@@ -1316,7 +1400,13 @@ private fun LiveBaiduMap(
             if (target != null) builder.target(target)
             val applied = view.map.setMapStatus(MapStatusUpdateFactory.newMapStatus(builder.build()))
             NavTrace.log("MAP", "reset after nav applied=$applied zoom=$zoom target=$target")
-            if (target != null) initialCameraSet = true
+            if (target != null) {
+                lastCameraTarget[0] = target
+                cameraFollower.onExternalCameraReset(MarkerGeoPoint(target.latitude, target.longitude))
+                initialCameraSet = true
+            } else {
+                cameraFollower.onExternalCameraReset(null)
+            }
         }.onFailure {
             NavTrace.log("MAP", "reset failed ${it.javaClass.simpleName}: ${it.message}")
         }
@@ -1373,6 +1463,9 @@ private fun LiveBaiduMap(
                                 dragGen[0]++
                                 if (navNow[0] && !fullViewFlag[0]) {
                                     currentOnNavUserGesture()
+                                } else if (!navNow[0] && gesturesOn[0]) {
+                                    cameraFollower.onBrowseTouchDown()
+                                    lastCameraTarget[0] = null
                                 }
                                 activePointerId[0] = ev.getPointerId(0)
                                 multiTouchActive[0] = false
@@ -1425,7 +1518,17 @@ private fun LiveBaiduMap(
                                 }
                                 selfPan[0] = false
                             }
-                            MotionEvent.ACTION_MOVE -> if (ev.pointerCount == 1 && !multiTouchActive[0] && navNow[0]) {
+                            MotionEvent.ACTION_MOVE -> if (ev.pointerCount == 1 && !multiTouchActive[0] && !navNow[0] && gesturesOn[0]) {
+                                val ptrIdx = ev.findPointerIndex(activePointerId[0])
+                                if (ptrIdx >= 0 && !cameraFollower.isUserDetached) {
+                                    val dx = ev.getX(ptrIdx) - dragX[0]
+                                    val dy = ev.getY(ptrIdx) - dragY[0]
+                                    if (kotlin.math.hypot(dx, dy) > PAN_SLOP_PX) {
+                                        cameraFollower.onUserPan()
+                                        lastCameraTarget[0] = null
+                                    }
+                                }
+                            } else if (ev.pointerCount == 1 && !multiTouchActive[0] && navNow[0]) {
                                 val ptrIdx = ev.findPointerIndex(activePointerId[0])
                                 if (ptrIdx >= 0) {
                                     val curX = ev.getX(ptrIdx)
@@ -1517,6 +1620,10 @@ private fun LiveBaiduMap(
                                     navNow[0] && !fullViewFlag[0]
                                 ) {
                                     scheduleNaviRecenter()
+                                } else if (!navNow[0] && gesturesOn[0]) {
+                                    if (cameraFollower.onBrowseTouchUp()) {
+                                        followWakeTick += 1
+                                    }
                                 }
                                 selfPan[0] = false
                                 multiTouchActive[0] = false
@@ -1609,6 +1716,12 @@ private fun LiveBaiduMap(
 
                         override fun onMapStatusChangeStart(status: MapStatus, reason: Int) {
                             cameraMoving.set(true)
+                            if (!navNow[0] && gesturesOn[0] &&
+                                reason == BaiduMap.OnMapStatusChangeListener.REASON_GESTURE
+                            ) {
+                                cameraFollower.onGestureStatusStart()
+                                lastCameraTarget[0] = null
+                            }
                         }
 
                         override fun onMapStatusChange(status: MapStatus) {
@@ -1617,6 +1730,12 @@ private fun LiveBaiduMap(
                         override fun onMapStatusChangeFinish(status: MapStatus) {
                             cameraMoving.set(false)
                             captureDrivingCamera(mapView)
+                            if (!navNow[0]) {
+                                if (cameraFollower.onMapStatusChangeFinish(SystemClock.elapsedRealtime())) {
+                                    lastCameraTarget[0] = null
+                                    followWakeTick += 1
+                                }
+                            }
                         }
                     })
                 }

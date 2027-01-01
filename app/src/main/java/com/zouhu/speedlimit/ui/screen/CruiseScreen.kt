@@ -932,6 +932,8 @@ private data class MapTarget(
     /** Position good enough to follow continuously (avoids chasing a jittering network fix). */
     val follow: Boolean,
     val accuracyM: Float,
+    /** True when live GNSS speed confirms the vehicle is moving (disables poor-accuracy stationary deadband). */
+    val moving: Boolean,
 )
 
 private data class MapStatus(
@@ -991,11 +993,29 @@ private fun MapLayerHost(
 ) {
     val initialTarget = remember(viewModel) {
         val s = viewModel.state.value
-        MapTarget(s.mapAk, s.latitude, s.longitude, s.hasPosition, s.showCruiseData, s.locationAccuracyM)
+        MapTarget(
+            ak = s.mapAk,
+            latitude = s.latitude,
+            longitude = s.longitude,
+            hasPosition = s.hasPosition,
+            follow = s.showCruiseData,
+            accuracyM = s.locationAccuracyM,
+            moving = s.showSpeed && s.speedKmh >= 3,
+        )
     }
     val targetFlow = remember(viewModel) {
         viewModel.state
-            .map { s -> MapTarget(s.mapAk, s.latitude, s.longitude, s.hasPosition, s.showCruiseData, s.locationAccuracyM) }
+            .map { s ->
+                MapTarget(
+                    ak = s.mapAk,
+                    latitude = s.latitude,
+                    longitude = s.longitude,
+                    hasPosition = s.hasPosition,
+                    follow = s.showCruiseData,
+                    accuracyM = s.locationAccuracyM,
+                    moving = s.showSpeed && s.speedKmh >= 3,
+                )
+            }
             .distinctUntilChanged()
     }
     val target by targetFlow.collectAsStateWithLifecycle(initialValue = initialTarget)
@@ -1006,6 +1026,7 @@ private fun MapLayerHost(
         hasPosition = target.hasPosition,
         follow = target.follow,
         accuracyM = target.accuracyM,
+        moving = target.moving,
         showStatic = showStatic,
         loadStatic = loadStatic,
         homeSettled = homeSettled,
